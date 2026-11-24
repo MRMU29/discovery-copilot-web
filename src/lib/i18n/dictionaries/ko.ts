@@ -3,7 +3,6 @@ import type { Dict } from '../index'
 /** 한국어 (ko) — 용어 대조표는 zh-Hans.ts 파일 머리글을 참고. */
 export const ko: Dict = {
   // ---- app / shell ----
-  'app.tagline': '계정 없는 로컬 퍼스트 제품 디스커버리 워크스페이스',
   'shell.settings': '설정',
   'shell.offline': '이 기기는 오프라인 상태입니다: AI 호출을 사용할 수 없으며, 로컬 기능과 데이터는 영향을 받지 않습니다.',
   'shell.toggleToDark': '다크 모드로 전환',
@@ -17,6 +16,8 @@ export const ko: Dict = {
   'common.delete': '삭제',
   'common.save': '저장',
   'common.errorTitle': '오류가 발생했습니다',
+  'error.boundaryHint': '화면을 렌더링하는 중 예기치 않은 오류가 발생했습니다. 로컬 데이터는 변경되지 않았습니다. 새로고침 후 계속하세요.',
+  'error.boundaryReload': '새로고침',
   'common.retry': '다시 시도',
   'common.loading': '불러오는 중',
   'common.close': '닫기',
@@ -56,6 +57,10 @@ export const ko: Dict = {
   'dashboard.create': '프로젝트 만들기',
   'dashboard.creating': '만드는 중…',
   'dashboard.loadSample': '예시 프로젝트 불러오기',
+  'dashboard.backupHeading': '백업 상태',
+  'dashboard.backupNever': '이 브라우저가 유일한 사본이며 아직 .dcopilot 백업을 내보내지 않았습니다.',
+  'dashboard.backupStale': '{days}일 동안 백업을 내보내지 않았습니다. 이 브라우저가 유일한 사본입니다.',
+  'dashboard.backupCta': '백업 내보내기',
   'dashboard.loadingSample': '불러오는 중…',
   'dashboard.emptyTitle': '아직 프로젝트가 없어요',
   'dashboard.emptyDesc':
@@ -70,9 +75,6 @@ export const ko: Dict = {
   'dashboard.confirmHardDelete': '"{name}"과 모든 데이터를 영구 삭제할까요? 이 작업은 되돌릴 수 없습니다.',
   'dashboard.hintNameGood': '반려동물 생식 배달 · 파일럿 버전',
   'dashboard.hintNameBad': '위대한 프로젝트',
-  'dashboard.hintDescGood':
-    '도시권 거주, 반려동물 지출 월 500위안 이상 고양이 가정(누구에게); 생식을 주고 싶지만 만들 시간이 없음(문제); 주 30분에 일주일 먹이 주기 해결(기대 결과).',
-  'dashboard.hintDescBad': '반려동물 업계를 바꿀 위대한 제품 만들기.',
 
   // ---- welcome / onboarding ----
   'welcome.title1': 'Discovery Copilot에 오신 것을 환영합니다',
@@ -232,6 +234,9 @@ export const ko: Dict = {
   'settings.dataBackup.createSnapshot': '지금 스냅샷 만들기',
   'settings.dataBackup.creatingSnapshot': '만드는 중…',
   'settings.dataBackup.snapshotDone': '로컬 스냅샷을 만들었습니다({count}개 프로젝트).',
+  'settings.dataBackup.snapshotPruneConfirm': '로컬 스냅샷이 {keep}개 있습니다. 새로 만들면 개수·용량 예산에 따라 가장 오래된 것이 삭제됩니다. 필요하면 먼저 내려받으세요. 계속할까요?',
+  'settings.dataBackup.snapshotDonePruned': '스냅샷을 만들었습니다({count}개 프로젝트). 예산을 넘은 오래된 스냅샷 {pruned}개를 삭제했습니다.',
+  'settings.dataBackup.snapshotBudget': '스냅샷 합계 {size} MB / 예산 {budget} MB (최신 {keep}개 유지)',
   'settings.dataBackup.noSnapshots': '아직 스냅샷이 없습니다.',
   'settings.dataBackup.snapshotRestore': '복원…',
   'settings.dataBackup.snapshotDownload': '다운로드',
@@ -704,6 +709,12 @@ export const ko: Dict = {
   'report.aiRewriteTitle': '확인된 프로젝트 데이터로 이 보고서를 다시 생성합니다. 적용 전 검토합니다',
   'report.aiRewrite': 'AI 재작성',
   'report.unnamedProject': '이름 없는 프로젝트',
+  'report.meta.aiGenerated': 'AI 생성 {when}',
+  'report.meta.sections': ' (섹션: {list})',
+  'report.meta.edited': ' · {when}에 직접 편집함',
+  'report.meta.manual': '수동 생성 {when}',
+  'report.export.project': '프로젝트: {name}',
+  'report.export.footer': 'Discovery Copilot에서 내보냄 · 로컬 우선 제품 발견 워크벤치',
   'report.exportedHtml': 'HTML을 내보냈습니다(스타일 자체 포함, 오프라인 열람과 공유 가능).',
   'report.exportedPng': 'PNG을 내보냈습니다(최선 노력 방식. 한글 본문과 레이아웃 충실도를 확인하세요).',
   'report.exportPngFailed': 'PNG 내보내기 실패: ',

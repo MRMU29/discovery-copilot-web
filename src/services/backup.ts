@@ -143,7 +143,9 @@ export async function buildDcopilotFile(scope: 'all' | string): Promise<Dcopilot
     experiments: experiments.filter((e) => ids.has(e.projectId)),
     ostNodes: ostNodes.filter((n) => ids.has(n.projectId)),
     reports: reports.filter((r) => ids.has(r.projectId)),
-    settings,
+    // Backup age is device-local: exporting it would make a restored file claim a
+    // freshness it does not have.
+    settings: settings ? { ...settings, lastBackupAt: null } : null,
   })
 }
 
@@ -164,7 +166,9 @@ export function parseDcopilotFile(
   options?: { maxBytes?: number },
 ): DcopilotParseResult {
   const maxBytes = options?.maxBytes ?? DCOPILT_MAX_BYTES
-  if (text.length > maxBytes) {
+  // 字节而非 UTF-16 码元：纯中文文本 1 字 = 3 字节，用 text.length 会把 60 MB
+  // 的中文文件当成 20 MB 放进来，与 UI/README 的「≤20 MB」口径不符。
+  if (new TextEncoder().encode(text).byteLength > maxBytes) {
     return {
       ok: false,
       issues: [translate('backup.tooLarge', { limit: Math.round(maxBytes / 1024 / 1024) })],
@@ -422,7 +426,7 @@ export async function applyImport(file: DcopilotFile, options: ImportOptions): P
     options.conflictStrategy === 'overwrite' && summary.counts.conflict > 0
   if (willOverwrite) {
     const snapshot = await createSnapshot()
-    result.snapshotId = snapshot.id
+    result.snapshotId = snapshot.snapshot.id
   }
 
   await db.transaction(
@@ -509,7 +513,13 @@ function remapProjectCopy(
 // Snapshots (§7.6)
 // ---------------------------------------------------------------------------
 
-export async function createSnapshot(): Promise<Snapshot> {
+export interface SnapshotResult {
+  snapshot: Snapshot
+  /** Ids of snapshots dropped by the count/byte budget (empty on the first three). */
+  pruned: string[]
+}
+
+export async function createSnapshot(): Promise<SnapshotResult> {
   const file = await buildDcopilotFile('all')
   const row = snapshotSchema.parse({
     id: crypto.randomUUID(),
@@ -519,10 +529,6 @@ export async function createSnapshot(): Promise<Snapshot> {
     appVersion: file.appVersion,
   })
   await snapshotsRepo.put(row)
-  await snapshotsRepo.prune(3)
-  return row
-}
-
-export async function listSnapshots(): Promise<Snapshot[]> {
-  return snapshotsRepo.list()
+  const pruned = await snapshotsRepo.prune()
+  return { snapshot: row, pruned }
 }

@@ -3,7 +3,6 @@ import type { Dict } from '../index'
 /** Deutsch (de) — Terminologietabelle: siehe Kopf der Datei zh-Hans.ts. */
 export const de: Dict = {
   // ---- app / shell ----
-  'app.tagline': 'Konto-freier, lokal arbeitender Arbeitsplatz für Produkt-Discovery',
   'shell.settings': 'Einstellungen',
   'shell.offline': 'Dieses Gerät ist offline: KI-Aufrufe sind nicht verfügbar; lokale Funktionen und Daten sind nicht betroffen.',
   'shell.toggleToDark': 'Zum dunklen Design wechseln',
@@ -17,6 +16,8 @@ export const de: Dict = {
   'common.delete': 'Löschen',
   'common.save': 'Speichern',
   'common.errorTitle': 'Etwas ist schiefgelaufen',
+  'error.boundaryHint': 'Beim Rendern ist ein unerwarteter Fehler aufgetreten. Deine lokalen Daten wurden nicht verändert — zum Fortfahren neu laden.',
+  'error.boundaryReload': 'Neu laden',
   'common.retry': 'Erneut versuchen',
   'common.loading': 'Wird geladen',
   'common.close': 'Schließen',
@@ -57,6 +58,10 @@ export const de: Dict = {
   'dashboard.create': 'Projekt erstellen',
   'dashboard.creating': 'Wird erstellt…',
   'dashboard.loadSample': 'Beispielprojekt laden',
+  'dashboard.backupHeading': 'Backup-Zustand',
+  'dashboard.backupNever': 'Dieser Browser hält die einzige Kopie und es wurde noch kein .dcopilot-Export erstellt.',
+  'dashboard.backupStale': 'Seit {days} Tagen kein Export — dieser Browser hält die einzige Kopie.',
+  'dashboard.backupCta': 'Backup exportieren',
   'dashboard.loadingSample': 'Wird geladen…',
   'dashboard.emptyTitle': 'Noch keine Projekte',
   'dashboard.emptyDesc':
@@ -72,9 +77,6 @@ export const de: Dict = {
   'dashboard.confirmHardDelete': '„{name}“ samt aller Daten endgültig löschen? Das kann nicht rückgängig gemacht werden.',
   'dashboard.hintNameGood': 'Frische-Haustierfutter-Lieferung · Pilot',
   'dashboard.hintNameBad': 'Ein großartiges Projekt',
-  'dashboard.hintDescGood':
-    'Katzenhaushalte in Großstädten mit 500+ CNY monatlichen Tierausgaben (wer); wollen frisch füttern, haben aber keine Zeit zu kochen (Problem); erwarten, das Füttern einer Woche in 30 Minuten zu erledigen (gewünschtes Ergebnis).',
-  'dashboard.hintDescBad': 'Ein großartiges Produkt bauen, das die Tierindustrie verändert.',
 
   // ---- welcome / onboarding ----
   'welcome.title1': 'Willkommen bei Discovery Copilot',
@@ -240,6 +242,9 @@ export const de: Dict = {
   'settings.dataBackup.createSnapshot': 'Jetzt Schnappschuss erstellen',
   'settings.dataBackup.creatingSnapshot': 'Wird erstellt…',
   'settings.dataBackup.snapshotDone': 'Lokaler Schnappschuss erstellt ({count} Projekte).',
+  'settings.dataBackup.snapshotPruneConfirm': 'Es gibt bereits {keep} lokale Schnappschüsse. Ein neuer entfernt den ältesten nach Anzahl- und Größenbudget. Lade ihn vorher herunter, wenn du ihn behalten willst. Fortfahren?',
+  'settings.dataBackup.snapshotDonePruned': 'Schnappschuss erstellt ({count} Projekte); {pruned} über dem Budget liegende alte Schnappschüsse entfernt.',
+  'settings.dataBackup.snapshotBudget': 'Schnappschüsse insgesamt {size} MB von {budget} MB Budget (neueste {keep} bleiben)',
   'settings.dataBackup.noSnapshots': 'Noch keine Schnappschüsse.',
   'settings.dataBackup.snapshotRestore': 'Wiederherstellen…',
   'settings.dataBackup.snapshotDownload': 'Herunterladen',
@@ -721,6 +726,12 @@ export const de: Dict = {
   'report.aiRewriteTitle': 'Diesen Bericht aus bestätigten Projektdaten neu erzeugen; vor der Übernahme prüfen',
   'report.aiRewrite': 'KI-Neufassung',
   'report.unnamedProject': 'Unbenanntes Projekt',
+  'report.meta.aiGenerated': 'KI-generiert am {when}',
+  'report.meta.sections': ' (Abschnitte: {list})',
+  'report.meta.edited': ' · von dir bearbeitet am {when}',
+  'report.meta.manual': 'Manuell erstellt am {when}',
+  'report.export.project': 'Projekt: {name}',
+  'report.export.footer': 'Exportiert aus Discovery Copilot · local-first Product-Discovery-Workbench',
   'report.exportedHtml': 'HTML exportiert (Stile eingebettet; öffnet offline und teilt sich sauber).',
   'report.exportedPng': 'PNG exportiert (Best effort; prüfe Text und Layouttreue).',
   'report.exportPngFailed': 'PNG-Export fehlgeschlagen: ',

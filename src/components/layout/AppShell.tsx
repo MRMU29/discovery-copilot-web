@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { purgeExpiredProjects } from '@/services/projects'
 import { getSettings, updateSettings } from '@/services/settings'
 import { getOnboarding } from '@/services/onboarding'
+import { pruneOldAiRequests } from '@/ai/usage'
 import { PageSkeleton } from '@/components/common/states'
 import { WelcomeDialog } from '@/components/onboarding/WelcomeDialog'
 import { SETTINGS_PATHS } from '@/app/nav'
@@ -41,16 +42,22 @@ export default function AppShell() {
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
 
-  // Theme: settings row is authoritative; until it loads, mirror the pre-paint
-  // resolution (theme-init) by applying 'system'.
-  const themePref = settings?.theme ?? 'system'
-  useEffect(() => applyThemePreference(themePref), [themePref])
+  // Theme: the settings row is authoritative, but it loads asynchronously. Do
+  // nothing until it arrives — applying 'system' as a placeholder used to flip the
+  // document (and overwrite the localStorage mirror) to light for one frame, which
+  // is exactly the flash the pre-paint script exists to prevent.
+  const storedThemePref = settings?.theme
+  const themePref = storedThemePref ?? 'system'
+  useEffect(() => {
+    if (!storedThemePref) return
+    return applyThemePreference(storedThemePref)
+  }, [storedThemePref])
   const resolvedTheme = useResolvedTheme(themePref)
 
   // Locale: same liveQuery drives the i18n store; until settings load, stay zh-Hans.
   const language = settings?.language ?? 'zh-Hans'
   useEffect(() => {
-    setLocale(language)
+    void setLocale(language)
   }, [language])
 
   // 顶栏/侧栏快捷切换：在浅/深之间直接翻转并持久化（恢复"跟随系统"在外观页）。
@@ -78,6 +85,8 @@ export default function AppShell() {
 
   useEffect(() => {
     void purgeExpiredProjects().catch(() => undefined)
+    // Cost ledger retention (§audit P1-5): keep 12 months, drop the rest.
+    void pruneOldAiRequests().catch(() => undefined)
   }, [])
 
   // 路由变化时收起抽屉：渲染期同步状态，避免 effect 内 setState 触发级联渲染。
