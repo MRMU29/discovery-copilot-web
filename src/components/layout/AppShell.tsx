@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { purgeExpiredProjects } from '@/services/projects'
@@ -7,11 +7,12 @@ import { getOnboarding } from '@/services/onboarding'
 import { pruneOldAiRequests } from '@/ai/usage'
 import { PageSkeleton } from '@/components/common/states'
 import { WelcomeDialog } from '@/components/onboarding/WelcomeDialog'
+import { CommandPalette } from '@/components/command/CommandPalette'
 import { SETTINGS_PATHS } from '@/app/nav'
 import { applyThemePreference, useResolvedTheme } from '@/lib/theme'
-import { CloseIcon, GridIcon, MenuIcon, MoonIcon, SettingsIcon, SunIcon } from '@/components/ui/icons'
+import { CloseIcon, CompassIcon, GridIcon, MenuIcon, MoonIcon, SettingsIcon, SunIcon } from '@/components/ui/icons'
 import { setLocale, useT } from '@/lib/i18n'
-import { BRAND_ICON_URL } from '@/lib/brand'
+import { BrandMark } from '@/components/layout/BrandMark'
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `flex min-h-11 items-center gap-3 rounded-btn px-3 text-body-sm transition-colors ${
@@ -41,6 +42,21 @@ export default function AppShell() {
   const settings = useLiveQuery(() => getSettings(), [])
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const mainRef = useRef<HTMLElement>(null)
+  const firstRoute = useRef(true)
+
+  // Route focus (§v0.2.4): after navigation, put the caret at the top of the
+  // content region so keyboard/screen-reader users are not left in the old page.
+  // The container — not the h1 — because sections are lazy (skeleton first) and
+  // the project page nests two h1s.
+  useEffect(() => {
+    if (firstRoute.current) {
+      firstRoute.current = false
+      return
+    }
+    mainRef.current?.focus()
+  }, [location.pathname])
 
   // Theme: the settings row is authoritative, but it loads asynchronously. Do
   // nothing until it arrives — applying 'system' as a placeholder used to flip the
@@ -105,6 +121,18 @@ export default function AppShell() {
     return () => window.removeEventListener('keydown', onKey)
   }, [menuOpen])
 
+  // ⌘/Ctrl+K: skip while any dialog is open (its own Esc/Tab trap owns the keyboard).
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return
+      if (document.querySelector('[role="dialog"]')) return
+      event.preventDefault()
+      setPaletteOpen((current) => !current)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   const showWelcome = onboarding !== undefined && !onboarding.welcome
   // 顶层路由段作为 key:跨页面导航(工作台/项目/设置)时内容区重放进入动画;
   // 项目内 section / 设置分区由各自的容器负责,避免上层组件被整棵重挂。
@@ -119,7 +147,7 @@ export default function AppShell() {
       {/* 桌面固定左侧导航（≥768px 保持现状）：底色 + 1px 分隔，不用重投影 */}
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-hairline bg-surface-1 md:flex">
         <Link to="/" className="flex h-16 shrink-0 items-center gap-2.5 border-b border-hairline px-5">
-          <img src={BRAND_ICON_URL} alt="" className="h-8 w-8 rounded-md" />
+          <BrandMark className="h-8 w-8" />
           <span className="text-subhead text-ink">Discovery Copilot</span>
         </Link>
         <nav aria-label={t('nav.sections')} className="flex flex-1 flex-col gap-1 p-3">
@@ -160,7 +188,7 @@ export default function AppShell() {
               <MenuIcon size={22} />
             </button>
             <Link to="/" className="flex min-w-0 flex-1 items-center gap-2">
-              <img src={BRAND_ICON_URL} alt="" className="h-7 w-7 shrink-0 rounded-md" />
+              <BrandMark className="h-7 w-7" />
               <span className="truncate text-body-sm font-semibold text-ink">Discovery Copilot</span>
             </Link>
             <button
@@ -188,7 +216,11 @@ export default function AppShell() {
             {t('shell.offline')}
           </div>
         )}
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-10">
+        <main
+          ref={mainRef}
+          tabIndex={-1}
+          className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 outline-none md:px-8 md:py-10"
+        >
           <div key={topSegment} className="dc-page-enter">
             <Suspense fallback={<PageSkeleton />}>
               <Outlet />
@@ -214,7 +246,7 @@ export default function AppShell() {
           >
             <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-hairline px-4">
               <Link to="/" className="flex min-w-0 items-center gap-2" onClick={() => setMenuOpen(false)}>
-                <img src={BRAND_ICON_URL} alt="" className="h-8 w-8 shrink-0 rounded-md" />
+                <BrandMark className="h-8 w-8" />
                 <span className="truncate text-body-sm font-semibold text-ink">Discovery Copilot</span>
               </Link>
               <button
@@ -243,6 +275,18 @@ export default function AppShell() {
             <div className="border-t border-hairline p-3">
               <button
                 type="button"
+                onClick={() => {
+                  setMenuOpen(false)
+                  setPaletteOpen(true)
+                }}
+                className="mb-1 flex min-h-11 w-full items-center gap-3 rounded-btn px-3 text-body-sm text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink"
+              >
+                <CompassIcon size={18} />
+                <span className="flex-1 text-left">{t('palette.open')}</span>
+                <kbd className="rounded border border-hairline px-1 text-caption text-ink-faint">⌘K</kbd>
+              </button>
+              <button
+                type="button"
                 onClick={() => void handleToggleTheme()}
                 aria-label={themeLabel}
                 className="flex min-h-11 w-full items-center gap-3 rounded-btn px-3 text-body-sm text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink"
@@ -255,6 +299,8 @@ export default function AppShell() {
         </div>
       )}
       {showWelcome && <WelcomeDialog onClose={() => undefined} />}
+      {/* Mounted per open so the search state resets without an effect. */}
+      {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
     </div>
   )
 }
