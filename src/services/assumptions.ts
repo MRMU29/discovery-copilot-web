@@ -151,6 +151,12 @@ export async function listAssumptionsByProject(projectId: string): Promise<Assum
     .sort((a, b) => b.priorityScore - a.priorityScore || b.updatedAt.localeCompare(a.updatedAt))
 }
 
+/** 命令面板跨项目搜索用；调用方自行按状态过滤（归档不参与搜索）。 */
+export async function listAllAssumptions(): Promise<Assumption[]> {
+  const rows = await db.assumptions.toArray()
+  return rows.map(normalize)
+}
+
 /** Deletes an assumption plus its audit trail, and unlinks dependents (experiments, OST). */
 export async function deleteAssumption(id: string): Promise<void> {
   await db.transaction(

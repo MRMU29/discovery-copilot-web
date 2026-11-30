@@ -32,7 +32,7 @@ export function ModeSection({ aiMode, providers, defaultProviderId, onMode }: Mo
           <label
             key={mode}
             className={`flex min-h-11 cursor-pointer flex-col gap-1 rounded-lg border p-4 transition-colors ${
-              aiMode === mode ? 'border-accent ring-1 ring-accent' : 'border-hairline bg-surface-1 hover:bg-surface-2'
+              aiMode === mode ? 'border-accent-ink ring-1 ring-accent-ink' : 'border-hairline bg-surface-1 hover:bg-surface-2'
             }`}
           >
             <span className="flex items-center gap-2 text-body text-ink">

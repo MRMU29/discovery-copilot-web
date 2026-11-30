@@ -38,7 +38,7 @@ function ScaleField({
             onClick={() => onChange(n)}
             className={`min-h-11 w-11 rounded-btn border text-body-sm transition-colors ${
               value === n
-                ? 'border-accent bg-accent text-white'
+                ? 'border-accent-ink bg-accent text-white'
                 : 'border-hairline-strong bg-surface-2 text-ink-secondary hover:bg-surface-3'
             }`}
           >

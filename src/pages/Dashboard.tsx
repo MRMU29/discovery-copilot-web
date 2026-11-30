@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
@@ -12,16 +12,24 @@ import {
   softDeleteProject,
 } from '@/services/projects'
 import { SAMPLE_PROJECT_NAME, loadSampleProject } from '@/services/sample-project'
-import { getOnboarding, markOnboardingDone } from '@/services/onboarding'
+import { listAllAssumptions } from '@/services/assumptions'
+import { listAllDecisions } from '@/services/decisions'
+import { listAllExperiments } from '@/services/experiments'
+import { markOnboardingDone } from '@/services/onboarding'
 import { getSettings } from '@/services/settings'
 import { storageEstimate, type QuotaReport } from '@/db/quota'
 import { RETENTION_MS } from '@/lib/limits'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { EmptyState, ErrorState, PageSkeleton } from '@/components/common/states'
-import { FieldHint } from '@/components/onboarding/FieldHint'
 import { projectPath } from '@/app/nav'
 import { confirmAction } from '@/lib/confirm'
+import {
+  NEXT_ACTION_CTA_KEY,
+  nextActionHref,
+  summarizePending,
+  type PendingSummary,
+} from '@/lib/next-actions'
 import { useT } from '@/lib/i18n'
 import type { Project } from '@/schemas/entities'
 
@@ -45,8 +53,8 @@ export default function Dashboard() {
   const [renameTarget, setRenameTarget] = useState<Project | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [renaming, setRenaming] = useState(false)
-  const onboarding = useLiveQuery(() => getOnboarding(), [])
-  const hintsHighlighted = onboarding !== undefined && !onboarding.fieldHints
+  const [query, setQuery] = useState('')
+  const descRef = useRef<HTMLTextAreaElement>(null)
 
   const data = useLiveQuery(async () => {
     const [projects, deleted, settings] = await Promise.all([
@@ -69,6 +77,24 @@ export default function Dashboard() {
         ? Math.floor((now - Date.parse(settings.lastBackupAt)) / DAY_MS)
         : null,
     }
+  }, [])
+
+  // 跨项目待办（v0.2.5）：与项目内「下一步」同一套判定，只是在所有项目上跑一遍。
+  const pending = useLiveQuery<PendingSummary | undefined>(async () => {
+    const [projects, assumptions, experiments, decisions] = await Promise.all([
+      listActiveProjects(),
+      listAllAssumptions(),
+      listAllExperiments(),
+      listAllDecisions(),
+    ])
+    return summarizePending(
+      projects
+        .filter((p) => p.status !== 'archived')
+        .map((p) => ({ id: p.id, name: p.name })),
+      assumptions,
+      experiments,
+      decisions,
+    )
   }, [])
 
   useEffect(() => {
@@ -100,6 +126,17 @@ export default function Dashboard() {
     } finally {
       setCreating(false)
     }
+  }
+
+  /** 用三段式骨架开头，省掉「对着空框不知道写什么」。 */
+  function applyDescriptionTemplate() {
+    setDescription(t('dashboard.descTemplateBody'))
+    requestAnimationFrame(() => {
+      const el = descRef.current
+      if (!el) return
+      el.focus()
+      el.setSelectionRange(el.value.length, el.value.length)
+    })
   }
 
   async function handleLoadSample() {
@@ -179,36 +216,21 @@ export default function Dashboard() {
   if (data === undefined) return <PageSkeleton />
 
   const totalProjects = data.active.length + data.archived.length
+  const q = query.trim().toLowerCase()
+  const visibleActive = q
+    ? data.active.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) || (p.description ?? '').toLowerCase().includes(q),
+      )
+    : data.active
   const showBackupReminder =
     totalProjects > 0 &&
     (data.backupAgeDays === null || data.backupAgeDays >= BACKUP_REMINDER_DAYS)
 
-  const nameInput = (
-    <input
-      id="new-project-name"
-      value={name}
-      onChange={(e) => setName(e.target.value)}
-      placeholder={t('dashboard.namePlaceholder')}
-      maxLength={120}
-      className="min-h-11 w-full max-w-full rounded-btn border border-hairline-strong bg-surface-2/50 px-4 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none focus:ring-2 focus:ring-accent-focus/30"
-    />
-  )
-  const descriptionInput = (
-    <textarea
-      id="new-project-desc"
-      value={description}
-      onChange={(e) => setDescription(e.target.value)}
-      rows={3}
-      maxLength={2000}
-      placeholder={t('dashboard.descPlaceholder')}
-      className="w-full max-w-full rounded-btn border border-hairline-strong bg-surface-2/50 px-4 py-2.5 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none focus:ring-2 focus:ring-accent-focus/30"
-    />
-  )
-
   return (
     <div className="space-y-8 sm:space-y-10">
       <header>
-        <p className="text-eyebrow text-accent">DISCOVERY COPILOT</p>
+        <p className="text-eyebrow text-accent-ink">DISCOVERY COPILOT</p>
         <h1 className="mt-2 text-headline text-ink sm:text-display-md">{t('dashboard.title')}</h1>
         <p className="mt-2 max-w-2xl text-body text-ink-muted sm:text-body-lg">{t('dashboard.subtitle')}</p>
       </header>
@@ -222,51 +244,130 @@ export default function Dashboard() {
         </div>
       )}
 
-      <form
-        onSubmit={handleCreate}
-        className="space-y-4 rounded-lg border border-hairline bg-surface-1 p-4 shadow-card sm:space-y-5 sm:p-6"
-        aria-label={t('dashboard.formLabel')}
+      <section
+        aria-labelledby="create-project-heading"
+        className="overflow-hidden rounded-lg border border-hairline bg-surface-1 shadow-card"
       >
-        <div>
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor="new-project-name" className="text-body-sm font-semibold text-ink-secondary">
-              {t('dashboard.nameLabel')}
-            </label>
-            <FieldHint
-              field={t('dashboard.nameField')}
-              highlighted={hintsHighlighted}
-              onRead={() => void markOnboardingDone('fieldHints').catch(() => undefined)}
-              good={t('dashboard.hintNameGood')}
-              bad={t('dashboard.hintNameBad')}
+        <div className="border-b border-hairline px-4 py-3.5 sm:px-6 sm:py-4">
+          <h2 id="create-project-heading" className="text-subhead text-ink">
+            {t('dashboard.formLabel')}
+          </h2>
+          <p className="mt-1 text-body-sm text-ink-muted">{t('dashboard.formIntro')}</p>
+        </div>
+
+        <form onSubmit={handleCreate} className="space-y-5 p-4 sm:p-6">
+          <div>
+            <div className="mb-1.5 flex items-baseline justify-between gap-3">
+              <label htmlFor="new-project-name" className="text-body-sm font-semibold text-ink-secondary">
+                {t('dashboard.nameLabel')}
+              </label>
+              {name.length > 0 && (
+                <span className="shrink-0 text-caption tabular-nums text-ink-faint">{name.length}/120</span>
+              )}
+            </div>
+            <input
+              id="new-project-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t('dashboard.namePlaceholder')}
+              maxLength={120}
+              className="min-h-11 w-full max-w-full rounded-btn border border-hairline-strong bg-surface-2/50 px-4 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none focus:ring-2 focus:ring-accent-focus/30"
             />
+            {name.length === 0 && (
+              <p className="mt-1.5 text-caption text-ink-faint">
+                <span className="font-medium text-success">{t('common.hintGoodLabel')}</span>
+                {t('dashboard.hintNameGood')}
+              </p>
+            )}
           </div>
-          {nameInput}
-        </div>
-        <div>
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor="new-project-desc" className="text-body-sm font-semibold text-ink-secondary">
-              {t('dashboard.descLabel')}
-            </label>
-            <FieldHint
-              field={t('dashboard.descField')}
-              highlighted={hintsHighlighted}
-              onRead={() => void markOnboardingDone('fieldHints').catch(() => undefined)}
-              good="面向一二线城市、月宠物支出 500 元以上的养猫家庭（谁）；想喂鲜食但没时间做（问题）；期望每周 30 分钟搞定一周喂食（期望结果）。"
-              bad="做一个改变宠物行业的伟大产品。"
+
+          <div>
+            <div className="mb-1.5 flex items-baseline justify-between gap-3">
+              <label htmlFor="new-project-desc" className="text-body-sm font-semibold text-ink-secondary">
+                {t('dashboard.descLabel')}
+              </label>
+              {description.length === 0 ? (
+                <button
+                  type="button"
+                  onClick={applyDescriptionTemplate}
+                  className="shrink-0 text-caption text-accent-ink underline-offset-2 hover:underline"
+                >
+                  {t('dashboard.descTemplate')}
+                </button>
+              ) : (
+                <span className="shrink-0 text-caption tabular-nums text-ink-faint">
+                  {description.length}/2000
+                </span>
+              )}
+            </div>
+            <textarea
+              ref={descRef}
+              id="new-project-desc"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={3}
+              maxLength={2000}
+              placeholder={t('dashboard.descPlaceholder')}
+              className="w-full max-w-full rounded-btn border border-hairline-strong bg-surface-2/50 px-4 py-2.5 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none focus:ring-2 focus:ring-accent-focus/30"
             />
+            {description.length === 0 ? (
+              <>
+                <p className="mt-1.5 text-caption text-ink-faint">{t('dashboard.descStructure')}</p>
+                <p className="mt-1 text-caption text-ink-faint">
+                  <span className="font-medium text-success">{t('common.hintGoodLabel')}</span>
+                  {t('dashboard.hintDescGood')}
+                </p>
+              </>
+            ) : (
+              <p className="mt-1.5 text-caption text-ink-faint">{t('dashboard.descStructure')}</p>
+            )}
           </div>
-          {descriptionInput}
-        </div>
-        <div className="flex flex-wrap gap-2 pt-1">
-          <Button type="submit" disabled={!name.trim() || creating}>
-            {creating ? t('dashboard.creating') : t('dashboard.create')}
-          </Button>
-          <Button variant="secondary" onClick={() => void handleLoadSample()} disabled={loadingSample}>
-            {loadingSample ? t('dashboard.loadingSample') : t('dashboard.loadSample')}
-          </Button>
-        </div>
-      </form>
+
+          <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
+            <Button type="submit" disabled={!name.trim() || creating}>
+              {creating ? t('dashboard.creating') : t('dashboard.create')}
+            </Button>
+            <Button variant="secondary" onClick={() => void handleLoadSample()} disabled={loadingSample}>
+              {loadingSample ? t('dashboard.loadingSample') : t('dashboard.loadSample')}
+            </Button>
+          </div>
+        </form>
+      </section>
       {error && <ErrorState message={error} />}
+
+      {pending && pending.top.length > 0 && (
+        <section
+          aria-labelledby="pending-heading"
+          className="overflow-hidden rounded-lg border border-hairline bg-surface-1 shadow-card"
+        >
+          <div className="border-b border-hairline px-4 py-3 sm:px-6">
+            <h2 id="pending-heading" className="text-subhead text-ink">
+              {t('dashboard.pendingHeading')}
+            </h2>
+          </div>
+          <ul className="divide-y divide-hairline">
+            {pending.top.map(({ project, action }) => (
+              <li
+                key={action.assumption.id}
+                className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-6"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-caption text-ink-faint">{project.name}</p>
+                  <p className="mt-0.5 line-clamp-2 text-body-sm text-ink">
+                    {action.assumption.statement}
+                  </p>
+                </div>
+                <Link
+                  to={nextActionHref(project.id, action.kind, action.assumption.id)}
+                  className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-btn border border-hairline bg-surface-1 px-4 text-button text-ink hover:border-hairline-strong hover:bg-surface-2"
+                >
+                  {t(NEXT_ACTION_CTA_KEY[action.kind])}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/*
         Backup health (§7.3): the browser holds the only copy, so a stale (or
@@ -297,14 +398,43 @@ export default function Dashboard() {
           description={t('dashboard.emptyDesc')}
         />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {data.active.map((p) => (
+        <section aria-labelledby="projects-heading" className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <h2 id="projects-heading" className="text-subhead text-ink">
+              {t('dashboard.projectsHeading')}
+            </h2>
+            {/* 项目少于 4 个时搜索只是噪音，够多了才出现。 */}
+            {data.active.length >= 4 && (
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t('dashboard.searchPlaceholder')}
+                aria-label={t('dashboard.searchPlaceholder')}
+                className="min-h-11 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 text-body-sm text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none sm:w-64"
+              />
+            )}
+          </div>
+          {visibleActive.length === 0 && q && (
+            <p className="text-body-sm text-ink-faint">{t('dashboard.searchEmpty')}</p>
+          )}
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {visibleActive.map((p) => (
             <li key={p.id} className="flex flex-col">
               <div className="flex h-full flex-col rounded-lg border border-hairline bg-surface-1 shadow-card transition-all hover:-translate-y-0.5 hover:border-hairline-strong hover:shadow-pop">
                 <Link to={projectPath(p.id)} className="block flex-1 p-4 sm:p-5">
                   <p className="text-subhead text-ink sm:text-card-title">{p.name}</p>
                   {p.description && <p className="mt-1.5 line-clamp-2 text-body-sm text-ink-muted">{p.description}</p>}
-                  <p className="mt-4 text-caption text-ink-faint">{t('dashboard.updatedAt', { date: p.updatedAt.slice(0, 10) })}</p>
+                  <p className="mt-4 flex flex-wrap items-center gap-2 text-caption text-ink-faint">
+                    <span>{t('dashboard.updatedAt', { date: p.updatedAt.slice(0, 10) })}</span>
+                    {(pending?.countsByProject.get(p.id) ?? 0) > 0 && (
+                      <span className="rounded-full border border-hairline bg-surface-2 px-1.5 text-ink-secondary">
+                        {t('dashboard.pendingBadge', {
+                          count: pending?.countsByProject.get(p.id) ?? 0,
+                        })}
+                      </span>
+                    )}
+                  </p>
                 </Link>
                 {/*
                   Actions live in their own row (not as an overlay) so each one
@@ -340,7 +470,8 @@ export default function Dashboard() {
               </div>
             </li>
           ))}
-        </ul>
+          </ul>
+        </section>
       )}
 
       {data.archived.length > 0 && (

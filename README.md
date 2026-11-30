@@ -6,7 +6,7 @@
 
 无需账号 · IndexedDB 本地存储 · BYOK · `.dcopilot` 文件跨设备迁移的产品发现工作台
 
-[![Version](https://img.shields.io/badge/version-v0.2.4-2b4ea8?style=for-the-badge)](./package.json)
+[![Version](https://img.shields.io/badge/version-v0.2.5-2b4ea8?style=for-the-badge)](./package.json)
 [![License](https://img.shields.io/badge/license-MIT-227b70?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22%2B-43853d?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-12-227b70?style=for-the-badge&logo=pnpm&logoColor=white)](https://pnpm.io/)
@@ -46,8 +46,9 @@
 
 | 你想完成的工作 | 工作台提供的能力 |
 | --- | --- |
-| 管理产品项目 | 创建 / 重命名 / 归档（可逆，数据保留）/ 删除（回收站保留 30 天）/ 示例项目一键加载 |
-| 命令面板 | ⌘/Ctrl+K 跳项目、新建假设、导出全部备份、切换主题；桌面侧栏与移动抽屉均有入口 |
+| 管理产品项目 | 创建 / 重命名 / 归档（可逆，数据保留）/ 删除（回收站保留 30 天）/ 示例项目一键加载；项目超过 3 个时首页出现按名称与描述搜索 |
+| 命令面板 | ⌘/Ctrl+K 跳项目、跨项目搜假设、新建假设、导出全部备份、切换主题；桌面侧栏与移动抽屉均有入口；`?` 打开快捷键表 |
+| 推进下一步 | 项目总览按优先分列出最该验证的 5 条假设，直接跳到「设计实验 / 开始实验 / 记录结论 / 记录决策」；工作台汇总跨项目待办（每项目一条，取前 5），项目卡显示待办数；`planned` / `running` 超过 14 天没更新会标黄 |
 | 梳理关键假设 | 八类风险假设、Impact × Risk × (1 − Confidence) 优先级、Recharts 优先级矩阵（含表格等价视图）；支持一行一条批量粘贴，实验结论回显在假设卡片上 |
 | 规划实验 | 从假设生成 → 审核 → 保存；四列看板（拖拽或键盘改状态）+ 结论（支持 / 推翻 / 不确定）、指标与实测值 |
 | 记录决策 | 只追加的决策日志：记录选了什么、依据哪条假设或实验；方向变了就标为已推翻，原文保留 |
@@ -184,10 +185,11 @@ GitHub 仓库端：本仓库已配置 `.github/dependabot.yml`（npm / GitHub Ac
 9. 计费未知的模型不做费用预估与预算熔断（设计使然），仅对已知定价模型生效。
 10. 项目包是只读快照，单文件 ≤ 2 MB（超出直接拒绝，不截断）；审阅水印只表示「该节标题由 AI 生成」，不表示正文未被人工修改。
 11. 用量视图按 UTC 日聚合（与月度熔断口径一致）；Prompt 的语气/详略只记录在本次请求，不持久化为默认值。
+12. 「下一步」与停滞提醒都是纯读计算：判定基于假设状态、实验状态与 `updatedAt`，不改数据格式；14 天阈值是固定值，不提供设置项。
 
 ## 测试
 
-单元 + 集成测试（Vitest，fake-indexeddb 覆盖 IndexedDB 事务与迁移；以 `pnpm test` 输出为准），导入「合法 / 非法 / 损坏 / 旧版本 / 冲突 / 回滚」六类场景均有专测。覆盖率门槛：`schemas`/`db`/`ai` 行覆盖 ≥ 80%，`services` 纳入统计（整体 ≥ 70%，实际约 87%）。
+单元 + 集成 + 组件测试（Vitest，fake-indexeddb 覆盖 IndexedDB 事务与迁移，`@testing-library/react` 覆盖 Dialog / FieldHint / 命令面板的焦点与状态；以 `pnpm test` 输出为准），导入「合法 / 非法 / 损坏 / 旧版本 / 冲突 / 回滚」六类场景均有专测。覆盖率门槛：`schemas`/`db`/`ai` 行覆盖 ≥ 80%，`services` 纳入统计（整体 ≥ 70%，实际约 87%）。
 
 三层门禁：
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
@@ -35,12 +35,27 @@ export default function Assumptions({ projectId }: { projectId: string }) {
   const [aiOpen, setAiOpen] = useState(false)
   const [batchOpen, setBatchOpen] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
-  const [highlightId, setHighlightId] = useState<string | null>(null)
+  // 命令面板跨项目搜索跳进来时带 ?focus=<id>：初始高亮直接由参数派生。
+  const [highlightId, setHighlightId] = useState<string | null>(() => searchParams.get('focus'))
   const [notice, setNotice] = useState<string | null>(null)
 
   const view: View = searchParams.get('view') === 'table' ? 'table' : 'matrix'
   const setView = (next: View) =>
     setSearchParams(next === 'table' ? { view: 'table' } : {}, { replace: true })
+
+  // 只滚一次，不改状态：高亮已经由 highlightId 的初值给出。
+  // 依赖 assumptions：列表异步加载，首次渲染时卡片还不存在，等数据到了再滚。
+  const focusId = searchParams.get('focus')
+  const scrolledToFocus = useRef(false)
+  useEffect(() => {
+    if (!focusId || scrolledToFocus.current) return
+    const el = document.getElementById(`assumption-${focusId}`)
+    if (!el) return
+    el.scrollIntoView({ block: 'center' })
+    scrolledToFocus.current = true
+    // 两个查询都到位后卡片才会渲染，所以两个都要在依赖里：
+    // 只盯 assumptions 时，experiments 后到时 effect 不会再跑。
+  }, [focusId, assumptions, experiments])
 
   // Cross-page entry from the command palette: /assumptions?new=assumption.
   // Derived instead of an effect so closing the form does not fight the URL.

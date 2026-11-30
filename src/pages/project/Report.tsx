@@ -160,7 +160,7 @@ export default function Report({ projectId }: { projectId: string }) {
                     setNotice(null)
                     setError(null)
                   }}
-                  className="text-left text-card-title text-ink hover:text-accent-hover"
+                  className="text-left text-card-title text-ink hover:text-accent-ink-hover"
                 >
                   {r.title}
                 </button>

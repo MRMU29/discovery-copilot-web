@@ -83,7 +83,7 @@ export default function Product() {
             href="https://github.com/MRMU29/discovery-copilot-web"
             target="_blank"
             rel="noreferrer"
-            className="text-accent underline underline-offset-2"
+            className="text-accent-ink underline underline-offset-2"
           >
             github.com/MRMU29/discovery-copilot-web
           </a>
@@ -94,13 +94,13 @@ export default function Product() {
         <p className="text-card-title text-ink">{t('settings.product.moreTitle')}</p>
         <ul className="mt-2 space-y-2 text-body-sm">
           <li>
-            <Link to="/settings/privacy" className="text-accent underline underline-offset-2">
+            <Link to="/settings/privacy" className="text-accent-ink underline underline-offset-2">
               {t('settings.about.docPrivacy')}
             </Link>
             <span className="ml-2 text-caption text-ink-muted">{t('settings.product.linkPrivacyDesc')}</span>
           </li>
           <li>
-            <Link to="/settings/terms" className="text-accent underline underline-offset-2">
+            <Link to="/settings/terms" className="text-accent-ink underline underline-offset-2">
               {t('settings.about.docTerms')}
             </Link>
             <span className="ml-2 text-caption text-ink-muted">{t('settings.product.linkTermsDesc')}</span>

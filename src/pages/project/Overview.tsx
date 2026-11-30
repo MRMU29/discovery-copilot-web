@@ -1,30 +1,49 @@
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { assumptionsRepo, experimentsRepo, ostRepo, reportsRepo } from '@/db/repositories'
+import { ostRepo, reportsRepo } from '@/db/repositories'
 import { EmptyState, PageSkeleton } from '@/components/common/states'
+import { NextActions } from '@/components/project/NextActions'
 import { projectPath } from '@/app/nav'
+import { buildNextActions } from '@/lib/next-actions'
+import { staleDays } from '@/lib/staleness'
 import { useT } from '@/lib/i18n'
+import { listAssumptionsByProject } from '@/services/assumptions'
+import { listDecisionsByProject } from '@/services/decisions'
+import { listExperimentsByProject } from '@/services/experiments'
 
 export default function Overview({ projectId }: { projectId: string }) {
   const t = useT()
-  const counts = useLiveQuery(
-    async () => ({
-      assumptions: await assumptionsRepo.countByProject(projectId),
-      experiments: await experimentsRepo.countByProject(projectId),
-      ost: await ostRepo.countByProject(projectId),
-      reports: await reportsRepo.countByProject(projectId),
-    }),
-    [projectId],
-  )
+  const data = useLiveQuery(async () => {
+    const [assumptions, experiments, decisions, ost, reports] = await Promise.all([
+      listAssumptionsByProject(projectId),
+      listExperimentsByProject(projectId),
+      listDecisionsByProject(projectId),
+      ostRepo.countByProject(projectId),
+      reportsRepo.countByProject(projectId),
+    ])
+    const now = new Date()
+    const staleExperimentCount = experiments.filter((e) => staleDays(e, now) !== null).length
+    return { assumptions, experiments, decisions, ost, reports, staleExperimentCount }
+  }, [projectId])
 
-  if (counts === undefined) return <PageSkeleton />
+  if (data === undefined) return <PageSkeleton />
 
   const stats = [
-    { label: t('overview.stat.assumptions'), value: counts.assumptions, href: projectPath(projectId, 'assumptions') },
-    { label: t('overview.stat.experiments'), value: counts.experiments, href: projectPath(projectId, 'experiments') },
-    { label: t('overview.stat.ost'), value: counts.ost, href: projectPath(projectId, 'ost') },
-    { label: t('overview.stat.reports'), value: counts.reports, href: projectPath(projectId, 'report') },
+    {
+      label: t('overview.stat.assumptions'),
+      value: data.assumptions.length,
+      href: projectPath(projectId, 'assumptions'),
+    },
+    {
+      label: t('overview.stat.experiments'),
+      value: data.experiments.length,
+      href: projectPath(projectId, 'experiments'),
+    },
+    { label: t('overview.stat.ost'), value: data.ost, href: projectPath(projectId, 'ost') },
+    { label: t('overview.stat.reports'), value: data.reports, href: projectPath(projectId, 'report') },
   ]
+
+  const actions = buildNextActions(data)
 
   const primaryCta = (href: string, label: string) => (
     <Link
@@ -50,28 +69,21 @@ export default function Overview({ projectId }: { projectId: string }) {
         ))}
       </div>
 
-      {counts.assumptions === 0 ? (
+      {/*
+        三个状态，顺序有含义：还没有假设 → 先录入；有假设 → 给出按优先分排序的动作；
+        全部有结论 → 收尾（报告 / 继续验证）。原来的「假设→实验→OST」线性判断
+        只看数量，实验全做完也不会变，所以换成按条目的真实状态推荐。
+      */}
+      {data.assumptions.length === 0 ? (
         <EmptyState
           title={t('overview.start.title')}
           description={t('overview.start.desc')}
           action={primaryCta(projectPath(projectId, 'assumptions'), t('overview.start.cta'))}
         />
-      ) : counts.experiments === 0 ? (
-        <EmptyState
-          title={t('overview.exp.title')}
-          description={t('overview.exp.desc')}
-          action={primaryCta(projectPath(projectId, 'experiments'), t('overview.exp.cta'))}
-        />
-      ) : counts.ost === 0 ? (
-        <EmptyState
-          title={t('overview.ost.title')}
-          description={t('overview.ost.desc')}
-          action={primaryCta(projectPath(projectId, 'ost'), t('overview.ost.cta'))}
-        />
-      ) : (
+      ) : actions.length === 0 ? (
         <EmptyState
           title={t('overview.done.title')}
-          description={t('overview.done.desc')}
+          description={t('next.empty')}
           action={
             <div className="flex flex-wrap justify-center gap-2">
               {primaryCta(projectPath(projectId, 'report'), t('overview.done.ctaReport'))}
@@ -84,6 +96,22 @@ export default function Overview({ projectId }: { projectId: string }) {
             </div>
           }
         />
+      ) : (
+        <NextActions projectId={projectId} actions={actions} />
+      )}
+
+      {data.staleExperimentCount > 0 && (
+        <section className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-surface-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-body-sm text-ink-secondary">
+            {t('overview.staleExperiments', { count: data.staleExperimentCount })}
+          </p>
+          <Link
+            to={projectPath(projectId, 'experiments')}
+            className="min-h-11 shrink-0 rounded-btn border border-hairline px-3 py-2 text-center text-caption text-ink hover:border-hairline-strong"
+          >
+            {t('overview.done.ctaExperiments')}
+          </Link>
+        </section>
       )}
     </div>
   )

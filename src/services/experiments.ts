@@ -80,6 +80,12 @@ export async function listExperimentsByProject(projectId: string): Promise<Exper
   return rows.map(normalize).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 
+/** 工作台跨项目待办用；调用方自行按项目分组。 */
+export async function listAllExperiments(): Promise<Experiment[]> {
+  const rows = await db.experiments.toArray()
+  return rows.map(normalize)
+}
+
 /** Unlinks OST nodes pointing at this experiment before removal. */
 export async function deleteExperiment(id: string): Promise<void> {
   await db.transaction('rw', [db.experiments, db.ost_nodes, db.decisions], async () => {

@@ -67,16 +67,16 @@ export default function Privacy() {
             href="https://github.com/MRMU29/discovery-copilot-web/issues"
             target="_blank"
             rel="noreferrer"
-            className="text-accent underline underline-offset-2"
+            className="text-accent-ink underline underline-offset-2"
           >
             GitHub Issues
           </a>{' '}
           {t('settings.privacy.changesTail')}{' '}
-          <Link to="/settings/terms" className="text-accent underline underline-offset-2">
+          <Link to="/settings/terms" className="text-accent-ink underline underline-offset-2">
             {t('settings.about.docTerms')}
           </Link>{' '}
           ·{' '}
-          <Link to="/settings/product" className="text-accent underline underline-offset-2">
+          <Link to="/settings/product" className="text-accent-ink underline underline-offset-2">
             {t('settings.about.docProduct')}
           </Link>
         </p>

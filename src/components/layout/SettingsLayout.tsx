@@ -32,7 +32,7 @@ export default function SettingsLayout() {
             className={({ isActive }) =>
               `flex min-h-11 shrink-0 items-center border-b-2 px-3 text-body-sm transition-colors sm:px-4 ${
                 isActive
-                  ? 'border-accent font-semibold text-accent'
+                  ? 'border-accent-ink font-semibold text-accent-ink'
                   : 'border-transparent text-ink-muted hover:text-ink'
               }`
             }

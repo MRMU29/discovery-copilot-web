@@ -64,18 +64,18 @@ export default function Terms() {
               href="https://github.com/MRMU29/discovery-copilot-web/issues"
               target="_blank"
               rel="noreferrer"
-              className="text-accent underline underline-offset-2"
+              className="text-accent-ink underline underline-offset-2"
             >
               github.com/MRMU29/discovery-copilot-web/issues
             </a>
           </p>
           <p>
             {t('settings.terms.s9.p3')}{' '}
-            <Link to="/settings/privacy" className="text-accent underline underline-offset-2">
+            <Link to="/settings/privacy" className="text-accent-ink underline underline-offset-2">
               {t('settings.about.docPrivacy')}
             </Link>{' '}
             ·{' '}
-            <Link to="/settings/product" className="text-accent underline underline-offset-2">
+            <Link to="/settings/product" className="text-accent-ink underline underline-offset-2">
               {t('settings.about.docProduct')}
             </Link>
           </p>

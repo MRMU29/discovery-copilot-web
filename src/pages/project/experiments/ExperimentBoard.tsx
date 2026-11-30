@@ -24,6 +24,8 @@ interface ExperimentBoardProps {
   experiments: Experiment[]
   assumptions: Assumption[]
   assumptionById: Map<string, Assumption>
+  /** 实验 id → 停滞天数（planned/running 超过 14 天没更新）。 */
+  staleById?: Map<string, number>
 }
 
 /**
@@ -31,7 +33,12 @@ interface ExperimentBoardProps {
  * path: every card still carries the status `<select>` inside ExperimentCard,
  * so keyboard and touch users can move an experiment without a pointer drag.
  */
-export function ExperimentBoard({ experiments, assumptions, assumptionById }: ExperimentBoardProps) {
+export function ExperimentBoard({
+  experiments,
+  assumptions,
+  assumptionById,
+  staleById,
+}: ExperimentBoardProps) {
   const t = useT()
   const [error, setError] = useState<string | null>(null)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
@@ -79,6 +86,7 @@ export function ExperimentBoard({ experiments, assumptions, assumptionById }: Ex
                       experiment.assumptionId ? (assumptionById.get(experiment.assumptionId) ?? null) : null
                     }
                     assumptions={assumptions}
+                    staleDays={staleById?.get(experiment.id) ?? null}
                   />
                 </DraggableExperiment>
               ))}
@@ -108,7 +116,7 @@ function BoardColumn({
       ref={setNodeRef}
       aria-label={t(EXPERIMENT_STATUS_META[status].labelKey)}
       className={`min-w-0 rounded-lg border bg-surface-2/40 p-2 transition-colors ${
-        isOver ? 'border-accent bg-accent/5' : 'border-hairline'
+        isOver ? 'border-accent-ink bg-accent/5' : 'border-hairline'
       }`}
     >
       <h3 className="flex flex-wrap items-center gap-2 px-1 pb-2 text-eyebrow text-ink-muted">

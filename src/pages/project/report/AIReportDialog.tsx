@@ -1,17 +1,18 @@
-import { requestCustomEndpointConfirm } from '@/lib/endpoint-guard'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   createProvider as createAiProvider,
   estimateCostUsd,
   estimateMessagesTokens,
   getSessionKey,
-  setSessionKey,
 } from '@/ai'
 import { resolvePricing } from '@/ai/pricing'
 import { buildReportPrompt } from '@/ai/prompts/builders'
 import { DEFAULT_PROMPT_OPTIONS, type PromptOptions } from '@/ai/prompts/options'
 import { AIReviewActions } from '@/components/ai/AIReviewActions'
+import { AiProviderPicker } from '@/components/ai/AiProviderPicker'
+import { BudgetNotice, ErrorLine, RouteBanner, RunStatus } from '@/components/ai/AiDialogParts'
+import { useAiProviderSetup } from '@/components/ai/useAiProviderSetup'
 import { useAiRunFlow } from '@/components/ai/useAiRunFlow'
 import { PromptOptionsControl } from '@/components/ai/PromptOptionsControl'
 import { RelayPanel } from '@/components/relay/RelayPanel'
@@ -20,7 +21,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { resolveAiRoute } from '@/lib/ai-mode'
 import { diffLines, mergeSections, splitSections } from '@/lib/diff'
 import { renderMarkdown } from '@/lib/markdown'
-import type { ProviderConfigRow, Report } from '@/schemas/entities'
+import type { Report } from '@/schemas/entities'
 import { listAssumptionsByProject } from '@/services/assumptions'
 import {
   applyReportDraft,
@@ -32,23 +33,10 @@ import {
 } from '@/services/report-ai'
 import { listExperimentsByProject } from '@/services/experiments'
 import { listOstNodesByProject } from '@/services/ost'
-import {
-  createProvider,
-  listProviders,
-  resolveDefaultProvider,
-  setDefaultProvider,
-} from '@/services/ai-providers'
-import { getSettings } from '@/services/settings'
 import { useT } from '@/lib/i18n'
 
 type Stage = 'config' | 'relay' | 'preview'
-type ProviderKind = 'openai-compatible' | 'gemini'
 type DraftOrigin = 'byok' | 'relay'
-
-const KIND_LABELS: Record<ProviderKind, string> = {
-  'openai-compatible': 'OpenAI 兼容（DeepSeek / Kimi / GLM…）',
-  gemini: 'Gemini',
-}
 
 interface AIReportDialogProps {
   projectId: string
@@ -71,11 +59,6 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
   const t = useT()
   const dialogTitle = targetReport ? t('ai.report.titleRewrite') : t('ai.report.titleCreate')
   const [stage, setStage] = useState<Stage>('config')
-  const [providers, setProviders] = useState<ProviderConfigRow[]>([])
-  const [selectedId, setSelectedId] = useState('')
-  const [apiKey, setApiKey] = useState('')
-  const [testState, setTestState] = useState<'idle' | 'ok' | 'fail'>('idle')
-  const [aiMode, setAiMode] = useState<'byok' | 'relay' | 'hybrid'>('relay')
   const [context, setContext] = useState('')
   const [draft, setDraft] = useState<ReportDraft | null>(null)
   // Regeneration produces a candidate instead of overwriting: the user picks.
@@ -86,7 +69,6 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
   const [mergePicks, setMergePicks] = useState<boolean[]>([])
   const [origin, setOrigin] = useState<DraftOrigin>('byok')
   const [renderView, setRenderView] = useState<'render' | 'source'>('render')
-  const [testBusy, setTestBusy] = useState(false)
   const [applying, setApplying] = useState(false)
   const {
     busy: running,
@@ -97,12 +79,7 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
     cancel,
     setError,
   } = useAiRunFlow()
-
-  const [showNewProvider, setShowNewProvider] = useState(false)
-  const [npLabel, setNpLabel] = useState('')
-  const [npKind, setNpKind] = useState<ProviderKind>('openai-compatible')
-  const [npBaseUrl, setNpBaseUrl] = useState('')
-  const [npModel, setNpModel] = useState('')
+  const provider = useAiProviderSetup({ onError: setError })
 
   const stats = useLiveQuery(async () => {
     const [assumptions, experiments, nodes] = await Promise.all([
@@ -113,90 +90,9 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
     return { assumptions: assumptions.length, experiments: experiments.length, nodes: nodes.length }
   }, [projectId])
 
-  useEffect(() => {
-    let alive = true
-    Promise.all([listProviders(), resolveDefaultProvider()])
-      .then(([rows, fallback]) => {
-        if (!alive) return
-        setProviders(rows)
-        setSelectedId(fallback?.id ?? rows[0]?.id ?? '')
-      })
-      .catch(() => undefined)
-    return () => {
-      alive = false
-    }
-  }, [])
-
-  useEffect(() => {
-    let alive = true
-    getSettings()
-      .then((settings) => {
-        if (alive) setAiMode(settings.aiMode)
-      })
-      .catch(() => undefined)
-    return () => {
-      alive = false
-    }
-  }, [])
-
-  const selected = providers.find((p) => p.id === selectedId) ?? null
-  const route = resolveAiRoute(aiMode, providers.length > 0)
+  const selected = provider.selected
+  const route = resolveAiRoute(provider.aiMode, provider.providers.length > 0)
   const noData = stats !== undefined && stats.assumptions === 0 && stats.experiments === 0
-
-  async function refreshProviders() {
-    const [rows, fallback] = await Promise.all([listProviders(), resolveDefaultProvider()])
-    setProviders(rows)
-    setSelectedId(fallback?.id ?? rows[0]?.id ?? '')
-  }
-
-  async function handleAddProvider(event: React.FormEvent) {
-    event.preventDefault()
-    if (!(await requestCustomEndpointConfirm(npBaseUrl.trim()))) return
-    setError(null)
-    try {
-      const row = await createProvider({
-        label: npLabel.trim(),
-        kind: npKind,
-        baseUrl: npBaseUrl.trim(),
-        model: npModel.trim(),
-      })
-      await setDefaultProvider(row.id)
-      await refreshProviders()
-      setShowNewProvider(false)
-      setNpLabel('')
-      setNpBaseUrl('')
-      setNpModel('')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    }
-  }
-
-  function ensureKey(): string | null {
-    const key = apiKey.trim() || (selected ? getSessionKey(selected.id) : '')
-    if (!key) {
-      setError(t('ai.dialog.keyRequired'))
-      return null
-    }
-    if (selected) setSessionKey(selected.id, key)
-    return key
-  }
-
-  async function handleTest() {
-    if (!selected || !ensureKey()) return
-    setTestBusy(true)
-    setError(null)
-    setTestState('idle')
-    try {
-      const adapter = createAiProvider(selected, { getApiKey: () => getSessionKey(selected.id) })
-      await adapter.testConnection()
-      setTestState('ok')
-    } catch (err) {
-      setTestState('fail')
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setTestBusy(false)
-    }
-  }
 
   /** Aggregated once per dialog session; both BYOK and Relay reuse it. */
   async function ensureContext(): Promise<string | null> {
@@ -212,7 +108,7 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
   }
 
   async function handleGenerate(budgetConfirmed = false) {
-    if (!selected || !ensureKey()) return
+    if (!selected || !provider.ensureKey()) return
     const ctx = await ensureContext()
     if (!ctx) return
     // Snapshot before the await: regenerating must compare against what the
@@ -356,10 +252,7 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
     >
       {!running && stage === 'config' && (
         <div className="space-y-4">
-          <p className="rounded-lg border border-hairline bg-surface-2 px-3 py-2 text-caption text-ink-secondary">
-            {t('ai.dialog.currentRoute')}
-            {route === 'byok' ? t('ai.dialog.routeByok') : t('ai.dialog.routeRelay')}
-          </p>
+          <RouteBanner route={route} />
 
           {targetReport && (
             <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-caption text-ink">
@@ -383,160 +276,41 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
             <p className="mt-1 text-ink-faint">{t('ai.report.noFabrication')}</p>
           </div>
 
-          <PromptOptionsControl value={promptOptions} onChange={setPromptOptions} disabled={running || testBusy} />
+          <PromptOptionsControl
+            value={promptOptions}
+            onChange={setPromptOptions}
+            disabled={running || provider.testBusy}
+          />
 
-          {route === 'byok' &&
-            (providers.length > 0 && !showNewProvider ? (
-              <div>
-                <label htmlFor="report-provider-select" className="text-caption text-ink-muted">
-                  {t('settings.aiProvider.title')}
-                </label>
-                <select
-                  id="report-provider-select"
-                  value={selectedId}
-                  onChange={(e) => {
-                    setSelectedId(e.target.value)
-                    setTestState('idle')
-                  }}
-                  className={`${inputClass} min-h-11`}
-                >
-                  {providers.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}（{p.model}）
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : (
-              <form onSubmit={handleAddProvider} className="space-y-3 rounded-lg border border-hairline bg-surface-2 p-3">
-                <p className="text-caption text-ink-muted">
-                  {t('ai.dialog.newProviderNote')}
-                </p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="report-np-label" className="text-caption text-ink-muted">
-                      {t('settings.aiProvider.fieldLabel')}
-                    </label>
-                    <input
-                      id="report-np-label"
-                      value={npLabel}
-                      onChange={(e) => setNpLabel(e.target.value)}
-                      placeholder={t('settings.aiProvider.fieldLabelPlaceholder')}
-                      maxLength={60}
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="report-np-kind" className="text-caption text-ink-muted">
-                      {t('settings.aiProvider.fieldKind')}
-                    </label>
-                    <select
-                      id="report-np-kind"
-                      value={npKind}
-                      onChange={(e) => setNpKind(e.target.value as ProviderKind)}
-                      className={`${inputClass} min-h-11`}
-                    >
-                      {(Object.keys(KIND_LABELS) as ProviderKind[]).map((kind) => (
-                        <option key={kind} value={kind}>
-                          {t(kind === 'openai-compatible' ? 'settings.aiProvider.kindOpenai' : 'settings.aiProvider.kindGemini')}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <div>
-                  <label htmlFor="report-np-base-url" className="text-caption text-ink-muted">
-                    {t('settings.aiProvider.fieldBaseUrl')}
-                  </label>
-                  <input
-                    id="report-np-base-url"
-                    value={npBaseUrl}
-                    onChange={(e) => setNpBaseUrl(e.target.value)}
-                    placeholder={t('settings.aiProvider.baseUrlPlaceholder')}
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="report-np-model" className="text-caption text-ink-muted">
-                    {t('settings.aiProvider.fieldModel')}
-                  </label>
-                  <input
-                    id="report-np-model"
-                    value={npModel}
-                    onChange={(e) => setNpModel(e.target.value)}
-                    placeholder={t('settings.aiProvider.modelPlaceholder')}
-                    className={inputClass}
-                  />
-                </div>
-                <div className="flex gap-2">
-                  <Button type="submit" disabled={!npLabel.trim() || !npBaseUrl.trim() || !npModel.trim()}>
-                    {t('ai.dialog.saveAndUse')}
-                  </Button>
-                  {providers.length > 0 && (
-                    <Button variant="ghost" onClick={() => setShowNewProvider(false)}>
-                      {t('common.cancel')}
-                    </Button>
-                  )}
-                </div>
-              </form>
-            ))}
-
-          {route === 'byok' && providers.length > 0 && !showNewProvider && (
-            <>
-              <div>
-                <label htmlFor="report-api-key" className="text-caption text-ink-muted">
-                  {t('ai.dialog.keyLabel')}
-                </label>
-                <input
-                  id="report-api-key"
-                  type="password"
-                  value={apiKey}
-                  onChange={(e) => {
-                    setApiKey(e.target.value)
-                    setTestState('idle')
-                  }}
-                  placeholder="sk-…"
-                  autoComplete="off"
-                  className={inputClass}
-                />
-              </div>
-              <div className="flex items-center gap-3">
-                <Button variant="secondary" onClick={handleTest} disabled={testBusy || running}>
-                  {t('settings.aiProvider.testConnection')}
-                </Button>
-                {testState === 'ok' && <span className="text-caption text-success">{t('ai.dialog.testOk')}</span>}
-                {testState === 'fail' && <span className="text-caption text-danger">{t('ai.dialog.testFail')}</span>}
-                <button
-                  type="button"
-                  onClick={() => setShowNewProvider(true)}
-                  className="ml-auto text-caption text-accent-hover underline-offset-2 hover:underline"
-                >
-                  {t('ai.dialog.addNewProvider')}
-                </button>
-              </div>
-            </>
+          {route === 'byok' && (
+            <AiProviderPicker
+              idPrefix="report"
+              providerLabel={t('settings.aiProvider.title')}
+              providers={provider.providers}
+              selectedId={provider.selectedId}
+              onSelect={provider.select}
+              apiKey={provider.apiKey}
+              onApiKeyChange={provider.updateApiKey}
+              testState={provider.testState}
+              testBusy={provider.testBusy}
+              running={running}
+              onTest={() => void provider.testConnection()}
+              onCreate={provider.addProvider}
+              showForm={provider.newProviderOpen}
+              onShowFormChange={provider.setNewProviderOpen}
+            />
           )}
 
-          {budgetError && (
-            <div role="alert" className="rounded-lg border border-warning/40 bg-warning/10 p-3">
-              <p className="text-body-sm text-ink">{budgetError}</p>
-              <Button className="mt-2" variant="secondary" onClick={() => void handleGenerate(true)}>
-                {t('ai.dialog.continueBudget')}
-              </Button>
-            </div>
-          )}
-
-          {error && (
-            <p role="alert" className="text-body-sm text-danger">
-              {error}
-            </p>
-          )}
+          <BudgetNotice message={budgetError} onContinue={() => void handleGenerate(true)} />
+          <ErrorLine message={error} />
 
           <div className="flex gap-2">
             {route === 'byok' ? (
               <Button
                 onClick={() => void handleGenerate(false)}
-                disabled={running || noData || providers.length === 0 || showNewProvider}
+                disabled={
+                  running || noData || provider.providers.length === 0 || provider.newProviderOpen
+                }
               >
                 {t('ai.report.start')}
               </Button>
@@ -557,27 +331,7 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
         </div>
       )}
 
-      {running && (
-        <div className="flex flex-col items-center gap-4 py-10" role="status">
-          <div
-            aria-hidden
-            className="size-8 animate-spin rounded-full border-2 border-hairline-strong border-t-accent"
-          />
-          <p className="text-body-sm text-ink-secondary">{t('ai.report.running')}</p>
-          {estimate && (
-            <p className="text-caption text-ink-faint">
-              {t('ai.dialog.estimateLine', {
-                tokens: estimate.inputTokens,
-                usd: estimate.usd != null ? t('ai.dialog.estimateUsd', { usd: estimate.usd.toFixed(4) }) : t('ai.dialog.estimateUnknown'),
-              })}
-              <span className="ml-1">{t('settings.aiProvider.usagePricingNote')}</span>
-            </p>
-          )}
-          <Button variant="secondary" onClick={cancel}>
-            {t('common.cancel')}
-          </Button>
-        </div>
-      )}
+      {running && <RunStatus label={t('ai.report.running')} estimate={estimate} onCancel={cancel} />}
 
       {stage === 'relay' && context && (
         <RelayPanel
@@ -685,11 +439,7 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
             </>
           )}
 
-          {error && (
-            <p role="alert" className="text-body-sm text-danger">
-              {error}
-            </p>
-          )}
+          <ErrorLine message={error} />
         </div>
       ) : (
         <div className="space-y-4">
@@ -746,11 +496,7 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
             </p>
           )}
 
-          {error && (
-            <p role="alert" className="text-body-sm text-danger">
-              {error}
-            </p>
-          )}
+          <ErrorLine message={error} />
 
           <AIReviewActions
             count={1}

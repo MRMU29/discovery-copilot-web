@@ -70,7 +70,7 @@ export default function Appearance() {
               key={option.value}
               className={`flex min-h-11 cursor-pointer flex-col gap-1 rounded-lg border p-4 transition-colors ${
                 settings.theme === option.value
-                  ? 'border-accent ring-1 ring-accent'
+                  ? 'border-accent-ink ring-1 ring-accent-ink'
                   : 'border-hairline bg-surface-1 hover:bg-surface-2'
               }`}
             >
@@ -110,7 +110,7 @@ export default function Appearance() {
               key={locale}
               className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border p-4 transition-colors ${
                 settings.language === locale
-                  ? 'border-accent ring-1 ring-accent'
+                  ? 'border-accent-ink ring-1 ring-accent-ink'
                   : 'border-hairline bg-surface-1 hover:bg-surface-2'
               }`}
             >

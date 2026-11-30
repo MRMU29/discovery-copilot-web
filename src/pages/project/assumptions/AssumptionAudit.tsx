@@ -31,7 +31,7 @@ export function AssumptionAudit({ assumptionId }: { assumptionId: string }) {
             <span
               className={`rounded-full px-2 py-0.5 text-caption ${
                 event.changedBy === 'ai-suggestion'
-                  ? 'border border-accent/40 bg-accent/15 text-accent-hover'
+                  ? 'border border-accent-ink/40 bg-accent/15 text-accent-ink-hover'
                   : 'border border-hairline bg-surface-3 text-ink-muted'
               }`}
             >

@@ -8,6 +8,7 @@ import { useT } from '@/lib/i18n'
 import type { Experiment } from '@/schemas/entities'
 import { listAssumptionsByProject } from '@/services/assumptions'
 import { getProject } from '@/services/projects'
+import { staleDays } from '@/lib/staleness'
 import { listExperimentsByProject } from '@/services/experiments'
 import { AIExperimentDialog } from './experiments/AIExperimentDialog'
 import { ExperimentBoard } from './experiments/ExperimentBoard'
@@ -18,7 +19,19 @@ type View = 'board' | 'list'
 
 export default function Experiments({ projectId }: { projectId: string }) {
   const t = useT()
-  const experiments = useLiveQuery(() => listExperimentsByProject(projectId), [projectId])
+  // 停滞天数在查询里算一次（渲染期取时间会破坏 purity 规则）。
+  const board = useLiveQuery(async () => {
+    const rows = await listExperimentsByProject(projectId)
+    const now = new Date()
+    const stale = new Map<string, number>()
+    for (const row of rows) {
+      const days = staleDays(row, now)
+      if (days !== null) stale.set(row.id, days)
+    }
+    return { rows, stale }
+  }, [projectId])
+  const experiments = board?.rows
+  const staleById = board?.stale
   const assumptions = useLiveQuery(() => listAssumptionsByProject(projectId), [projectId])
   const project = useLiveQuery(async () => {
     try {
@@ -37,6 +50,18 @@ export default function Experiments({ projectId }: { projectId: string }) {
   const view: View = searchParams.get('view') === 'list' ? 'list' : 'board'
   const setView = (next: View) =>
     setSearchParams(next === 'list' ? { view: 'list' } : {}, { replace: true })
+
+  // 总览「下一步」的直达入口：?assumption=<id> 打开 AI 对话框并预选该假设。
+  // 不写 effect：可见性直接由「手动打开 or 参数存在」派生，关闭时清参数即可。
+  const presetAssumptionId = searchParams.get('assumption')
+  const aiVisible = aiOpen || presetAssumptionId !== null
+  function closeAi() {
+    setAiOpen(false)
+    if (!presetAssumptionId) return
+    const next = new URLSearchParams(searchParams)
+    next.delete('assumption')
+    setSearchParams(next, { replace: true })
+  }
 
   if (experiments === undefined || assumptions === undefined) return <PageSkeleton />
   const projectName = project?.name
@@ -77,7 +102,7 @@ export default function Experiments({ projectId }: { projectId: string }) {
             onClick={() => setView(option)}
             className={`min-h-11 rounded-btn px-3 text-body-sm transition-colors ${
               view === option
-                ? 'bg-accent-soft font-semibold text-accent'
+                ? 'bg-accent-soft font-semibold text-accent-ink'
                 : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
             }`}
           >
@@ -97,6 +122,7 @@ export default function Experiments({ projectId }: { projectId: string }) {
           experiments={experiments}
           assumptions={assumptions}
           assumptionById={assumptionById}
+          staleById={staleById}
         />
       ) : (
         <section aria-label={t('experiments.listAria')} className="space-y-3">
@@ -106,6 +132,7 @@ export default function Experiments({ projectId }: { projectId: string }) {
               experiment={e}
               assumption={resolveAssumption(e)}
               assumptions={assumptions}
+              staleDays={staleById?.get(e.id) ?? null}
             />
           ))}
         </section>
@@ -120,12 +147,13 @@ export default function Experiments({ projectId }: { projectId: string }) {
         />
       </Dialog>
 
-      {aiOpen && (
+      {aiVisible && (
         <AIExperimentDialog
           projectId={projectId}
           projectName={projectName}
           assumptions={assumptions}
-          onClose={() => setAiOpen(false)}
+          initialAssumptionId={presetAssumptionId ?? undefined}
+          onClose={closeAi}
           onApplied={(created, skipped) =>
             setNotice(
               t('experiments.appliedNotice', {

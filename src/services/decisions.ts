@@ -35,6 +35,12 @@ export async function listDecisionsByProject(projectId: string): Promise<Decisio
   })
 }
 
+/** 工作台跨项目待办用；顺序无关，由调用方分组。 */
+export async function listAllDecisions(): Promise<Decision[]> {
+  const rows = await db.decisions.toArray()
+  return rows.map(normalize)
+}
+
 async function filterSameProjectAssumptions(projectId: string, ids: string[]): Promise<string[]> {
   const unique = [...new Set(ids)]
   const rows = await Promise.all(unique.map((id) => assumptionsRepo.get(id)))

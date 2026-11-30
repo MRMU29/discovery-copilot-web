@@ -117,7 +117,7 @@ export default function About() {
             <li key={to}>
               <Link
                 to={to}
-                className="flex min-h-11 items-center gap-2 py-3 text-body-sm text-ink transition-colors hover:text-accent-hover"
+                className="flex min-h-11 items-center gap-2 py-3 text-body-sm text-ink transition-colors hover:text-accent-ink-hover"
               >
                 <span className="flex-1">
                   <span className="font-medium">{t(titleKey)}</span>
@@ -134,7 +134,7 @@ export default function About() {
             href="https://github.com/MRMU29/discovery-copilot-web"
             target="_blank"
             rel="noreferrer"
-            className="text-accent underline underline-offset-2"
+            className="text-accent-ink underline underline-offset-2"
           >
             github.com/MRMU29/discovery-copilot-web
           </a>
