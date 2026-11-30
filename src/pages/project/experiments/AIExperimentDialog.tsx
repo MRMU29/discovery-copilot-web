@@ -1,16 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   createProvider as createAiProvider,
   estimateCostUsd,
   estimateMessagesTokens,
   getSessionKey,
-  setSessionKey,
 } from '@/ai'
 import { resolvePricing } from '@/ai/pricing'
 import { buildExperimentPrompt } from '@/ai/prompts/builders'
 import { DEFAULT_PROMPT_OPTIONS, type PromptOptions } from '@/ai/prompts/options'
 import { AIReviewActions } from '@/components/ai/AIReviewActions'
+import { AiProviderPicker } from '@/components/ai/AiProviderPicker'
+import { BudgetNotice, ErrorLine, RouteBanner, RunStatus } from '@/components/ai/AiDialogParts'
+import { useAiProviderSetup } from '@/components/ai/useAiProviderSetup'
 import { useAiRunFlow } from '@/components/ai/useAiRunFlow'
 import { PromptOptionsControl } from '@/components/ai/PromptOptionsControl'
 import { RelayPanel } from '@/components/relay/RelayPanel'
@@ -19,8 +21,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { FieldHint } from '@/components/onboarding/FieldHint'
 import { resolveAiRoute } from '@/lib/ai-mode'
 import { ASSUMPTION_TYPE_META } from '@/lib/assumption-meta'
-import type { Assumption, ProviderConfigRow } from '@/schemas/entities'
-import { listProviders, resolveDefaultProvider } from '@/services/ai-providers'
+import type { Assumption } from '@/schemas/entities'
 import {
   applySuggestedExperiments,
   experimentSuggestionSchema,
@@ -28,7 +29,6 @@ import {
   type SuggestedExperiment,
 } from '@/services/experiment-ai'
 import { getOnboarding, markOnboardingDone } from '@/services/onboarding'
-import { getSettings } from '@/services/settings'
 import { useT } from '@/lib/i18n'
 
 type Stage = 'config' | 'relay' | 'preview'
@@ -37,6 +37,8 @@ interface AIExperimentDialogProps {
   projectId: string
   projectName?: string
   assumptions: Assumption[]
+  /** 从总览「下一步」跳进来时预选这条假设。 */
+  initialAssumptionId?: string
   onClose: () => void
   onApplied: (created: number, skipped: number) => void
 }
@@ -53,56 +55,31 @@ export function AIExperimentDialog({
   projectId,
   projectName,
   assumptions,
+  initialAssumptionId,
   onClose,
   onApplied,
 }: AIExperimentDialogProps) {
   const t = useT()
   const [stage, setStage] = useState<Stage>('config')
   const [promptOptions, setPromptOptions] = useState<PromptOptions>(DEFAULT_PROMPT_OPTIONS)
-  const [providers, setProviders] = useState<ProviderConfigRow[]>([])
-  const [selectedId, setSelectedId] = useState('')
-  const [apiKey, setApiKey] = useState('')
-  const [aiMode, setAiMode] = useState<'byok' | 'relay' | 'hybrid'>('relay')
-  const [assumptionId, setAssumptionId] = useState(assumptions[0]?.id ?? '')
+  const [assumptionId, setAssumptionId] = useState(
+    assumptions.find((a) => a.id === initialAssumptionId)?.id ?? assumptions[0]?.id ?? '',
+  )
   const [context, setContext] = useState('')
   const [picks, setPicks] = useState<SuggestedExperiment[]>([])
   const [checked, setChecked] = useState<boolean[]>([])
   const [applying, setApplying] = useState(false)
   const { busy, error, budgetError, estimate, run, cancel, setError } = useAiRunFlow()
+  const provider = useAiProviderSetup({ onError: setError })
 
-  useEffect(() => {
-    let alive = true
-    Promise.all([listProviders(), resolveDefaultProvider(), getSettings()])
-      .then(([rows, fallback, settings]) => {
-        if (!alive) return
-        setProviders(rows)
-        setSelectedId(fallback?.id ?? rows[0]?.id ?? '')
-        setAiMode(settings.aiMode)
-      })
-      .catch(() => undefined)
-    return () => {
-      alive = false
-    }
-  }, [])
-
-  const route = resolveAiRoute(aiMode, providers.length > 0)
-  const selected = providers.find((p) => p.id === selectedId) ?? null
+  const route = resolveAiRoute(provider.aiMode, provider.providers.length > 0)
+  const selected = provider.selected
   const assumption = assumptions.find((a) => a.id === assumptionId) ?? null
   const onboarding = useLiveQuery(() => getOnboarding(), [])
   const hintsHighlighted = onboarding !== undefined && !onboarding.fieldHints
 
-  function ensureKey(): string | null {
-    const key = apiKey.trim() || (selected ? getSessionKey(selected.id) : '')
-    if (!key) {
-      setError(t('ai.dialog.keyRequired'))
-      return null
-    }
-    if (selected) setSessionKey(selected.id, key)
-    return key
-  }
-
   async function handleSuggest(budgetConfirmed = false) {
-    if (!assumption || !selected || !ensureKey()) return
+    if (!assumption || !selected || !provider.ensureKey()) return
     // §6.4 请求前预估（输入侧）：假设块 + 背景，按内置参考价折算。
     const pricing = resolvePricing(selected.model)
     const inputTokens = estimateMessagesTokens([{ content: `${assumption.statement}\n${context}` }])
@@ -181,10 +158,7 @@ export function AIExperimentDialog({
     >
       {!busy && stage === 'config' && (
         <div className="space-y-4">
-          <p className="rounded-lg border border-hairline bg-surface-2 px-3 py-2 text-caption text-ink-secondary">
-            {t('ai.dialog.currentRoute')}
-            {route === 'byok' ? t('ai.dialog.routeByok') : t('ai.dialog.routeRelay')}
-          </p>
+          <RouteBanner route={route} />
 
           <PromptOptionsControl value={promptOptions} onChange={setPromptOptions} />
 
@@ -214,41 +188,20 @@ export function AIExperimentDialog({
             )}
           </div>
 
-          {route === 'byok' ? (
-            <>
-              <div>
-                <label htmlFor="ai-exp-provider" className="text-caption text-ink-muted">
-                  {t('settings.aiProvider.title')}
-                </label>
-                <select
-                  id="ai-exp-provider"
-                  value={selectedId}
-                  onChange={(e) => setSelectedId(e.target.value)}
-                  className={`${inputClass} min-h-11`}
-                >
-                  {providers.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}（{p.model}）
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="ai-exp-key" className="text-caption text-ink-muted">
-                  {t('ai.dialog.keyLabel')}
-                </label>
-                <input
-                  id="ai-exp-key"
-                  type="password"
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  placeholder="sk-…"
-                  autoComplete="off"
-                  className={inputClass}
-                />
-              </div>
-            </>
-          ) : null}
+          {route === 'byok' && (
+            <AiProviderPicker
+              idPrefix="experiment"
+              providerLabel={t('settings.aiProvider.title')}
+              providers={provider.providers}
+              selectedId={provider.selectedId}
+              onSelect={provider.select}
+              apiKey={provider.apiKey}
+              onApiKeyChange={provider.updateApiKey}
+              testState={provider.testState}
+              testBusy={provider.testBusy}
+              running={busy}
+            />
+          )}
 
           <div>
             <div className="flex items-center justify-between gap-2">
@@ -274,26 +227,14 @@ export function AIExperimentDialog({
             />
           </div>
 
-          {budgetError && (
-            <div role="alert" className="rounded-lg border border-warning/40 bg-warning/10 p-3">
-              <p className="text-body-sm text-ink">{budgetError}</p>
-              <Button className="mt-2" variant="secondary" onClick={() => void handleSuggest(true)}>
-                {t('ai.dialog.continueBudget')}
-              </Button>
-            </div>
-          )}
-
-          {error && (
-            <p role="alert" className="text-body-sm text-danger">
-              {error}
-            </p>
-          )}
+          <BudgetNotice message={budgetError} onContinue={() => void handleSuggest(true)} />
+          <ErrorLine message={error} />
 
           <div className="flex gap-2">
             {route === 'byok' ? (
               <Button
                 onClick={() => void handleSuggest(false)}
-                disabled={!assumption || providers.length === 0}
+                disabled={!assumption || provider.providers.length === 0}
               >
                 {t('ai.experiment.cta')}
               </Button>
@@ -309,27 +250,7 @@ export function AIExperimentDialog({
         </div>
       )}
 
-      {busy && (
-        <div className="flex flex-col items-center gap-4 py-10" role="status">
-          <div
-            aria-hidden
-            className="size-8 animate-spin rounded-full border-2 border-hairline-strong border-t-accent"
-          />
-          <p className="text-body-sm text-ink-secondary">{t('ai.experiment.running')}</p>
-          {estimate && (
-            <p className="text-caption text-ink-faint">
-              {t('ai.dialog.estimateLine', {
-                tokens: estimate.inputTokens,
-                usd: estimate.usd != null ? t('ai.dialog.estimateUsd', { usd: estimate.usd.toFixed(4) }) : t('ai.dialog.estimateUnknown'),
-              })}
-              <span className="ml-1">{t('settings.aiProvider.usagePricingNote')}</span>
-            </p>
-          )}
-          <Button variant="secondary" onClick={cancel}>
-            {t('common.cancel')}
-          </Button>
-        </div>
-      )}
+      {busy && <RunStatus label={t('ai.experiment.running')} estimate={estimate} onCancel={cancel} />}
 
       {stage === 'relay' && assumption && (
         <RelayPanel
@@ -404,11 +325,7 @@ export function AIExperimentDialog({
             ))}
           </ul>
 
-          {error && (
-            <p role="alert" className="text-body-sm text-danger">
-              {error}
-            </p>
-          )}
+          <ErrorLine message={error} />
 
           <AIReviewActions
             count={checked.filter(Boolean).length}

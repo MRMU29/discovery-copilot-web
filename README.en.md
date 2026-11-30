@@ -6,7 +6,7 @@
 
 An account-free, local-first (IndexedDB), BYOK product discovery workspace that migrates across devices via `.dcopilot` files.
 
-[![Version](https://img.shields.io/badge/version-v0.2.4-2b4ea8?style=for-the-badge)](./package.json)
+[![Version](https://img.shields.io/badge/version-v0.2.5-2b4ea8?style=for-the-badge)](./package.json)
 [![License](https://img.shields.io/badge/license-MIT-227b70?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22%2B-43853d?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-12-227b70?style=for-the-badge&logo=pnpm&logoColor=white)](https://pnpm.io/)
@@ -46,8 +46,9 @@ To use AI, add a provider and enter your own API Key under Settings → AI Provi
 
 | What you want to do | What the workspace provides |
 | --- | --- |
-| Manage projects | Create / rename / archive (reversible, data kept) / delete (30-day recycle bin) / one-click sample project |
-| Command palette | ⌘/Ctrl+K to jump to a project, create an assumption, export a full backup or toggle the theme; also in the desktop rail and mobile drawer |
+| Manage projects | Create / rename / archive (reversible, data kept) / delete (30-day recycle bin) / one-click sample project; a name/description search appears once you have more than three |
+| Command palette | ⌘/Ctrl+K to jump to a project, search assumptions across projects, create an assumption, export a full backup or toggle the theme; also in the desktop rail and mobile drawer, and `?` opens the shortcut sheet |
+| What to do next | The project overview ranks the five assumptions most worth testing from the priority score and links straight to design / run / record result / record decision; the dashboard aggregates pending work across projects (one row per project, top five) and each project card shows its open count; `planned` / `running` experiments untouched for 14+ days are flagged |
 | Work through key assumptions | Eight risk categories, Impact × Risk × (1 − Confidence) prioritization, Recharts priority matrix (with an equivalent table view); bulk paste one per line; experiment outcomes shown on each assumption |
 | Plan experiments | Generate from assumptions → review → save; four-column board (drag or keyboard to change status) plus outcome (supported / refuted / inconclusive), metric and actual value |
 | Record decisions | Append-only decision log: what you chose, why, and which assumption or experiment it rests on; superseded decisions keep their original text |
@@ -184,6 +185,7 @@ On the GitHub side: `.github/dependabot.yml` (weekly npm / GitHub Actions checks
 9. Models with unknown pricing are neither cost-estimated nor budget-gated by design; the gate applies only to models with known pricing.
 10. The project package is a read-only snapshot capped at 2 MB per file (excess is refused, never truncated); the review watermark only says the section heading was AI-generated, not that its text is unedited.
 11. Usage is aggregated by UTC day (same basis as the monthly breaker); prompt tone/detail are recorded per request and never persisted as defaults.
+12. "Next steps" and the staleness flag are read-only computations over assumption/experiment state and `updatedAt`; no data format changes, and the 14-day threshold is fixed rather than configurable.
 
 ## Tests
 

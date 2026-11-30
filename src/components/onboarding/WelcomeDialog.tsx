@@ -73,7 +73,7 @@ export function WelcomeDialog({ onClose }: WelcomeDialogProps) {
           <ol className="space-y-3">
             {RELAY_STEPS.map((s, i) => (
               <li key={s.titleKey} className="flex gap-3 rounded-lg border border-hairline bg-surface-2 p-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent-ink">
                   <s.icon size={18} />
                 </span>
                 <div className="min-w-0">

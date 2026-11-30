@@ -10,6 +10,8 @@ interface NewDecisionDialogProps {
   projectId: string
   assumptions: Assumption[]
   experiments: Experiment[]
+  /** 从「下一步」跳进来时预勾的假设（挂载时读取一次）。 */
+  initialAssumptionIds?: string[]
   onClose: () => void
 }
 
@@ -22,12 +24,13 @@ export function NewDecisionDialog({
   projectId,
   assumptions,
   experiments,
+  initialAssumptionIds = [],
   onClose,
 }: NewDecisionDialogProps) {
   const t = useT()
   const [statement, setStatement] = useState('')
   const [rationale, setRationale] = useState('')
-  const [linkedAssumptionIds, setLinkedAssumptionIds] = useState<string[]>([])
+  const [linkedAssumptionIds, setLinkedAssumptionIds] = useState<string[]>(initialAssumptionIds)
   const [linkedExperimentIds, setLinkedExperimentIds] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)

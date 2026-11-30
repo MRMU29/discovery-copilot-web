@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { EmptyState, ErrorState, PageSkeleton } from '@/components/common/states'
 import { confirmAction } from '@/lib/confirm'
@@ -18,6 +19,18 @@ export default function Decisions({ projectId }: { projectId: string }) {
   const t = useT()
   const [formOpen, setFormOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  // 总览「下一步」的直达入口：?assumption=<id> 打开新建决策并预勾该假设。
+  const presetAssumptionId = searchParams.get('assumption')
+  const decisionOpen = formOpen || presetAssumptionId !== null
+  function closeDecision() {
+    setFormOpen(false)
+    if (!presetAssumptionId) return
+    const next = new URLSearchParams(searchParams)
+    next.delete('assumption')
+    setSearchParams(next, { replace: true })
+  }
 
   const data = useLiveQuery(async () => {
     const [decisions, assumptions, experiments] = await Promise.all([
@@ -108,13 +121,16 @@ export default function Decisions({ projectId }: { projectId: string }) {
         </ul>
       )}
 
-      <NewDecisionDialog
-        open={formOpen}
-        projectId={projectId}
-        assumptions={data.assumptions}
-        experiments={data.experiments}
-        onClose={() => setFormOpen(false)}
-      />
+      {decisionOpen && (
+        <NewDecisionDialog
+          open
+          projectId={projectId}
+          assumptions={data.assumptions}
+          experiments={data.experiments}
+          initialAssumptionIds={presetAssumptionId ? [presetAssumptionId] : []}
+          onClose={closeDecision}
+        />
+      )}
     </div>
   )
 }

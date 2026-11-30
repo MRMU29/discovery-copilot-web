@@ -166,7 +166,7 @@ export function RelayPanel<T>({ promptText, schema, schemaDescription, taskType,
           <ol className="grid gap-1.5">
             {RELAY_STEPS.map((s, i) => (
               <li key={s.titleKey} className="flex items-center gap-2">
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent-ink">
                   <s.icon size={13} />
                 </span>
                 <p className="text-caption text-ink">
@@ -181,7 +181,7 @@ export function RelayPanel<T>({ promptText, schema, schemaDescription, taskType,
               type="button"
               aria-expanded={showExample}
               onClick={() => setShowExample((v) => !v)}
-              className="min-h-7 rounded-btn px-2 text-caption text-accent hover:text-accent-hover"
+              className="min-h-7 rounded-btn px-2 text-caption text-accent-ink hover:text-accent-ink-hover"
             >
               {showExample ? t('relay.hideExample') : t('relay.showExample')}
             </button>

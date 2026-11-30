@@ -39,8 +39,14 @@
   --color-ink-muted: #494e62; /* neutral-700 */
   --color-ink-faint: #5c6479; /* neutral-600 */
 
-  /* ---- 唯一强调色：靛蓝 primary ramp ---- */
+  /* ---- 唯一强调色：靛蓝 primary ramp ----
+   * accent = 填充色（白字在其上）；accent-ink = 前景色（文字 / 图标 / 选中描边）。
+   * 两者浅色下同值；暗色下 accent 保持深靛蓝、accent-ink 换成浅蓝——把填充色
+   * 当文字用是暗色主题里最典型的低对比缺陷。
+   */
   --color-accent: #223f97; /* primary-600，白字 9.43:1 */
+  --color-accent-ink: #223f97; /* 前景：正文链接 / 选中态文字 */
+  --color-accent-ink-hover: #183087; /* primary-700 */
   --color-accent-hover: #183087; /* primary-700 */
   --color-accent-focus: #4b86cd; /* primary-400，聚焦环 */
   --color-accent-muted: #2b4ea8; /* primary-500 */
@@ -148,6 +154,8 @@
   --color-ink-muted: #b1c0c8;
   --color-ink-faint: #919eac;
   --color-accent: #223f97;
+  --color-accent-ink: #8fd0f5; /* 浅蓝：暗色画布上 ≈8.6:1，选中态文字与描边都用它 */
+  --color-accent-ink-hover: #b3e2ff;
   --color-accent-hover: #2b4ea8;
   --color-accent-focus: #78bce6;
   --color-accent-muted: #78bce6;

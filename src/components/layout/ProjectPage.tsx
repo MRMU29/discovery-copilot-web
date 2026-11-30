@@ -26,7 +26,7 @@ const SECTION_COMPONENTS: Record<ProjectSection, React.LazyExoticComponent<React
 
 const tabClass = ({ isActive }: { isActive: boolean }) =>
   `flex min-h-11 items-center rounded-btn px-4 text-body-sm transition-colors ${
-    isActive ? 'bg-accent-soft font-semibold text-accent' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
+    isActive ? 'bg-accent-soft font-semibold text-accent-ink' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
   }`
 
 /**
@@ -57,7 +57,7 @@ export default function ProjectPage() {
     return (
       <div className="space-y-4">
         <ErrorState title={t('shell.projectNotFound')} message={t('shell.projectNotFoundDesc')} />
-        <Link to="/" className="inline-flex min-h-11 items-center text-body-sm font-semibold text-accent hover:text-accent-hover">
+        <Link to="/" className="inline-flex min-h-11 items-center text-body-sm font-semibold text-accent-ink hover:text-accent-ink-hover">
           ← {t('shell.backToProjects')}
         </Link>
       </div>
@@ -116,7 +116,7 @@ export default function ProjectPage() {
               to={projectPath(projectId, s)}
               className={({ isActive }) =>
                 `flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-center text-caption leading-tight ${
-                  isActive ? 'font-semibold text-accent' : 'text-ink-muted'
+                  isActive ? 'font-semibold text-accent-ink' : 'text-ink-muted'
                 }`
               }
             >

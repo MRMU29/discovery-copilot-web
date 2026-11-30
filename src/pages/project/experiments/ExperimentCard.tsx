@@ -16,9 +16,16 @@ interface ExperimentCardProps {
   /** Resolved linked assumption; null renders the 未关联 badge. */
   assumption: Assumption | null
   assumptions: Assumption[]
+  /** planned/running 超过 14 天没更新时的天数；null / 省略表示不提醒。 */
+  staleDays?: number | null
 }
 
-export function ExperimentCard({ experiment, assumption, assumptions }: ExperimentCardProps) {
+export function ExperimentCard({
+  experiment,
+  assumption,
+  assumptions,
+  staleDays = null,
+}: ExperimentCardProps) {
   const t = useT()
   const [pane, setPane] = useState<Pane>('none')
   const [resultDraft, setResultDraft] = useState(experiment.result ?? '')
@@ -88,6 +95,11 @@ export function ExperimentCard({ experiment, assumption, assumptions }: Experime
         {pendingResult && (
           <span className="rounded-full border border-warning/40 bg-tint-yellow px-2 py-0.5 text-caption text-ink">
             {t('experiments.board.pendingResult')}
+          </span>
+        )}
+        {staleDays !== null && (
+          <span className="rounded-full border border-warning/40 bg-tint-yellow px-2 py-0.5 text-caption text-ink">
+            {t('experiments.staleBadge', { days: staleDays })}
           </span>
         )}
         {assumption ? (

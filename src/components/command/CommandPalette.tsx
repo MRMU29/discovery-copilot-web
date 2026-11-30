@@ -7,6 +7,7 @@ import { downloadFile } from '@/lib/download'
 import { nowIso } from '@/lib/clock'
 import { useT } from '@/lib/i18n'
 import { listActiveProjects } from '@/services/projects'
+import { listAllAssumptions } from '@/services/assumptions'
 import { buildDcopilotFile, dcopilotFileName } from '@/services/backup'
 import { updateSettings } from '@/services/settings'
 
@@ -24,7 +25,14 @@ interface PaletteItem {
  * reuses Dialog for focus trapping; the search box gets first focus via
  * `initialFocus` so typing works immediately.
  */
-export function CommandPalette({ onClose }: { onClose: () => void }) {
+export function CommandPalette({
+  onClose,
+  onShowShortcuts,
+}: {
+  onClose: () => void
+  /** 传了才出现「键盘快捷键」动作（工作台全局持有对话框，面板只负责触发）。 */
+  onShowShortcuts?: () => void
+}) {
   const t = useT()
   const navigate = useNavigate()
   const location = useLocation()
@@ -33,6 +41,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const [active, setActive] = useState(0)
 
   const projectRows = useLiveQuery(() => listActiveProjects(), [])
+  const assumptionRows = useLiveQuery(() => listAllAssumptions(), [])
   const projectId = /^\/project\/([^/]+)/.exec(location.pathname)?.[1] ?? null
 
   const items = useMemo<PaletteItem[]>(() => {
@@ -64,6 +73,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           await updateSettings({ theme: dark ? 'light' : 'dark' })
         },
       },
+      ...(onShowShortcuts
+        ? [{ id: 'shortcuts', label: t('palette.shortcuts'), run: onShowShortcuts }]
+        : []),
     ]
 
     const projectItems: PaletteItem[] = [...(projectRows ?? [])]
@@ -76,9 +88,25 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       }))
 
     const q = query.trim().toLowerCase()
+    // 空查询不列假设：几百条会淹掉动作和项目。输入后才搜，最多 5 条。
+    const projectNameById = new Map((projectRows ?? []).map((p) => [p.id, p.name] as const))
+    const assumptionItems: PaletteItem[] = q
+      ? (assumptionRows ?? [])
+          .filter((a) => a.status !== 'archived' && a.statement.toLowerCase().includes(q))
+          .slice(0, 5)
+          .map((a) => ({
+            id: `assumption-${a.id}`,
+            label: a.statement,
+            hint: projectNameById.get(a.projectId) ?? t('palette.assumptionHint'),
+            run: () => navigate(`${projectPath(a.projectId, 'assumptions')}?focus=${a.id}`),
+          }))
+      : []
+
     if (!q) return [...actions, ...projectItems.slice(0, 5)]
-    return [...actions, ...projectItems].filter((item) => item.label.toLowerCase().includes(q))
-  }, [navigate, projectId, projectRows, query, t])
+    return [...actions, ...projectItems, ...assumptionItems].filter((item) =>
+      item.label.toLowerCase().includes(q),
+    )
+  }, [navigate, projectId, projectRows, assumptionRows, query, t, onShowShortcuts])
 
   const clamped = Math.min(active, Math.max(0, items.length - 1))
 
@@ -143,7 +171,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                   onMouseEnter={() => setActive(index)}
                   onClick={() => activate(item)}
                   className={`flex min-h-11 w-full items-center gap-3 rounded-btn px-3 text-left text-body-sm transition-colors ${
-                    index === clamped ? 'bg-accent-soft text-accent' : 'text-ink hover:bg-surface-2'
+                    index === clamped ? 'bg-accent-soft text-accent-ink' : 'text-ink hover:bg-surface-2'
                   } ${item.disabled ? 'cursor-not-allowed opacity-50' : ''}`}
                 >
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>

@@ -57,7 +57,7 @@ export function AssumptionCard({
     <article
       id={`assumption-${assumption.id}`}
       className={`rounded-lg border bg-surface-1 p-4 shadow-card transition-all ${
-        highlighted ? 'border-accent ring-1 ring-accent' : 'border-hairline'
+        highlighted ? 'border-accent-ink ring-1 ring-accent-ink' : 'border-hairline'
       }`}
     >
       <div className="flex flex-wrap items-center gap-2">

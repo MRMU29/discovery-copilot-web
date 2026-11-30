@@ -30,7 +30,7 @@ interface EmptyStateProps {
 export function EmptyState({ title, description, action }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-hairline bg-surface-1 px-4 py-10 text-center shadow-card sm:px-6 sm:py-14">
-      <span className="flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent">
+      <span className="flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent-ink">
         <CompassIcon size={24} />
       </span>
       <p className="mt-1 text-subhead text-ink sm:text-card-title">{title}</p>

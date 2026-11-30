@@ -9,16 +9,18 @@ import { PageSkeleton } from '@/components/common/states'
 import { WelcomeDialog } from '@/components/onboarding/WelcomeDialog'
 import { CommandPalette } from '@/components/command/CommandPalette'
 import { ConfirmHost } from '@/components/ui/ConfirmHost'
+import { ShortcutsDialog } from '@/components/ui/ShortcutsDialog'
 import { SETTINGS_PATHS } from '@/app/nav'
 import { applyThemePreference, useResolvedTheme } from '@/lib/theme'
 import { CloseIcon, CompassIcon, GridIcon, MenuIcon, MoonIcon, SettingsIcon, SunIcon } from '@/components/ui/icons'
 import { setLocale, useT } from '@/lib/i18n'
+import { MOD_KEY } from '@/lib/shortcut'
 import { BrandMark } from '@/components/layout/BrandMark'
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `flex min-h-11 items-center gap-3 rounded-btn px-3 text-body-sm transition-colors ${
     isActive
-      ? 'bg-accent-soft font-semibold text-accent'
+      ? 'bg-accent-soft font-semibold text-accent-ink'
       : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
   }`
 
@@ -26,7 +28,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 const drawerLinkClass = (active: boolean) =>
   `flex min-h-11 items-center gap-3 rounded-btn px-3 text-body transition-colors ${
     active
-      ? 'bg-accent-soft font-semibold text-accent'
+      ? 'bg-accent-soft font-semibold text-accent-ink'
       : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
   }`
 
@@ -44,6 +46,7 @@ export default function AppShell() {
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const mainRef = useRef<HTMLElement>(null)
   const firstRoute = useRef(true)
 
@@ -51,12 +54,15 @@ export default function AppShell() {
   // content region so keyboard/screen-reader users are not left in the old page.
   // The container — not the h1 — because sections are lazy (skeleton first) and
   // the project page nests two h1s.
+  // preventScroll matters on narrow screens: focusing <main> scrolled it under
+  // the sticky 64px header, hiding the first line of every page on first paint.
   useEffect(() => {
     if (firstRoute.current) {
       firstRoute.current = false
       return
     }
-    mainRef.current?.focus()
+    window.scrollTo(0, 0)
+    mainRef.current?.focus({ preventScroll: true })
   }, [location.pathname])
 
   // Theme: the settings row is authoritative, but it loads asynchronously. Do
@@ -134,6 +140,21 @@ export default function AppShell() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // 「?」打开快捷键表：输入框里打问号不拦截，弹窗打开时交给弹窗自己处理。
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== '?' || event.metaKey || event.ctrlKey || event.altKey) return
+      if (document.querySelector('[role="dialog"]')) return
+      const target = event.target as HTMLElement | null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return
+      event.preventDefault()
+      setShortcutsOpen(true)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   const showWelcome = onboarding !== undefined && !onboarding.welcome
   // 顶层路由段作为 key:跨页面导航(工作台/项目/设置)时内容区重放进入动画;
   // 项目内 section / 设置分区由各自的容器负责,避免上层组件被整棵重挂。
@@ -161,7 +182,16 @@ export default function AppShell() {
             {t('shell.settings')}
           </NavLink>
         </nav>
-        <div className="border-t border-hairline p-3">
+        <div className="space-y-1 border-t border-hairline p-3">
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="flex min-h-11 w-full items-center gap-3 rounded-btn px-3 text-body-sm text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink"
+          >
+            <CompassIcon size={18} />
+            <span className="flex-1 text-left">{t('palette.open')}</span>
+            <kbd className="rounded border border-hairline px-1 text-caption text-ink-faint">{MOD_KEY}K</kbd>
+          </button>
           <button
             type="button"
             onClick={() => void handleToggleTheme()}
@@ -284,7 +314,7 @@ export default function AppShell() {
               >
                 <CompassIcon size={18} />
                 <span className="flex-1 text-left">{t('palette.open')}</span>
-                <kbd className="rounded border border-hairline px-1 text-caption text-ink-faint">⌘K</kbd>
+                <kbd className="rounded border border-hairline px-1 text-caption text-ink-faint">{MOD_KEY}K</kbd>
               </button>
               <button
                 type="button"
@@ -301,7 +331,13 @@ export default function AppShell() {
       )}
       {showWelcome && <WelcomeDialog onClose={() => undefined} />}
       {/* Mounted per open so the search state resets without an effect. */}
-      {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
+      {paletteOpen && (
+        <CommandPalette
+          onClose={() => setPaletteOpen(false)}
+          onShowShortcuts={() => setShortcutsOpen(true)}
+        />
+      )}
+      {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       <ConfirmHost />
     </div>
   )

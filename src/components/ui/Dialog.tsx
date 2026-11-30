@@ -90,7 +90,10 @@ export function Dialog({ open, title, onClose, size = 'md', initialFocus, childr
     return () => {
       window.removeEventListener('keydown', onKey)
       inertCounter.release()
-      previouslyFocused?.focus?.()
+      // 归还焦点但不滚动：对话框是固定层，打开时页面没动，关闭时也不该跳。
+      // 归还到 <main>（路由聚焦的产物）时，浏览器默认会把容器顶端滚到视口上沿，
+      // 窄屏上正好被 64px 吸顶栏盖住，表现为「关掉引导后页面整体上跳一截」。
+      previouslyFocused?.focus?.({ preventScroll: true })
     }
     // Callers must pass a stable ref (useRef), so this only re-runs with `open`.
   }, [open, initialFocus])

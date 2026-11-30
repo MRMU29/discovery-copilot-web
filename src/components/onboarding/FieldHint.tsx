@@ -23,7 +23,11 @@ interface FieldHintProps {
  */
 export function FieldHint({ field, good, bad, highlighted = false, onRead }: FieldHintProps) {
   const t = useT()
-  const [expanded, setExpanded] = useState(highlighted)
+  // 展开态默认跟随 highlighted（引导未读）。本地点过「展开/收起」后以手动值为准；
+  // highlighted 从 true 掉到 false 时（任一实例点了「知道了」）其余实例自动收起——
+  // 之前把初始值拷进 state，同页第二个引导面板永远不会跟着关。
+  const [manual, setManual] = useState<boolean | null>(null)
+  const expanded = manual ?? highlighted
 
   if (!expanded) {
     return (
@@ -31,7 +35,7 @@ export function FieldHint({ field, good, bad, highlighted = false, onRead }: Fie
         type="button"
         aria-label={t('common.hintExpandAria', { field })}
         aria-expanded={false}
-        onClick={() => setExpanded(true)}
+        onClick={() => setManual(true)}
         className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-ink-faint hover:bg-surface-2 hover:text-ink"
       >
         <HelpCircleIcon size={16} />
@@ -47,7 +51,7 @@ export function FieldHint({ field, good, bad, highlighted = false, onRead }: Fie
         <button
           type="button"
           aria-label={t('common.hintCollapseAria', { field })}
-          onClick={() => setExpanded(false)}
+          onClick={() => setManual(false)}
           className="ml-auto min-h-11 rounded-btn px-3 text-caption text-ink-faint hover:text-ink"
         >
           {t('common.hintCollapse')}
@@ -65,7 +69,7 @@ export function FieldHint({ field, good, bad, highlighted = false, onRead }: Fie
         <button
           type="button"
           onClick={() => {
-            setExpanded(false)
+            setManual(false)
             onRead?.()
           }}
           className="mt-2 min-h-11 rounded-btn bg-surface-3 px-3 text-caption text-ink hover:bg-surface-4"

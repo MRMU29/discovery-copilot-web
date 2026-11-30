@@ -168,7 +168,7 @@ export default function Ost({ projectId }: { projectId: string }) {
       {view === 'tree' ? (
         <>
           {cuttingId && (
-            <p className="text-caption text-accent" role="status">
+            <p className="text-caption text-accent-ink" role="status">
               {t('ost.cutMode')}
             </p>
           )}
@@ -223,7 +223,7 @@ export default function Ost({ projectId }: { projectId: string }) {
                         const node = nodes.find((n) => n.id === row.id)
                         if (node) openEdit(node)
                       }}
-                      className="min-h-7 rounded-btn px-1.5 text-caption text-accent hover:text-accent-hover"
+                      className="min-h-7 rounded-btn px-1.5 text-caption text-accent-ink hover:text-accent-ink-hover"
                     >
                       {t('common.edit')}
                     </button>

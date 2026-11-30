@@ -1,17 +1,18 @@
-import { requestCustomEndpointConfirm } from '@/lib/endpoint-guard'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   createProvider as createAiProvider,
   estimateCostUsd,
   estimateMessagesTokens,
   getSessionKey,
-  setSessionKey,
 } from '@/ai'
 import { resolvePricing } from '@/ai/pricing'
 import { buildIdentifyPrompt } from '@/ai/prompts/builders'
 import { DEFAULT_PROMPT_OPTIONS, type PromptOptions } from '@/ai/prompts/options'
+import { AiProviderPicker } from '@/components/ai/AiProviderPicker'
 import { AIReviewActions } from '@/components/ai/AIReviewActions'
+import { BudgetNotice, ErrorLine, RouteBanner, RunStatus } from '@/components/ai/AiDialogParts'
+import { useAiProviderSetup } from '@/components/ai/useAiProviderSetup'
 import { useAiRunFlow } from '@/components/ai/useAiRunFlow'
 import { PromptOptionsControl } from '@/components/ai/PromptOptionsControl'
 import { RelayPanel } from '@/components/relay/RelayPanel'
@@ -21,14 +22,7 @@ import { FieldHint } from '@/components/onboarding/FieldHint'
 import { resolveAiRoute } from '@/lib/ai-mode'
 import { analyzeInputQuality } from '@/lib/input-quality'
 import { ASSUMPTION_TYPE_META, type AssumptionType } from '@/lib/assumption-meta'
-import type { ProviderConfigRow } from '@/schemas/entities'
 import { ASSUMPTION_TYPES } from '@/schemas/entities'
-import {
-  createProvider,
-  listProviders,
-  resolveDefaultProvider,
-  setDefaultProvider,
-} from '@/services/ai-providers'
 import {
   applyIdentifiedAssumptions,
   identifyAssumptions,
@@ -36,16 +30,9 @@ import {
   type IdentifiedAssumption,
 } from '@/services/assumption-ai'
 import { getOnboarding, markOnboardingDone } from '@/services/onboarding'
-import { getSettings } from '@/services/settings'
 import { useT } from '@/lib/i18n'
 
 type Stage = 'config' | 'relay' | 'preview'
-type ProviderKind = 'openai-compatible' | 'gemini'
-
-const KIND_LABELS: Record<ProviderKind, string> = {
-  'openai-compatible': 'OpenAI 兼容（DeepSeek / Kimi / GLM…）',
-  gemini: 'Gemini',
-}
 
 interface AIIdentifyDialogProps {
   projectId: string
@@ -73,13 +60,7 @@ export function AIIdentifyDialog({
   const t = useT()
   const [stage, setStage] = useState<Stage>('config')
   const [promptOptions, setPromptOptions] = useState<PromptOptions>(DEFAULT_PROMPT_OPTIONS)
-  const [providers, setProviders] = useState<ProviderConfigRow[]>([])
-  const [selectedId, setSelectedId] = useState('')
-  const [apiKey, setApiKey] = useState('')
-  const [testState, setTestState] = useState<'idle' | 'ok' | 'fail'>('idle')
-  const [aiMode, setAiMode] = useState<'byok' | 'relay' | 'hybrid'>('relay')
   const [context, setContext] = useState(projectDescription ?? '')
-  const [testBusy, setTestBusy] = useState(false)
   const [applying, setApplying] = useState(false)
   const [picks, setPicks] = useState<IdentifiedAssumption[]>([])
   const [checked, setChecked] = useState<boolean[]>([])
@@ -92,102 +73,16 @@ export function AIIdentifyDialog({
     cancel,
     setError,
   } = useAiRunFlow()
+  const provider = useAiProviderSetup({ onError: setError })
 
-  const [showNewProvider, setShowNewProvider] = useState(false)
-  const [npLabel, setNpLabel] = useState('')
-  const [npKind, setNpKind] = useState<ProviderKind>('openai-compatible')
-  const [npBaseUrl, setNpBaseUrl] = useState('')
-  const [npModel, setNpModel] = useState('')
-
-  async function refreshProviders() {
-    const [rows, fallback] = await Promise.all([listProviders(), resolveDefaultProvider()])
-    setProviders(rows)
-    setSelectedId(fallback?.id ?? rows[0]?.id ?? '')
-  }
-
-  useEffect(() => {
-    let alive = true
-    Promise.all([listProviders(), resolveDefaultProvider()])
-      .then(([rows, fallback]) => {
-        if (!alive) return
-        setProviders(rows)
-        setSelectedId(fallback?.id ?? rows[0]?.id ?? '')
-      })
-      .catch(() => undefined)
-    return () => {
-      alive = false
-    }
-  }, [])
-
-  useEffect(() => {
-    let alive = true
-    getSettings()
-      .then((settings) => {
-        if (alive) setAiMode(settings.aiMode)
-      })
-      .catch(() => undefined)
-    return () => {
-      alive = false
-    }
-  }, [])
-
-  const selected = providers.find((p) => p.id === selectedId) ?? null
-  const route = resolveAiRoute(aiMode, providers.length > 0)
+  const selected = provider.selected
+  const route = resolveAiRoute(provider.aiMode, provider.providers.length > 0)
   const quality = analyzeInputQuality(context)
   const onboarding = useLiveQuery(() => getOnboarding(), [])
   const hintsHighlighted = onboarding !== undefined && !onboarding.fieldHints
 
-  async function handleAddProvider(event: React.FormEvent) {
-    event.preventDefault()
-    if (!(await requestCustomEndpointConfirm(npBaseUrl.trim()))) return
-    setError(null)
-    try {
-      const row = await createProvider({
-        label: npLabel.trim(),
-        kind: npKind,
-        baseUrl: npBaseUrl.trim(),
-        model: npModel.trim(),
-      })
-      await setDefaultProvider(row.id)
-      await refreshProviders()
-      setShowNewProvider(false)
-      setNpLabel('')
-      setNpBaseUrl('')
-      setNpModel('')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    }
-  }
-
-  function ensureKey(): string | null {
-    const key = apiKey.trim() || (selected ? getSessionKey(selected.id) : '')
-    if (!key) {
-      setError(t('ai.dialog.keyRequired'))
-      return null
-    }
-    if (selected) setSessionKey(selected.id, key)
-    return key
-  }
-
-  async function handleTest() {
-    if (!selected || !ensureKey()) return
-    setTestBusy(true)
-    setError(null)
-    setTestState('idle')
-    try {
-      const adapter = createAiProvider(selected, { getApiKey: () => getSessionKey(selected.id) })
-      await adapter.testConnection()
-      setTestState('ok')
-    } catch (err) {
-      setTestState('fail')
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setTestBusy(false)
-    }
-  }
-
   async function handleIdentify(budgetConfirmed = false) {
-    if (!selected || !ensureKey()) return
+    if (!selected || !provider.ensureKey()) return
     // §6.4 请求前预估（输入侧）：上下文 + 系统指令，按内置参考价折算。
     const pricing = resolvePricing(selected.model)
     const inputTokens = estimateMessagesTokens([
@@ -248,143 +143,31 @@ export function AIIdentifyDialog({
     >
       {!running && stage === 'config' && (
         <div className="space-y-4">
-          <p className="rounded-lg border border-hairline bg-surface-2 px-3 py-2 text-caption text-ink-secondary">
-            {t('ai.dialog.currentRoute')}
-            {route === 'byok' ? t('ai.dialog.routeByok') : t('ai.dialog.routeRelay')}
-          </p>
+          <RouteBanner route={route} />
 
-          <PromptOptionsControl value={promptOptions} onChange={setPromptOptions} disabled={running || testBusy} />
+          <PromptOptionsControl
+            value={promptOptions}
+            onChange={setPromptOptions}
+            disabled={running || provider.testBusy}
+          />
 
-          {route === 'byok' &&
-            (providers.length > 0 && !showNewProvider ? (
-            <div>
-              <label htmlFor="ai-provider-select" className="text-caption text-ink-muted">
-                AI Provider
-              </label>
-              <select
-                id="ai-provider-select"
-                value={selectedId}
-                onChange={(e) => {
-                  setSelectedId(e.target.value)
-                  setTestState('idle')
-                }}
-                className={`${inputClass} min-h-11`}
-              >
-                {providers.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}（{p.model}）
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : (
-            <form onSubmit={handleAddProvider} className="space-y-3 rounded-lg border border-hairline bg-surface-2 p-3">
-              <p className="text-caption text-ink-muted">
-                {t('ai.dialog.newProviderNote')}
-              </p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="np-label" className="text-caption text-ink-muted">
-                    {t('settings.aiProvider.fieldLabel')}
-                  </label>
-                  <input
-                    id="np-label"
-                    value={npLabel}
-                    onChange={(e) => setNpLabel(e.target.value)}
-                    placeholder={t('settings.aiProvider.fieldLabelPlaceholder')}
-                    maxLength={60}
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="np-kind" className="text-caption text-ink-muted">
-                    {t('settings.aiProvider.fieldKind')}
-                  </label>
-                  <select
-                    id="np-kind"
-                    value={npKind}
-                    onChange={(e) => setNpKind(e.target.value as ProviderKind)}
-                    className={`${inputClass} min-h-11`}
-                  >
-                    {(Object.keys(KIND_LABELS) as ProviderKind[]).map((kind) => (
-                      <option key={kind} value={kind}>
-                        {t(kind === 'openai-compatible' ? 'settings.aiProvider.kindOpenai' : 'settings.aiProvider.kindGemini')}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label htmlFor="np-base-url" className="text-caption text-ink-muted">
-                  {t('settings.aiProvider.fieldBaseUrl')}
-                </label>
-                <input
-                  id="np-base-url"
-                  value={npBaseUrl}
-                  onChange={(e) => setNpBaseUrl(e.target.value)}
-                  placeholder={t('settings.aiProvider.baseUrlPlaceholder')}
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label htmlFor="np-model" className="text-caption text-ink-muted">
-                  {t('settings.aiProvider.fieldModel')}
-                </label>
-                <input
-                  id="np-model"
-                  value={npModel}
-                  onChange={(e) => setNpModel(e.target.value)}
-                  placeholder={t('settings.aiProvider.modelPlaceholder')}
-                  className={inputClass}
-                />
-              </div>
-              <div className="flex gap-2">
-                <Button type="submit" disabled={!npLabel.trim() || !npBaseUrl.trim() || !npModel.trim()}>
-                  {t('ai.dialog.saveAndUse')}
-                </Button>
-                {providers.length > 0 && (
-                  <Button variant="ghost" onClick={() => setShowNewProvider(false)}>
-                    {t('common.cancel')}
-                  </Button>
-                )}
-              </div>
-            </form>
-            ))}
-
-          {route === 'byok' && providers.length > 0 && !showNewProvider && (
-            <>
-              <div>
-                <label htmlFor="ai-api-key" className="text-caption text-ink-muted">
-                  {t('ai.dialog.keyLabel')}
-                </label>
-                <input
-                  id="ai-api-key"
-                  type="password"
-                  value={apiKey}
-                  onChange={(e) => {
-                    setApiKey(e.target.value)
-                    setTestState('idle')
-                  }}
-                  placeholder="sk-…"
-                  autoComplete="off"
-                  className={inputClass}
-                />
-              </div>
-              <div className="flex items-center gap-3">
-                <Button variant="secondary" onClick={handleTest} disabled={testBusy || running}>
-                  {t('settings.aiProvider.testConnection')}
-                </Button>
-                {testState === 'ok' && <span className="text-caption text-success">{t('ai.dialog.testOk')}</span>}
-                {testState === 'fail' && <span className="text-caption text-danger">{t('ai.dialog.testFail')}</span>}
-                <button
-                  type="button"
-                  onClick={() => setShowNewProvider(true)}
-                  className="ml-auto text-caption text-accent-hover underline-offset-2 hover:underline"
-                >
-                  {t('ai.dialog.addNewProvider')}
-                </button>
-              </div>
-            </>
+          {route === 'byok' && (
+            <AiProviderPicker
+              idPrefix="identify"
+              providerLabel={t('settings.aiProvider.title')}
+              providers={provider.providers}
+              selectedId={provider.selectedId}
+              onSelect={provider.select}
+              apiKey={provider.apiKey}
+              onApiKeyChange={provider.updateApiKey}
+              testState={provider.testState}
+              testBusy={provider.testBusy}
+              running={running}
+              onTest={() => void provider.testConnection()}
+              onCreate={provider.addProvider}
+              showForm={provider.newProviderOpen}
+              onShowFormChange={provider.setNewProviderOpen}
+            />
           )}
 
           <div>
@@ -421,26 +204,16 @@ export function AIIdentifyDialog({
             </div>
           )}
 
-          {budgetError && (
-            <div role="alert" className="rounded-lg border border-warning/40 bg-warning/10 p-3">
-              <p className="text-body-sm text-ink">{budgetError}</p>
-              <Button className="mt-2" variant="secondary" onClick={() => void handleIdentify(true)}>
-                {t('ai.dialog.continueBudget')}
-              </Button>
-            </div>
-          )}
-
-          {error && (
-            <p role="alert" className="text-body-sm text-danger">
-              {error}
-            </p>
-          )}
+          <BudgetNotice message={budgetError} onContinue={() => void handleIdentify(true)} />
+          <ErrorLine message={error} />
 
           <div className="flex gap-2">
             {route === 'byok' ? (
               <Button
                 onClick={() => void handleIdentify(false)}
-                disabled={running || !contextReady || providers.length === 0 || showNewProvider}
+                disabled={
+                  running || !contextReady || provider.providers.length === 0 || provider.newProviderOpen
+                }
               >
                 {t('ai.identify.start')}
               </Button>
@@ -457,25 +230,7 @@ export function AIIdentifyDialog({
       )}
 
       {running && (
-        <div className="flex flex-col items-center gap-4 py-10" role="status">
-          <div
-            aria-hidden
-            className="size-8 animate-spin rounded-full border-2 border-hairline-strong border-t-accent"
-          />
-          <p className="text-body-sm text-ink-secondary">{t('ai.identify.running')}</p>
-          {estimate && (
-            <p className="text-caption text-ink-faint">
-              {t('ai.dialog.estimateLine', {
-                tokens: estimate.inputTokens,
-                usd: estimate.usd != null ? t('ai.dialog.estimateUsd', { usd: estimate.usd.toFixed(4) }) : t('ai.dialog.estimateUnknown'),
-              })}
-              <span className="ml-1">{t('settings.aiProvider.usagePricingNote')}</span>
-            </p>
-          )}
-          <Button variant="secondary" onClick={cancel}>
-            {t('common.cancel')}
-          </Button>
-        </div>
+        <RunStatus label={t('ai.identify.running')} estimate={estimate} onCancel={cancel} />
       )}
 
       {stage === 'relay' && (
@@ -573,11 +328,7 @@ export function AIIdentifyDialog({
             ))}
           </ul>
 
-          {error && (
-            <p role="alert" className="text-body-sm text-danger">
-              {error}
-            </p>
-          )}
+          <ErrorLine message={error} />
 
           <AIReviewActions
             count={checked.filter(Boolean).length}
