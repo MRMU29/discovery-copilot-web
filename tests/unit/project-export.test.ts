@@ -42,6 +42,8 @@ const experiment = experimentSchema.parse({
   method: '假门测试',
   status: 'completed',
   outcome: 'supported',
+  evidenceType: null,
+  evidenceStrength: null,
   metric: '点击率',
   actualValue: '28%',
   createdAt: TS,
@@ -160,5 +162,47 @@ describe('packageFileName', () => {
 describe('PACKAGE_MAX_BYTES', () => {
   it('is the documented 2 MB ceiling', () => {
     expect(PACKAGE_MAX_BYTES).toBe(2 * 1024 * 1024)
+  })
+})
+
+describe('评审包（v0.2.7）', () => {
+  const input = {
+    project,
+    assumptions: [assumption],
+    experiments: [experiment],
+    ostNodes: [],
+    reports: [],
+  }
+
+  it('两种模式都有稳定编号与行锚点', () => {
+    for (const mode of ['standard', 'review'] as const) {
+      const html = buildProjectPackageDocument(input, null, mode)
+      expect(html).toContain('>A-01<')
+      expect(html).toContain('>E-01<')
+      expect(html).toContain('id="a-01"')
+      expect(html).toContain('id="e-01"')
+    }
+  })
+
+  it('只有评审模式带「怎么给反馈」和回填模板', () => {
+    const standard = buildProjectPackageDocument(input, null, 'standard')
+    const review = buildProjectPackageDocument(input, null, 'review')
+    // 样式表里始终有 .pkg-review 规则，所以断言的是正文里的那个 section
+    expect(standard).not.toContain('<section class="pkg-review">')
+    expect(review).toContain('<section class="pkg-review">')
+    expect(review).toContain('A-01 |  |')
+    expect(review).toContain('E-01 |  |')
+  })
+
+  it('模板不会为不存在的条目编号', () => {
+    const html = buildProjectPackageDocument({ ...input, assumptions: [], experiments: [] }, null, 'review')
+    expect(html).toContain('<section class="pkg-review">')
+    expect(html).not.toContain('A-01 |  |')
+    expect(html).not.toContain('E-01 |  |')
+  })
+
+  it('文件名区分评审包', () => {
+    expect(packageFileName('烟测 项目')).toBe('烟测-项目-package.html')
+    expect(packageFileName('烟测 项目', 'review')).toBe('烟测-项目-review.html')
   })
 })

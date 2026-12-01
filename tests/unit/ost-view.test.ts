@@ -18,6 +18,8 @@ function node(partial: Partial<OstNode> & { id: string; type: OstNode['type'] })
     title: partial.title ?? `节点 ${partial.id}`,
     position: partial.position ?? { x: 0, y: 0 },
     linkedAssumptionId: partial.linkedAssumptionId ?? null,
+    importance: partial.importance ?? null,
+    satisfaction: partial.satisfaction ?? null,
     linkedExperimentId: partial.linkedExperimentId ?? null,
     createdAt: '2026-10-03T00:00:00.000Z',
   }
@@ -108,5 +110,31 @@ describe('ostTableRows (§8.5 equivalent table view)', () => {
     const root = rows.find((r) => r.id === 'root')!
     expect(root.parentTitle).toBe('—')
     expect(root.x).toBe(110)
+  })
+})
+
+describe('ostTableRows — 按机会分排序', () => {
+  const nodes = [
+    node({ id: 'low', type: 'opportunity', title: 'B', importance: 2, satisfaction: 2 }),
+    node({ id: 'high', type: 'opportunity', title: 'A', importance: 5, satisfaction: 1 }),
+    node({ id: 'unrated', type: 'opportunity', title: 'C' }),
+    node({ id: 'outcome', type: 'outcome', title: 'D' }),
+  ]
+
+  it('默认顺序仍按「类型 + 标题」', () => {
+    // localeCompare 下 'opportunity' < 'outcome'，所以机会节点排在目标结果之前
+    expect(ostTableRows(nodes, [], []).map((r) => r.id)).toEqual(['high', 'low', 'unrated', 'outcome'])
+  })
+
+  it('按机会分：高的在前，未评分的沉底', () => {
+    const rows = ostTableRows(nodes, [], [], 'score')
+    expect(rows.map((r) => r.id)).toEqual(['high', 'low', 'unrated', 'outcome'])
+    expect(rows.map((r) => r.score)).toEqual([9, 2, null, null])
+  })
+
+  it('分数只在机会节点上出现', () => {
+    const rows = ostTableRows(nodes, [], [], 'score')
+    const outcome = rows.find((r) => r.id === 'outcome')
+    expect(outcome?.score).toBeNull()
   })
 })

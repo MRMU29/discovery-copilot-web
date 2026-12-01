@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { bootApp, createProject } from './helpers'
 
@@ -117,4 +118,35 @@ test('exports a read-only project package as a single HTML file', async ({ page 
   await dialog.getByRole('button', { name: '生成并下载' }).click()
   const download = await downloadPromise
   expect(download.suggestedFilename()).toBe('烟测-项目包-package.html')
+})
+
+test('exports a review copy with stable codes and a feedback template', async ({ page }) => {
+  const projectUrl = await createProject(page, '烟测-评审包')
+
+  // 评审包的价值在「编号能对上条目」，所以先真的录一条假设。
+  await page.goto(projectUrl.replace(/overview\/?$/, 'assumptions'))
+  await page.waitForTimeout(600)
+  await page.getByRole('button', { name: /录入假设|新增|添加/ }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox').first().fill('若支持导入历史账单，则首月留存提高两成')
+  await dialog.getByRole('button', { name: /添加假设|保存|添加/ }).last().click()
+  await page.waitForTimeout(500)
+
+  await page.goto(projectUrl)
+  await page.waitForTimeout(400)
+  await page.getByRole('button', { name: '导出项目包' }).click()
+  const exportDialog = page.getByRole('dialog')
+  await expect(exportDialog).toBeVisible()
+
+  const downloadPromise = page.waitForEvent('download')
+  await exportDialog.getByRole('button', { name: '导出评审包' }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe('烟测-评审包-review.html')
+
+  const file = await download.path()
+  const html = readFileSync(file, 'utf8')
+  // 行锚点 + 编号列 + 回填模板三样都在，缺一样这份评审包就没法用。
+  expect(html).toContain('<section class="pkg-review">')
+  expect(html).toContain('id="a-01"')
+  expect(html).toContain('A-01 |')
 })

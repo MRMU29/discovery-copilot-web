@@ -12,6 +12,7 @@ import { confirmAction } from '@/lib/confirm'
 import { useT } from '@/lib/i18n'
 import { AIReportDialog } from './report/AIReportDialog'
 import { ReportDetail } from './report/ReportDetail'
+import { inputClass } from '@/components/ui/field'
 
 export default function Report({ projectId }: { projectId: string }) {
   const t = useT()
@@ -204,7 +205,7 @@ export default function Report({ projectId }: { projectId: string }) {
               onChange={(e) => setNewTitle(e.target.value)}
               maxLength={200}
               placeholder={t('report.titlePlaceholder')}
-              className="mt-1 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none"
+              className={inputClass}
             />
           </div>
           <div>

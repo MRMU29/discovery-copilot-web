@@ -30,6 +30,8 @@ function experiment(over: Partial<Experiment> & { id: string }): Experiment {
     status: 'planned',
     result: null,
     outcome: null,
+    evidenceType: null,
+    evidenceStrength: null,
     metric: '',
     actualValue: '',
     createdAt: T0,

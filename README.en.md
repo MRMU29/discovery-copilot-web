@@ -6,7 +6,7 @@
 
 An account-free, local-first (IndexedDB), BYOK product discovery workspace that migrates across devices via `.dcopilot` files.
 
-[![Version](https://img.shields.io/badge/version-v0.2.6-2b4ea8?style=for-the-badge)](./package.json)
+[![Version](https://img.shields.io/badge/version-v0.2.7-2b4ea8?style=for-the-badge)](./package.json)
 [![License](https://img.shields.io/badge/license-MIT-227b70?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22%2B-43853d?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-12-227b70?style=for-the-badge&logo=pnpm&logoColor=white)](https://pnpm.io/)
@@ -52,11 +52,11 @@ To use AI, add a provider and enter your own API Key under Settings → AI Provi
 | Work through key assumptions | Eight risk categories, Impact × Risk × (1 − Confidence) prioritization, Recharts priority matrix (with an equivalent table view); bulk paste one per line; experiment outcomes shown on each assumption |
 | Plan experiments | Generate from assumptions → review → save; four-column board (drag or keyboard to change status) plus outcome (supported / refuted / inconclusive), metric and actual value |
 | Record decisions | Append-only decision log: what you chose, why, and which assumption or experiment it rests on; superseded decisions keep their original text |
-| Draw an opportunity solution tree (OST) | Drag & drop + pinch zoom + keyboard equivalents + table view + viewport culling |
-| Use AI assistance | Three modes: BYOK direct calls (OpenAI-compatible / Gemini), Prompt Relay (zero-setup copy & paste), and Hybrid; identify / experiment / report tasks; review-first workflow (preview / apply / reject / regenerate / cancel); output language follows the UI language, tone and detail have three levels each (Prompt 1.2.0) |
+| Draw an opportunity solution tree (OST) | Drag & drop + pinch zoom + keyboard equivalents + table view + viewport culling; opportunities take importance / satisfaction and get an **opportunity score** (1–10), sortable in the table view |
+| Use AI assistance | Three modes: BYOK direct calls (OpenAI-compatible / Gemini), Prompt Relay (zero-setup copy & paste), and Hybrid; identify / experiment / report tasks; review-first workflow (preview / apply / reject / regenerate / cancel); output language follows the UI language, tone and detail have three levels each (identify / report Prompt 1.2.0, experiment Prompt 1.3.0 proposes the cheapest sufficient test first and names the evidence it will yield) |
 | Keep AI costs in check | Pre-request token & cost estimates, budget circuit breakers (per-request + monthly), 30-day chart and task mix, monthly budget progress, CSV export; models with unknown pricing are neither estimated nor gated |
 | Produce discovery reports | AI-generated or hand-written, AI vs. user-confirmed content distinguished; regeneration shows a line diff first (use new / keep old / merge by section); optional review watermark (source footer + rule on AI sections); HTML (faithful, recommended) / Markdown (re-editable) / JSON (programmatic) / PNG (best-effort) export |
-| Back up and migrate | `.dcopilot` export (all / single project), import (six-scenario validation, conflict strategies, rollback on failure), automatic pre-overwrite snapshots (3 kept); a data self-check finds orphan rows, broken links and OST cycles and repairs them one at a time; a read-only project package exports overview / assumptions / experiments / OST / reports as one HTML file (≤2 MB) |
+| Back up and migrate | `.dcopilot` export (all / single project), import (six-scenario validation, conflict strategies, rollback on failure), automatic pre-overwrite snapshots (3 kept); a data self-check finds orphan rows, broken links and OST cycles and repairs them one at a time; a read-only project package exports overview / assumptions / experiments / OST / reports as one HTML file (≤2 MB), plus a **review copy** with stable A-01 / E-02 codes, row anchors and a copy-paste feedback template |
 | Tune appearance & language | Light / dark / follow-system themes (no first-frame flash), launch-screen animation, 8 interface languages (zh-Hans / zh-Hant / en / ja / ko / ru / de / fr, migrating with `.dcopilot`) |
 | Protect privacy & observability | Data stays local, de-identified diagnostics export |
 

@@ -9,8 +9,8 @@ export const KIND_LABEL_KEYS: Record<ProviderKind, string> = {
 
 export const cardClass = 'rounded-lg border border-hairline bg-surface-1 p-4'
 
-export const inputClass =
-  'mt-1 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none'
+// 统一在 components/ui/field.ts；这里保留导出名，设置页的既有 import 不用改。
+export { inputClass } from '@/components/ui/field'
 
 export const PROMPT_LABEL_KEYS: Record<string, string> = {
   'identify-assumptions': 'settings.aiProvider.prompt.identifyAssumptions',

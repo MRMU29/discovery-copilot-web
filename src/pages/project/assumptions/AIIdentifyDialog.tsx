@@ -31,6 +31,7 @@ import {
 } from '@/services/assumption-ai'
 import { getOnboarding, markOnboardingDone } from '@/services/onboarding'
 import { useT } from '@/lib/i18n'
+import { inputClass, selectInlineClass } from '@/components/ui/field'
 
 type Stage = 'config' | 'relay' | 'preview'
 
@@ -42,9 +43,6 @@ interface AIIdentifyDialogProps {
   onClose: () => void
   onApplied: (created: number, skipped: number) => void
 }
-
-const inputClass =
-  'mt-1 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none'
 
 /**
  * Mounted only while open (parent renders {aiOpen && ...}) — every local state
@@ -239,6 +237,7 @@ export function AIIdentifyDialog({
           schema={identifyResultSchema}
           schemaDescription='{"assumptions":[{"statement":"一句话可证伪假设","type":"value|usability|feasibility|viability|go-to-market|strategy|team|legal","rationale":"判断错误为何损失重大","suggestedImpact":1-5,"suggestedRisk":1-5}]}，5–12 条'
           taskType="identify-assumptions"
+          onBack={() => setStage('config')}
           onApply={(data) => {
             setPicks(data.assumptions)
             setChecked(data.assumptions.map(() => true))
@@ -284,7 +283,7 @@ export function AIIdentifyDialog({
                       value={pick.type}
                       onChange={(e) => editPick(i, { type: e.target.value as AssumptionType })}
                       aria-label={t('ai.identify.itemType', { n: i + 1 })}
-                      className="min-h-9 rounded-btn border border-hairline-strong bg-surface-1 px-2 text-caption text-ink"
+                      className={selectInlineClass}
                     >
                       {ASSUMPTION_TYPES.map((ty) => (
                         <option key={ty} value={ty}>
@@ -299,7 +298,7 @@ export function AIIdentifyDialog({
                       value={pick.suggestedImpact}
                       onChange={(e) => editPick(i, { suggestedImpact: Number(e.target.value) })}
                       aria-label={t('ai.identify.itemImpact', { n: i + 1 })}
-                      className="min-h-9 rounded-btn border border-hairline-strong bg-surface-1 px-2 text-caption text-ink"
+                      className={selectInlineClass}
                     >
                       {[1, 2, 3, 4, 5].map((n) => (
                         <option key={n} value={n}>
@@ -314,7 +313,7 @@ export function AIIdentifyDialog({
                       value={pick.suggestedRisk}
                       onChange={(e) => editPick(i, { suggestedRisk: Number(e.target.value) })}
                       aria-label={t('ai.identify.itemRisk', { n: i + 1 })}
-                      className="min-h-9 rounded-btn border border-hairline-strong bg-surface-1 px-2 text-caption text-ink"
+                      className={selectInlineClass}
                     >
                       {[1, 2, 3, 4, 5].map((n) => (
                         <option key={n} value={n}>

@@ -13,6 +13,12 @@ import type { Assumption, Experiment, OstNode, Project, Report } from '@/schemas
 
 export const PACKAGE_MAX_BYTES = 2 * 1024 * 1024
 
+/**
+ * `standard` = 分享用；`review` = 评审用（同一份文档 + 编号说明 + 意见回填模板）。
+ * 编号（A-01 / E-02）两种模式都有：它便宜、且让任何一次口头讨论都有坐标。
+ */
+export type PackageMode = 'standard' | 'review'
+
 const OST_NODE_WIDTH = 220
 const OST_NODE_HEIGHT = 96
 
@@ -24,13 +30,18 @@ export interface ProjectPackageInput {
   reports: Report[]
 }
 
-export function packageFileName(name: string): string {
+export function packageFileName(name: string, mode: PackageMode = 'standard'): string {
   const slug = name
     .trim()
     .replace(/[\\/:*?"<>|#%&{}$!'@+`=~^·•‧・–—…\s]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 60)
-  return `${slug || 'project'}-package.html`
+  return `${slug || 'project'}-${mode === 'review' ? 'review' : 'package'}.html`
+}
+
+/** 稳定短编号：A-01 / E-02。按导出时的顺序（假设按优先分、实验按原序），不跟数据库 id 走。 */
+function code(prefix: 'A' | 'E', index: number): string {
+  return `${prefix}-${String(index + 1).padStart(2, '0')}`
 }
 
 function typeLabel(type: Assumption['type']): string {
@@ -43,6 +54,14 @@ function statusLabel(status: Experiment['status']): string {
 
 function outcomeLabel(outcome: Experiment['outcome']): string {
   return outcome ? translate(`experiments.outcome.${outcome}`) : '—'
+}
+
+/** 证据 = 类型 · 强度；都没标就留破折号，不猜。 */
+function evidenceLabel(row: Experiment): string {
+  const type = row.evidenceType ? translate(`evidence.type.${row.evidenceType}`) : null
+  const strength = row.evidenceStrength ? translate(`evidence.strength.${row.evidenceStrength}`) : null
+  if (!type && !strength) return '—'
+  return [type, strength].filter(Boolean).join(' · ')
 }
 
 function ostTypeLabel(type: OstNode['type']): string {
@@ -75,6 +94,11 @@ const PACKAGE_CSS = `
 .pkg-report { margin-top: 22px; padding-top: 18px; border-top: 1px dashed #d3dee4; }
 .pkg-report h3 { margin: 0 0 4px; font-size: 17px; }
 .pkg-empty { color: #5c6479; font-size: 13px; }
+.pkg-code { font-variant-numeric: tabular-nums; white-space: nowrap; color: #5c6479; }
+.pkg-review { margin: 26px 0 0; padding: 16px 18px; border: 1px solid #b1c0c8; border-radius: 10px; background: #fbfdfe; }
+.pkg-review h2 { margin: 0 0 8px; font-size: 17px; }
+.pkg-review p { margin: 0 0 10px; font-size: 13px; color: #35394c; }
+.pkg-review pre { margin: 0; padding: 10px 12px; border: 1px solid #d3dee4; border-radius: 8px; background: #fff; font-size: 12.5px; line-height: 1.7; overflow-x: auto; }
 `
 
 function renderOst(nodes: OstNode[]): string {
@@ -144,14 +168,18 @@ function renderAssumptions(assumptions: Assumption[]): string {
   if (assumptions.length === 0) return `<p class="pkg-empty">${escapeHtml(translate('assumptions.emptyTitle'))}</p>`
   const rows = [...assumptions]
     .sort((a, b) => b.priorityScore - a.priorityScore)
-    .map(
-      (row) =>
-        `<tr><td>${escapeHtml(row.statement)}</td><td>${escapeHtml(typeLabel(row.type))}</td><td>${row.impact}</td><td>${row.risk}</td><td>${confidenceLabel(
-          row.confidence,
-        )}</td><td>${row.priorityScore}</td></tr>`,
-    )
+    .map((row, index) => {
+      const id = code('A', index)
+      return `<tr id="${id.toLowerCase()}"><td class="pkg-code">${id}</td><td>${escapeHtml(row.statement)}</td><td>${escapeHtml(
+        typeLabel(row.type),
+      )}</td><td>${row.impact}</td><td>${row.risk}</td><td>${confidenceLabel(row.confidence)}</td><td>${
+        row.priorityScore
+      }</td></tr>`
+    })
     .join('')
-  return `<table class="pkg-table"><thead><tr><th>${escapeHtml(translate('package.colStatement'))}</th><th>${escapeHtml(
+  return `<table class="pkg-table"><thead><tr><th>${escapeHtml(translate('package.colCode'))}</th><th>${escapeHtml(
+    translate('package.colStatement'),
+  )}</th><th>${escapeHtml(
     translate('package.colType'),
   )}</th><th>${escapeHtml(translate('package.colImpact'))}</th><th>${escapeHtml(
     translate('package.colRisk'),
@@ -163,20 +191,26 @@ function renderAssumptions(assumptions: Assumption[]): string {
 function renderExperiments(experiments: Experiment[]): string {
   if (experiments.length === 0) return `<p class="pkg-empty">${escapeHtml(translate('experiments.emptyTitle'))}</p>`
   const rows = experiments
-    .map(
-      (row) =>
-        `<tr><td>${escapeHtml(row.hypothesis)}</td><td>${escapeHtml(row.method)}</td><td>${escapeHtml(
-          statusLabel(row.status),
-        )}</td><td>${escapeHtml(outcomeLabel(row.outcome))}</td><td>${escapeHtml(row.metric || '—')}</td><td>${escapeHtml(
-          row.result || '—',
-        )}</td></tr>`,
-    )
+    .map((row, index) => {
+      const id = code('E', index)
+      return `<tr id="${id.toLowerCase()}"><td class="pkg-code">${id}</td><td>${escapeHtml(row.hypothesis)}</td><td>${escapeHtml(
+        row.method,
+      )}</td><td>${escapeHtml(statusLabel(row.status))}</td><td>${escapeHtml(
+        outcomeLabel(row.outcome),
+      )}</td><td>${escapeHtml(evidenceLabel(row))}</td><td>${escapeHtml(row.metric || '—')}</td><td>${escapeHtml(
+        row.result || '—',
+      )}</td></tr>`
+    })
     .join('')
-  return `<table class="pkg-table"><thead><tr><th>${escapeHtml(translate('package.colHypothesis'))}</th><th>${escapeHtml(
+  return `<table class="pkg-table"><thead><tr><th>${escapeHtml(translate('package.colCode'))}</th><th>${escapeHtml(
+    translate('package.colHypothesis'),
+  )}</th><th>${escapeHtml(
     translate('package.colMethod'),
   )}</th><th>${escapeHtml(translate('package.colStatus'))}</th><th>${escapeHtml(
     translate('package.colOutcome'),
-  )}</th><th>${escapeHtml(translate('package.colMetric'))}</th><th>${escapeHtml(
+  )}</th><th>${escapeHtml(translate('package.colEvidence'))}</th><th>${escapeHtml(
+    translate('package.colMetric'),
+  )}</th><th>${escapeHtml(
     translate('package.colResult'),
   )}</th></tr></thead><tbody>${rows}</tbody></table>`
 }
@@ -194,9 +228,27 @@ function renderReports(reports: Report[]): string {
     .join('')
 }
 
+/**
+ * 评审模式在正文前加一块「怎么给反馈」+ 一张可直接复制的回填模板。
+ * 模板里的编号是真编号（前两条假设 + 第一条实验），评审者不用自己去查。
+ */
+function renderReviewGuide(assumptions: Assumption[], experiments: Experiment[]): string {
+  const sample: string[] = []
+  if (assumptions.length > 0) sample.push(`${code('A', 0)} |  | `)
+  if (assumptions.length > 1) sample.push(`${code('A', 1)} |  | `)
+  if (experiments.length > 0) sample.push(`${code('E', 0)} |  | `)
+  const template = [translate('package.reviewTemplateHead'), ...sample].join('\n')
+  return `<section class="pkg-review">
+<h2>${escapeHtml(translate('package.reviewTitle'))}</h2>
+<p>${escapeHtml(translate('package.reviewBody'))}</p>
+<pre>${escapeHtml(template)}</pre>
+</section>`
+}
+
 export function buildProjectPackageDocument(
   input: ProjectPackageInput,
   logoDataUrl?: string | null,
+  mode: PackageMode = 'standard',
 ): string {
   const { project, assumptions, experiments, ostNodes, reports } = input
   const brand = logoDataUrl ? `<img src="${logoDataUrl}" alt="Discovery Copilot" />` : ''
@@ -226,6 +278,7 @@ export function buildProjectPackageDocument(
 <li>${escapeHtml(translate('package.countReports', { count: reports.length }))}</li>
 </ul>
 <hr class="rule" />
+${mode === 'review' ? renderReviewGuide(assumptions, experiments) : ''}
 <section class="pkg-section"><h2>${escapeHtml(translate('assumptions.title'))}</h2>${renderAssumptions(assumptions)}</section>
 <section class="pkg-section"><h2>${escapeHtml(translate('experiments.title'))}</h2>${renderExperiments(experiments)}</section>
 <section class="pkg-section"><h2>${escapeHtml(translate('ost.title'))}</h2>${renderOst(ostNodes)}</section>

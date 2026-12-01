@@ -1,11 +1,21 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
-import type { Assumption, Experiment } from '@/schemas/entities'
+import { EVIDENCE_STRENGTHS, EVIDENCE_TYPES, type Assumption, type Experiment } from '@/schemas/entities'
 import { deleteExperiment, updateExperiment } from '@/services/experiments'
 import { confirmAction } from '@/lib/confirm'
 import { useT } from '@/lib/i18n'
-import { EXPERIMENT_STATUS_META, OUTCOME_META, type ExperimentOutcome, type ExperimentStatus } from './experiment-meta'
+import {
+  EVIDENCE_STRENGTH_META,
+  EVIDENCE_TYPE_META,
+  EXPERIMENT_STATUS_META,
+  OUTCOME_META,
+  type EvidenceStrength,
+  type EvidenceType,
+  type ExperimentOutcome,
+  type ExperimentStatus,
+} from './experiment-meta'
 import { ExperimentForm } from './ExperimentForm'
+import { selectBlockClass } from '@/components/ui/field'
 
 type Pane = 'none' | 'edit' | 'result'
 
@@ -30,6 +40,10 @@ export function ExperimentCard({
   const [pane, setPane] = useState<Pane>('none')
   const [resultDraft, setResultDraft] = useState(experiment.result ?? '')
   const [outcomeDraft, setOutcomeDraft] = useState<ExperimentOutcome | ''>(experiment.outcome ?? '')
+  const [evidenceTypeDraft, setEvidenceTypeDraft] = useState<EvidenceType | ''>(experiment.evidenceType ?? '')
+  const [evidenceStrengthDraft, setEvidenceStrengthDraft] = useState<EvidenceStrength | ''>(
+    experiment.evidenceStrength ?? '',
+  )
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const statusMeta = EXPERIMENT_STATUS_META[experiment.status]
@@ -52,6 +66,9 @@ export function ExperimentCard({
       await updateExperiment(experiment.id, {
         result: resultDraft.trim() || null,
         outcome: outcomeDraft || null,
+        // 没写结论就没有「证据」可言，顺手清掉标注，避免出现「无结论但有强证据」的脏数据。
+        evidenceType: outcomeDraft ? evidenceTypeDraft || null : null,
+        evidenceStrength: outcomeDraft ? evidenceStrengthDraft || null : null,
       })
       setPane('none')
     } catch (err) {
@@ -77,6 +94,8 @@ export function ExperimentCard({
       // The full form may have changed these since the card mounted.
       setResultDraft(experiment.result ?? '')
       setOutcomeDraft(experiment.outcome ?? '')
+      setEvidenceTypeDraft(experiment.evidenceType ?? '')
+      setEvidenceStrengthDraft(experiment.evidenceStrength ?? '')
     }
     setPane((cur) => (cur === target ? 'none' : target))
   }
@@ -90,6 +109,15 @@ export function ExperimentCard({
         {outcomeMeta && (
           <span className={`rounded-full px-2 py-0.5 text-caption ${outcomeMeta.badgeClass}`}>
             {t(outcomeMeta.labelKey)}
+          </span>
+        )}
+        {experiment.outcome && experiment.evidenceStrength && (
+          <span
+            className={`rounded-full px-2 py-0.5 text-caption ${EVIDENCE_STRENGTH_META[experiment.evidenceStrength].badgeClass}`}
+            title={t('evidence.badgeTitle')}
+          >
+            {experiment.evidenceType ? `${t(EVIDENCE_TYPE_META[experiment.evidenceType])} · ` : ''}
+            {t(EVIDENCE_STRENGTH_META[experiment.evidenceStrength].labelKey)}
           </span>
         )}
         {pendingResult && (
@@ -201,7 +229,7 @@ export function ExperimentCard({
             id={`experiment-result-outcome-${experiment.id}`}
             value={outcomeDraft}
             onChange={(e) => setOutcomeDraft(e.target.value as ExperimentOutcome | '')}
-            className="min-h-11 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 text-body text-ink focus:border-accent-focus focus:outline-none"
+            className={selectBlockClass}
           >
             <option value="">{t('experiments.outcome.none')}</option>
             {(Object.keys(OUTCOME_META) as ExperimentOutcome[]).map((value) => (
@@ -222,6 +250,42 @@ export function ExperimentCard({
             placeholder={t('experiment.resultPlaceholder')}
             className="w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none"
           />
+          {/* 证据标注：只在写了结论时才有意义，所以整块跟着 outcome 出现。
+              卡片在 300px 宽的看板列里，两列会把「未标注」挤成「未标…」——这里一律竖排。 */}
+          {outcomeDraft !== '' && (
+            <div className="grid gap-2">
+              <label className="text-caption text-ink-muted">
+                {t('experiment.evidenceType')}
+                <select
+                  value={evidenceTypeDraft}
+                  onChange={(e) => setEvidenceTypeDraft(e.target.value as EvidenceType | '')}
+                  className={`${selectBlockClass} mt-1`}
+                >
+                  <option value="">{t('evidence.unset')}</option>
+                  {EVIDENCE_TYPES.map((value) => (
+                    <option key={value} value={value}>
+                      {t(EVIDENCE_TYPE_META[value])}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-caption text-ink-muted">
+                {t('experiment.evidenceStrength')}
+                <select
+                  value={evidenceStrengthDraft}
+                  onChange={(e) => setEvidenceStrengthDraft(e.target.value as EvidenceStrength | '')}
+                  className={`${selectBlockClass} mt-1`}
+                >
+                  <option value="">{t('evidence.unset')}</option>
+                  {EVIDENCE_STRENGTHS.map((value) => (
+                    <option key={value} value={value}>
+                      {t(EVIDENCE_STRENGTH_META[value].labelKey)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
           <div className="flex gap-2">
             <Button onClick={handleSaveResult}>{t('experiment.saveResult')}</Button>
             <Button variant="ghost" onClick={() => setPane('none')}>

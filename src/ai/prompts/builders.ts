@@ -1,7 +1,7 @@
 import { getLocale, type Locale } from '@/lib/i18n'
 import { zhHans } from '@/lib/i18n/dictionaries/zh-Hans'
 import {
-  DESIGN_EXPERIMENTS_PROMPT,
+  DESIGN_EXPERIMENTS_PROMPT_V3,
   GENERATE_REPORT_PROMPT,
   IDENTIFY_ASSUMPTIONS_PROMPT,
   getPrompt,
@@ -125,7 +125,7 @@ export function buildExperimentPrompt(
   options: PromptOptions = DEFAULT_PROMPT_OPTIONS,
 ): PromptBundle {
   const instruction = localize(
-    getPrompt(DESIGN_EXPERIMENTS_PROMPT.id, DESIGN_EXPERIMENTS_PROMPT.version).template,
+    getPrompt(DESIGN_EXPERIMENTS_PROMPT_V3.id, DESIGN_EXPERIMENTS_PROMPT_V3.version).template,
     options,
   )
   const a = input.assumption
@@ -140,8 +140,8 @@ export function buildExperimentPrompt(
   if (input.context?.trim()) parts.push(`## 补充背景\n${input.context.trim().slice(0, 4000)}`)
   const inputBlock = parts.join('\n\n')
   return {
-    id: DESIGN_EXPERIMENTS_PROMPT.id,
-    version: DESIGN_EXPERIMENTS_PROMPT.version,
+    id: DESIGN_EXPERIMENTS_PROMPT_V3.id,
+    version: DESIGN_EXPERIMENTS_PROMPT_V3.version,
     instruction,
     inputBlock,
     relayText: composeRelayText(

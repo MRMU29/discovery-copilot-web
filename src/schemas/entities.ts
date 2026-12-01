@@ -64,6 +64,15 @@ export const scoreEventSchema = z.object({
   after: scoreSnapshotSchema,
 })
 
+/**
+ * 证据类型（v0.2.7）：这条结论是靠什么撑起来的。
+ * 三类足以区分「听来的 / 看到的 / 推出来的」，再多一个选项就只是让用户犹豫。
+ */
+export const EVIDENCE_TYPES = ['quote', 'behavioral', 'secondary'] as const
+
+/** 证据强度：结论有多站得住。刻意只做三档，五档在单人使用场景里分不出来。 */
+export const EVIDENCE_STRENGTHS = ['weak', 'medium', 'strong'] as const
+
 export const experimentSchema = z.object({
   id: z.string(),
   projectId: z.string(),
@@ -75,6 +84,10 @@ export const experimentSchema = z.object({
   result: z.string().max(5000).nullable().default(null),
   /** 实验结论：null = 尚未评估（与 assumption.confidence 的 null 语义一致）。 */
   outcome: z.enum(['supported', 'refuted', 'inconclusive']).nullable().default(null),
+  /** 证据类型：null = 未标注。旧数据与旧 .dcopilot 由 default 兜住，不升 formatVersion。 */
+  evidenceType: z.enum(EVIDENCE_TYPES).nullable().default(null),
+  /** 证据强度：null = 未标注。 */
+  evidenceStrength: z.enum(EVIDENCE_STRENGTHS).nullable().default(null),
   /** 观测指标名，如「首次导入耗时」；空串 = 未填。 */
   metric: z.string().max(200).default(''),
   /** 实测值，自由文本（保留「12 分钟」「快了 40%」这类非数值写法）。 */
@@ -95,6 +108,9 @@ export const ostNodeSchema = z.object({
   position: z.object({ x: z.number(), y: z.number() }).default({ x: 0, y: 0 }),
   linkedAssumptionId: z.string().nullable().default(null),
   linkedExperimentId: z.string().nullable().default(null),
+  /** 机会层量化（v0.2.7）：重要度 / 满足度各 1–5，null = 未评分。只对 opportunity 有意义。 */
+  importance: z.number().int().min(1).max(5).nullable().default(null),
+  satisfaction: z.number().int().min(1).max(5).nullable().default(null),
   createdAt: z.string(),
 })
 

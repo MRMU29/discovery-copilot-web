@@ -20,6 +20,8 @@ function experiment(overrides: Partial<Experiment> = {}): Experiment {
     status: 'planned',
     result: null,
     outcome: null,
+    evidenceType: null,
+    evidenceStrength: null,
     metric: '',
     actualValue: '',
     createdAt: '2026-11-01T00:00:00.000Z',

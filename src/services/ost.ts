@@ -8,7 +8,10 @@ import { OST_NODE_TYPES, ostNodeSchema, type OstNode } from '@/schemas/entities'
 
 type OstNodeInput = Omit<z.input<typeof ostNodeSchema>, 'id' | 'projectId' | 'createdAt'>
 type OstMovePatch = Partial<
-  Pick<z.input<typeof ostNodeSchema>, 'parentId' | 'position' | 'title' | 'linkedAssumptionId' | 'linkedExperimentId'>
+  Pick<
+    z.input<typeof ostNodeSchema>,
+    'parentId' | 'position' | 'title' | 'linkedAssumptionId' | 'linkedExperimentId' | 'importance' | 'satisfaction'
+  >
 >
 
 export type OstNodeType = (typeof OST_NODE_TYPES)[number]

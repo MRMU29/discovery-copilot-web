@@ -139,6 +139,29 @@ export const DESIGN_EXPERIMENTS_PROMPT = registerPrompt(
   withStyle(DESIGN_EXPERIMENTS_TEMPLATE_V1),
 )
 
+/**
+ * 1.3.0（v0.2.7）：把「最便宜的一条」和「会产出哪类证据」写进设计原则。
+ *
+ * 1.2.0 已经要求最少成本 + 数字阈值，但模型常把三个档位平铺，用户仍要自己判断先做哪个；
+ * 也不区分「行为数据」和「听来的话」——而这正是结果记录里要标注 evidenceType 的东西。
+ * 这一版只加两条约束，不新增输出字段，旧版本仍留在注册表里供账本复现。
+ */
+const DESIGN_EXPERIMENTS_TEMPLATE_V3 = [
+  // V1 是 join 过的整串，这里不能再展开它（会变成逐字符拼接）
+  DESIGN_EXPERIMENTS_TEMPLATE_V1,
+  '',
+  '补充约束（v1.3.0）：',
+  '- 第一条必须是最便宜、且足以证伪该假设的那一条；后两条按成本递增，写清「多花这笔钱多学到什么」。',
+  '- 每条 method 末尾用一句话注明「产出证据：真实行为 / 直接引语 / 二手推断」，并优先设计能拿到真实行为的方案；' +
+    '只能拿到观点或二手材料时，在 successCriteria 里说明它为何仍然足够。',
+  '- successCriteria 的数字要写清分母（谁、多少、多久），否则不算阈值。',
+].join('\n')
+export const DESIGN_EXPERIMENTS_PROMPT_V3 = registerPrompt(
+  'design-experiments',
+  '1.3.0',
+  withStyle(DESIGN_EXPERIMENTS_TEMPLATE_V3),
+)
+
 const GENERATE_REPORT_TEMPLATE_V1 = [
   '你是资深产品发现教练。基于给定的项目发现数据（项目背景、关键假设与评分、验证实验、机会解决方案树）撰写一份发现报告，供产品决策者阅读。使用简体中文。',
   '',

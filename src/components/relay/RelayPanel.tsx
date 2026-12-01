@@ -16,6 +16,11 @@ interface RelayPanelProps<T> {
   /** 任务类型标记，随 discovery-task.json 导出（任意外部 agent 可懂）。 */
   taskType: string
   onApply: (data: T) => void
+  /**
+   * 回到对话框上一步（填写背景 / 调整 Prompt 选项）。
+   * 不给的话这里就是个死胡同：生成 Prompt 之后只剩「关闭」，改不了上下文。
+   */
+  onBack?: () => void
 }
 
 const RELAY_STEPS = [
@@ -46,7 +51,14 @@ const RELAY_EXAMPLE = [
  * 结果并容错解析。解析失败不丢原文——issues 列出问题，textarea 保留
  * 全文供修改后重新解析。
  */
-export function RelayPanel<T>({ promptText, schema, schemaDescription, taskType, onApply }: RelayPanelProps<T>) {
+export function RelayPanel<T>({
+  promptText,
+  schema,
+  schemaDescription,
+  taskType,
+  onApply,
+  onBack,
+}: RelayPanelProps<T>) {
   const t = useT()
   const [stage, setStage] = useState<'prompt' | 'result'>('prompt')
   const [text, setText] = useState(promptText)
@@ -244,7 +256,14 @@ export function RelayPanel<T>({ promptText, schema, schemaDescription, taskType,
           {error}
         </p>
       )}
-      <Button onClick={() => setStage('result')}>{t('relay.nextPaste')}</Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={() => setStage('result')}>{t('relay.nextPaste')}</Button>
+        {onBack && (
+          <Button variant="ghost" onClick={onBack}>
+            ← {t('relay.backToSetup')}
+          </Button>
+        )}
+      </div>
     </div>
   )
 }
