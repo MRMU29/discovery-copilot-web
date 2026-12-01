@@ -6,6 +6,7 @@ import { LiquidButton } from '@/components/ui/LiquidButton'
 import { Dialog } from '@/components/ui/Dialog'
 import { EmptyState, PageSkeleton } from '@/components/common/states'
 import { useT } from '@/lib/i18n'
+import { ASSUMPTION_TYPE_META } from '@/lib/assumption-meta'
 import { getProject } from '@/services/projects'
 import { listAssumptionsByProject } from '@/services/assumptions'
 import { listExperimentsByProject } from '@/services/experiments'
@@ -87,7 +88,12 @@ export default function Assumptions({ projectId }: { projectId: string }) {
   }
 
   const notArchived = assumptions.filter((a) => a.status !== 'archived')
-  const visible = showArchived ? assumptions : notArchived
+  // 「假设墓地」：被证伪的假设不删，换成一张排除清单——杀掉猜测是进展，不是损失。
+  // 列表与表格里不再重复出现（矩阵保留红点，那是「你排除过什么」的可视化），
+  // 否则同一条假设会在同一屏出现两次。
+  const invalidated = assumptions.filter((a) => a.status === 'invalidated')
+  const live = (rows: typeof assumptions) => rows.filter((a) => a.status !== 'invalidated')
+  const visible = showArchived ? live(assumptions) : live(notArchived)
 
   function handleSelectPoint(id: string) {
     setHighlightId(id)
@@ -185,6 +191,30 @@ export default function Assumptions({ projectId }: { projectId: string }) {
               ))
             )}
           </section>
+
+          {invalidated.length > 0 && (
+            <details className="rounded-lg border border-hairline bg-surface-1 px-4 py-3">
+              <summary className="min-h-11 cursor-pointer text-eyebrow text-ink-muted">
+                {t('graveyard.heading', { count: invalidated.length })}
+              </summary>
+              <p className="mt-1 text-caption text-ink-faint">{t('graveyard.note')}</p>
+              <ul className="mt-3 space-y-2">
+                {invalidated.map((a) => {
+                  const refuted = outcomeSummary.get(a.id)?.refuted ?? 0
+                  return (
+                    <li key={a.id} className="rounded-lg bg-surface-2/60 px-3 py-2">
+                      <p className="text-body-sm text-ink-muted line-through">{a.statement}</p>
+                      <p className="mt-1 flex flex-wrap gap-x-3 text-caption text-ink-faint">
+                        <span>{t(ASSUMPTION_TYPE_META[a.type].labelKey)}</span>
+                        {refuted > 0 && <span>{t('graveyard.refutedBy', { count: refuted })}</span>}
+                        <span>{t('dashboard.updatedAt', { date: a.updatedAt.slice(0, 10) })}</span>
+                      </p>
+                    </li>
+                  )
+                })}
+              </ul>
+            </details>
+          )}
         </>
       )}
 

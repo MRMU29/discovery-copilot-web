@@ -34,6 +34,7 @@ import {
 import { listExperimentsByProject } from '@/services/experiments'
 import { listOstNodesByProject } from '@/services/ost'
 import { useT } from '@/lib/i18n'
+import { inputClass } from '@/components/ui/field'
 
 type Stage = 'config' | 'relay' | 'preview'
 type DraftOrigin = 'byok' | 'relay'
@@ -46,9 +47,6 @@ interface AIReportDialogProps {
   onClose: () => void
   onApplied: (report: Report, mode: 'created' | 'updated') => void
 }
-
-const inputClass =
-  'mt-1 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none'
 
 /**
  * Mounted only while open — every local state starts fresh on mount.
@@ -340,6 +338,7 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
           schema={reportResultSchema}
           schemaDescription='{"title":"报告标题","sections":["背景","假设优先级","结论与下一步"],"content":"## 背景\\n……\\n## 结论与下一步\\n……"}（content 为完整 Markdown 正文，2–6 个「## 」节）'
           taskType="generate-report"
+          onBack={() => setStage('config')}
           onApply={(data) => {
             setOrigin('relay')
             setDraft(data)

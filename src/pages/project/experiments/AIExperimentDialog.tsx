@@ -30,6 +30,7 @@ import {
 } from '@/services/experiment-ai'
 import { getOnboarding, markOnboardingDone } from '@/services/onboarding'
 import { useT } from '@/lib/i18n'
+import { inputClass } from '@/components/ui/field'
 
 type Stage = 'config' | 'relay' | 'preview'
 
@@ -42,9 +43,6 @@ interface AIExperimentDialogProps {
   onClose: () => void
   onApplied: (created: number, skipped: number) => void
 }
-
-const inputClass =
-  'mt-1 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none'
 
 /**
  * Mounted only while open (parent renders {aiOpen && ...}) — state starts
@@ -274,6 +272,7 @@ export function AIExperimentDialog({
           schema={experimentSuggestionSchema}
           schemaDescription='{"experiments":[{"hypothesis":"可证伪的实验假设","method":"实验方法与步骤","successCriteria":"含数字的成功阈值"}]，1–3 条'
           taskType="design-experiments"
+          onBack={() => setStage('config')}
           onApply={handleRelayApply}
         />
       )}

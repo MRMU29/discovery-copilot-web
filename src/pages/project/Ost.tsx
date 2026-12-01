@@ -8,7 +8,7 @@ import type { OstNode } from '@/schemas/entities'
 import { listAssumptionsByProject } from '@/services/assumptions'
 import { listExperimentsByProject } from '@/services/experiments'
 import { deleteOstNode, listOstNodesByProject, moveOstNode } from '@/services/ost'
-import { descendantIds, ostTableRows } from './ost/ost-meta'
+import { descendantIds, ostTableRows, type OstTableSort } from './ost/ost-meta'
 import { confirmAction } from '@/lib/confirm'
 import { useT } from '@/lib/i18n'
 import { OstCanvas } from './ost/OstCanvas'
@@ -29,6 +29,8 @@ export default function Ost({ projectId }: { projectId: string }) {
   const [error, setError] = useState<string | null>(null)
 
   const view: View = searchParams.get('view') === 'table' ? 'table' : 'tree'
+  // 排序也放 URL：和视图一样属于「我正怎么看」，刷新后应该还在。
+  const sort: OstTableSort = searchParams.get('sort') === 'score' ? 'score' : 'default'
   const setView = (next: View) =>
     setSearchParams(next === 'table' ? { view: 'table' } : {}, { replace: true })
 
@@ -123,7 +125,7 @@ export default function Ost({ projectId }: { projectId: string }) {
     )
   }
 
-  const rows = view === 'table' ? ostTableRows(nodes, assumptions, experiments) : []
+  const rows = view === 'table' ? ostTableRows(nodes, assumptions, experiments, sort) : []
 
   return (
     <div className="space-y-6">
@@ -188,51 +190,80 @@ export default function Ost({ projectId }: { projectId: string }) {
           </p>
         </>
       ) : (
-        <section aria-label={t('ost.tableAria')} className="overflow-x-auto rounded-lg border border-hairline bg-surface-1">
-          <table className="w-full min-w-[760px] text-left text-caption">
-            <thead className="border-b border-hairline text-ink-muted">
-              <tr>
-                <th scope="col" className="px-3 py-2 font-medium">{t('ost.th.type')}</th>
-                <th scope="col" className="px-3 py-2 font-medium">{t('ost.th.title')}</th>
-                <th scope="col" className="px-3 py-2 font-medium">{t('ost.th.parent')}</th>
-                <th scope="col" className="px-3 py-2 font-medium">{t('ost.th.assumption')}</th>
-                <th scope="col" className="px-3 py-2 font-medium">{t('ost.th.experiment')}</th>
-                <th scope="col" className="px-3 py-2 font-medium">{t('ost.th.position')}</th>
-                <th scope="col" className="px-3 py-2 font-medium">{t('ost.th.actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id} className="border-b border-hairline last:border-0 text-ink-secondary">
-                  <td className="px-3 py-2">{t(row.typeLabel)}</td>
-                  <td className="px-3 py-2 text-ink">{row.title}</td>
-                  <td className="px-3 py-2">{row.parentTitle}</td>
-                  <td className="max-w-48 truncate px-3 py-2" title={row.assumptionTitle}>
-                    {row.assumptionTitle}
-                  </td>
-                  <td className="max-w-48 truncate px-3 py-2" title={row.experimentTitle}>
-                    {row.experimentTitle}
-                  </td>
-                  <td className="px-3 py-2 text-ink-faint">
-                    ({row.x}, {row.y})
-                  </td>
-                  <td className="px-3 py-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const node = nodes.find((n) => n.id === row.id)
-                        if (node) openEdit(node)
-                      }}
-                      className="min-h-7 rounded-btn px-1.5 text-caption text-accent-ink hover:text-accent-ink-hover"
-                    >
-                      {t('common.edit')}
-                    </button>
-                  </td>
-                </tr>
+        <>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex rounded-btn border border-hairline-strong p-0.5" role="group" aria-label={t('ost.sortLabel')}>
+              {(['default', 'score'] as OstTableSort[]).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={sort === mode}
+                  onClick={() => {
+                    const next = new URLSearchParams(searchParams)
+                    next.set('view', 'table')
+                    if (mode === 'score') next.set('sort', 'score')
+                    else next.delete('sort')
+                    setSearchParams(next, { replace: true })
+                  }}
+                  className={`min-h-9 rounded-btn px-3 text-caption ${
+                    sort === mode ? 'bg-accent text-white' : 'text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  {mode === 'score' ? t('ost.sortScore') : t('ost.sortDefault')}
+                </button>
               ))}
-            </tbody>
-          </table>
-        </section>
+            </div>
+          </div>
+          <section aria-label={t('ost.tableAria')} className="overflow-x-auto rounded-lg border border-hairline bg-surface-1">
+            <table className="w-full min-w-[760px] text-left text-caption">
+              <thead className="border-b border-hairline text-ink-muted">
+                <tr>
+                  <th scope="col" className="px-3 py-2 font-medium">{t('ost.th.type')}</th>
+                  <th scope="col" className="px-3 py-2 font-medium">{t('ost.th.title')}</th>
+                  <th scope="col" className="px-3 py-2 font-medium">{t('ost.th.parent')}</th>
+                  <th scope="col" className="px-3 py-2 font-medium">{t('ost.th.assumption')}</th>
+                  <th scope="col" className="px-3 py-2 font-medium">{t('ost.th.experiment')}</th>
+                  <th scope="col" className="whitespace-nowrap px-3 py-2 text-right font-medium">{t('ost.th.score')}</th>
+                  <th scope="col" className="px-3 py-2 font-medium">{t('ost.th.position')}</th>
+                  <th scope="col" className="px-3 py-2 font-medium">{t('ost.th.actions')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.id} className="border-b border-hairline last:border-0 text-ink-secondary">
+                    <td className="px-3 py-2">{t(row.typeLabel)}</td>
+                    <td className="px-3 py-2 text-ink">{row.title}</td>
+                    <td className="px-3 py-2">{row.parentTitle}</td>
+                    <td className="max-w-48 truncate px-3 py-2" title={row.assumptionTitle}>
+                      {row.assumptionTitle}
+                    </td>
+                    <td className="max-w-48 truncate px-3 py-2" title={row.experimentTitle}>
+                      {row.experimentTitle}
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums text-ink">
+                      {row.score ?? '—'}
+                    </td>
+                    <td className="px-3 py-2 text-ink-faint">
+                      ({row.x}, {row.y})
+                    </td>
+                    <td className="px-3 py-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const node = nodes.find((n) => n.id === row.id)
+                          if (node) openEdit(node)
+                        }}
+                        className="min-h-7 rounded-btn px-1.5 text-caption text-accent-ink hover:text-accent-ink-hover"
+                      >
+                        {t('common.edit')}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </>
       )}
 
       <Dialog

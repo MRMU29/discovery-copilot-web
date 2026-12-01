@@ -1,5 +1,6 @@
 import type { Assumption, Experiment, OstNode } from '@/schemas/entities'
 import { translate } from '@/lib/i18n'
+import { opportunityScore } from '@/lib/opportunity'
 
 export type OstNodeType = OstNode['type']
 
@@ -87,19 +88,37 @@ export interface OstTableRow {
   experimentTitle: string
   x: number
   y: number
+  /** 机会分（1–10）；非机会节点或未评分为 null。 */
+  score: number | null
 }
+
+/** 表格排序：默认按「类型 + 标题」，或按机会分从高到低（未评分排最后）。 */
+export type OstTableSort = 'default' | 'score'
 
 /** 表格等价视图（§8.5）：与画布同数据的线性读法，供屏幕阅读器与快速检索。 */
 export function ostTableRows(
   nodes: OstNode[],
   assumptions: Assumption[],
   experiments: Experiment[],
+  sort: OstTableSort = 'default',
 ): OstTableRow[] {
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const assumptionById = new Map(assumptions.map((a) => [a.id, a]))
   const experimentById = new Map(experiments.map((e) => [e.id, e]))
   return [...nodes]
-    .sort((a, b) => a.type.localeCompare(b.type) || a.title.localeCompare(b.title))
+    .sort((a, b) => {
+      if (sort === 'score') {
+        const sa = opportunityScore(a)
+        const sb = opportunityScore(b)
+        // 未评分的沉底，但内部仍按类型 + 标题排，读起来有秩序。
+        if (sa !== sb) {
+          if (sa === null) return 1
+          if (sb === null) return -1
+          return sb - sa
+        }
+      }
+      return a.type.localeCompare(b.type) || a.title.localeCompare(b.title)
+    })
     .map((node) => ({
       id: node.id,
       type: node.type,
@@ -114,5 +133,6 @@ export function ostTableRows(
         : '—',
       x: Math.round(node.position.x),
       y: Math.round(node.position.y),
+      score: opportunityScore(node),
     }))
 }

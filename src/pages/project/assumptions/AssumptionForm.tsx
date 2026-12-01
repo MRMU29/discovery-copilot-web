@@ -4,6 +4,7 @@ import { ASSUMPTION_TYPE_META, type AssumptionType } from '@/lib/assumption-meta
 import { ASSUMPTION_TYPES, type Assumption } from '@/schemas/entities'
 import { useT } from '@/lib/i18n'
 import { createAssumption, updateAssumption } from '@/services/assumptions'
+import { inputClass } from '@/components/ui/field'
 
 const SCALE = [1, 2, 3, 4, 5] as const
 
@@ -111,7 +112,7 @@ export function AssumptionForm({ projectId, initial, onDone, onCancel }: Assumpt
           rows={3}
           maxLength={2000}
           placeholder={t('assumption.statementPlaceholder')}
-          className="mt-1 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none"
+          className={inputClass}
         />
       </div>
 

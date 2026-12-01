@@ -3,6 +3,7 @@ import { useT } from '@/lib/i18n'
 import { Button } from '@/components/ui/Button'
 import type { ProviderConfigRow } from '@/schemas/entities'
 import type { NewProviderDraft, ProviderKind, ProviderTestState } from './useAiProviderSetup'
+import { inputClass } from '@/components/ui/field'
 
 /**
  * BYOK 路径的 Provider 选择块：下拉 + 会话 Key +（可选）连接测试 +（可选）
@@ -11,9 +12,6 @@ import type { NewProviderDraft, ProviderKind, ProviderTestState } from './useAiP
  */
 
 const KINDS: ProviderKind[] = ['openai-compatible', 'gemini']
-
-const inputClass =
-  'mt-1 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none'
 
 interface AiProviderPickerProps {
   /** 表单 id 前缀，避免同页多个对话框（理论上不会同时挂）撞 id。 */

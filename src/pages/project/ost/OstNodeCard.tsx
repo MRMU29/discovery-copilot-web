@@ -2,6 +2,7 @@ import { useDraggable } from '@dnd-kit/core'
 import { BlocksIcon, FlaskIcon, MessageIcon, TargetIcon } from '@/components/ui/icons'
 import type { Assumption, Experiment, OstNode } from '@/schemas/entities'
 import { NODE_HEIGHT, NODE_WIDTH, OST_TYPE_META, type OstNodeType } from './ost-meta'
+import { opportunityScore } from '@/lib/opportunity'
 import { useT } from '@/lib/i18n'
 
 const TYPE_ICONS: Record<OstNodeType, typeof TargetIcon> = {
@@ -51,6 +52,7 @@ export function OstNodeCard({
   })
   const meta = OST_TYPE_META[node.type]
   const TypeIcon = TYPE_ICONS[node.type]
+  const score = opportunityScore(node)
 
   const x = node.position.x + (transform?.x ?? 0) / zoom
   const y = node.position.y + (transform?.y ?? 0) / zoom
@@ -110,6 +112,14 @@ export function OstNodeCard({
           <TypeIcon size={12} />
           <span className={`rounded-full px-1.5 py-0.5 text-caption ${meta.badgeClass}`}>{t(meta.labelKey)}</span>
         </span>
+        {score !== null && (
+          <span
+            className="rounded-full border border-accent/25 bg-accent-soft px-1.5 py-0.5 text-caption text-accent-ink"
+            title={t('ost.scoreTitle')}
+          >
+            {t('ost.scoreBadge', { score })}
+          </span>
+        )}
         <span className="ml-auto text-caption text-ink-faint" aria-hidden>
           ⠿
         </span>

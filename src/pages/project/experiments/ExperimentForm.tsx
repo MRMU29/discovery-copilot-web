@@ -5,6 +5,7 @@ import type { Assumption, Experiment } from '@/schemas/entities'
 import { createExperiment, updateExperiment } from '@/services/experiments'
 import { useT } from '@/lib/i18n'
 import { OUTCOME_META, type ExperimentOutcome } from './experiment-meta'
+import { inputClass } from '@/components/ui/field'
 
 interface ExperimentFormProps {
   /** Required when creating; editing passes `initial` instead. */
@@ -14,9 +15,6 @@ interface ExperimentFormProps {
   onDone: () => void
   onCancel: () => void
 }
-
-const inputClass =
-  'mt-1 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none'
 
 /** Create/edit form for one experiment. Status/result live on the card. */
 export function ExperimentForm({ projectId, initial, assumptions, onDone, onCancel }: ExperimentFormProps) {

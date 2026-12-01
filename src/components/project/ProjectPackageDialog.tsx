@@ -19,14 +19,14 @@ export function ProjectPackageDialog({
   onClose: () => void
 }) {
   const t = useT()
-  const [building, setBuilding] = useState(false)
+  const [building, setBuilding] = useState<'standard' | 'review' | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  async function handleBuild() {
-    setBuilding(true)
+  async function handleBuild(mode: 'standard' | 'review') {
+    setBuilding(mode)
     setError(null)
     try {
-      const result = await buildProjectPackage(projectId)
+      const result = await buildProjectPackage(projectId, mode)
       if (!result.ok) {
         setError(
           result.reason === 'too-large'
@@ -40,7 +40,7 @@ export function ProjectPackageDialog({
     } catch (err) {
       setError(t('package.failed', { message: err instanceof Error ? err.message : String(err) }))
     } finally {
-      setBuilding(false)
+      setBuilding(null)
     }
   }
 
@@ -48,16 +48,20 @@ export function ProjectPackageDialog({
     <Dialog open={open} title={t('package.dialogTitle')} onClose={onClose}>
       <div className="space-y-4">
         <p className="text-body-sm text-ink-secondary">{t('package.dialogDesc')}</p>
+        <p className="text-caption text-ink-muted">{t('package.reviewDesc')}</p>
         {error && (
           <p role="alert" className="text-body-sm text-danger">
             {error}
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => void handleBuild()} disabled={building}>
-            {building ? t('package.building') : t('package.download')}
+          <Button onClick={() => void handleBuild('standard')} disabled={building !== null}>
+            {building === 'standard' ? t('package.building') : t('package.download')}
           </Button>
-          <Button variant="ghost" onClick={onClose} disabled={building}>
+          <Button variant="secondary" onClick={() => void handleBuild('review')} disabled={building !== null}>
+            {building === 'review' ? t('package.building') : t('package.downloadReview')}
+          </Button>
+          <Button variant="ghost" onClick={onClose} disabled={building !== null}>
             {t('common.cancel')}
           </Button>
         </div>

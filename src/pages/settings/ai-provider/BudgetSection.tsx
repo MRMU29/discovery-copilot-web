@@ -1,4 +1,5 @@
 import { useT } from '@/lib/i18n'
+import { inputClass } from '@/components/ui/field'
 
 export type BudgetField = 'perRequest' | 'monthly'
 
@@ -13,8 +14,6 @@ export interface BudgetSectionProps {
 /** 预算上限：输入时只改草稿，失焦才提交（'' = 不设限）。 */
 export function BudgetSection({ perRequestValue, monthlyValue, onDraft, onCommit }: BudgetSectionProps) {
   const t = useT()
-  const inputClass =
-    'mt-1 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none'
   return (
     <section aria-label={t('settings.aiProvider.budgetHeading')} className="space-y-3">
       <h2 className="text-eyebrow text-ink-muted">{t('settings.aiProvider.budgetHeading')}</h2>

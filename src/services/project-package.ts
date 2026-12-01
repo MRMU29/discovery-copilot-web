@@ -9,6 +9,7 @@ import {
   PACKAGE_MAX_BYTES,
   buildProjectPackageDocument,
   packageFileName,
+  type PackageMode,
   type ProjectPackageInput,
 } from '@/lib/project-export'
 import { loadBrandLogoDataUrl } from '@/lib/report-export'
@@ -23,7 +24,10 @@ export type ProjectPackageResult =
   | { ok: true; html: string; bytes: number; fileName: string }
   | { ok: false; reason: 'not-found' | 'too-large'; bytes: number }
 
-export async function buildProjectPackage(projectId: string): Promise<ProjectPackageResult> {
+export async function buildProjectPackage(
+  projectId: string,
+  mode: PackageMode = 'standard',
+): Promise<ProjectPackageResult> {
   const project = await projectsRepo.get(projectId)
   if (!project || project.deletedAt) return { ok: false, reason: 'not-found', bytes: 0 }
 
@@ -35,8 +39,8 @@ export async function buildProjectPackage(projectId: string): Promise<ProjectPac
   ])
 
   const input: ProjectPackageInput = { project, assumptions, experiments, ostNodes, reports }
-  const html = buildProjectPackageDocument(input, await loadBrandLogoDataUrl())
+  const html = buildProjectPackageDocument(input, await loadBrandLogoDataUrl(), mode)
   const bytes = new TextEncoder().encode(html).byteLength
   if (bytes > PACKAGE_MAX_BYTES) return { ok: false, reason: 'too-large', bytes }
-  return { ok: true, html, bytes, fileName: packageFileName(project.name) }
+  return { ok: true, html, bytes, fileName: packageFileName(project.name, mode) }
 }

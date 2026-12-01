@@ -14,6 +14,7 @@ import {
 import { createAssumption, deleteAssumption } from '@/services/assumptions'
 import { createExperiment } from '@/services/experiments'
 import { createProject, deleteProjectCascade } from '@/services/projects'
+import { createOstNode } from '@/services/ost'
 import { nowIso } from '@/lib/clock'
 
 /**
@@ -207,6 +208,8 @@ describe('悬空引用清理', () => {
           status: 'planned',
           result: null,
           outcome: null,
+          evidenceType: null,
+          evidenceStrength: null,
           metric: '',
           actualValue: '',
           createdAt: t,
@@ -265,5 +268,54 @@ describe('级联与引用清理', () => {
 describe('容量常量', () => {
   it('CAPS.decisions 固定为 200', () => {
     expect(CAPS.decisions).toBe(200)
+  })
+})
+
+describe('v0.2.7 新字段 round-trip', () => {
+  it('证据标注与机会评分导出后能原样回来', async () => {
+    const project = await createProject({ name: '新字段往返' })
+    const assumption = await createAssumption(project.id, {
+      statement: '冷链 72 小时后品质仍稳定',
+      type: 'feasibility',
+      impact: 4,
+      risk: 3,
+      confidence: 0.6,
+    })
+    const experiment = await createExperiment(project.id, {
+      assumptionId: assumption.id,
+      hypothesis: '若用冰袋方案，则 72 小时后菌落总数仍达标',
+      method: '送检 3 批次',
+      successCriteria: '3 批次全部达标',
+      status: 'completed',
+      result: '3 批次中 2 批次达标',
+      outcome: 'inconclusive',
+      evidenceType: 'behavioral',
+      evidenceStrength: 'medium',
+    })
+    const outcome = await createOstNode(project.id, { type: 'outcome', parentId: null, title: '养宠家庭吃得省心' })
+    const opportunity = await createOstNode(project.id, {
+      type: 'opportunity',
+      parentId: outcome.id,
+      title: '配料表看不懂',
+      importance: 5,
+      satisfaction: 2,
+    })
+
+    const text = JSON.stringify(await buildDcopilotFile('all'))
+    await resetDb()
+
+    const parsed = parseDcopilotFile(text)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    await applyImport(parsed.file, { conflictStrategy: 'copy', restoreSettings: false })
+
+    const importedExperiment = (await db.experiments.toArray())[0]!
+    expect(importedExperiment.id).toBe(experiment.id)
+    expect(importedExperiment.evidenceType).toBe('behavioral')
+    expect(importedExperiment.evidenceStrength).toBe('medium')
+
+    const importedOpportunity = (await db.ost_nodes.toArray()).find((row) => row.id === opportunity.id)!
+    expect(importedOpportunity.importance).toBe(5)
+    expect(importedOpportunity.satisfaction).toBe(2)
   })
 })

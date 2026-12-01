@@ -5,6 +5,7 @@ import { OST_NODE_TYPES } from '@/schemas/entities'
 import { createOstNode, moveOstNode } from '@/services/ost'
 import { OST_TYPE_META, NODE_WIDTH, descendantIds, requiredParentType } from './ost-meta'
 import { useT } from '@/lib/i18n'
+import { inputClass, selectInlineClass } from '@/components/ui/field'
 
 interface OstNodeFormProps {
   projectId: string
@@ -18,9 +19,6 @@ interface OstNodeFormProps {
   onDone: () => void
   onCancel: () => void
 }
-
-const inputClass =
-  'mt-1 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none'
 
 function truncate(text: string, max = 30): string {
   return text.length > max ? `${text.slice(0, max)}…` : text
@@ -41,6 +39,8 @@ export function OstNodeForm({
   const [type, setType] = useState<OstNode['type']>(initial?.type ?? defaultType ?? 'opportunity')
   const [parentId, setParentId] = useState(initial?.parentId ?? '')
   const [title, setTitle] = useState(initial?.title ?? '')
+  const [importance, setImportance] = useState<number | ''>(initial?.importance ?? '')
+  const [satisfaction, setSatisfaction] = useState<number | ''>(initial?.satisfaction ?? '')
   const [linkedAssumptionId, setLinkedAssumptionId] = useState(initial?.linkedAssumptionId ?? '')
   const [linkedExperimentId, setLinkedExperimentId] = useState(initial?.linkedExperimentId ?? '')
   const [x, setX] = useState(initial?.position.x ?? 120)
@@ -88,6 +88,8 @@ export function OstNodeForm({
           position: { x, y },
           linkedAssumptionId: linkedAssumptionId || null,
           linkedExperimentId: linkedExperimentId || null,
+          importance: type === 'opportunity' ? importance || null : null,
+          satisfaction: type === 'opportunity' ? satisfaction || null : null,
         })
       } else {
         await createOstNode(projectId, {
@@ -97,6 +99,8 @@ export function OstNodeForm({
           position: { x, y },
           linkedAssumptionId: linkedAssumptionId || null,
           linkedExperimentId: linkedExperimentId || null,
+          importance: type === 'opportunity' ? importance || null : null,
+          satisfaction: type === 'opportunity' ? satisfaction || null : null,
         })
       }
       onDone()
@@ -212,6 +216,42 @@ export function OstNodeForm({
           ))}
         </select>
       </div>
+
+      {type === 'opportunity' && (
+        <fieldset className="grid gap-3 sm:grid-cols-2">
+          <legend className="text-caption text-ink-muted">{t('ost.scoreLegend')}</legend>
+          <label className="flex items-center justify-between gap-2 text-caption text-ink-muted">
+            {t('ost.importance')}
+            <select
+              value={importance}
+              onChange={(e) => setImportance(e.target.value ? Number(e.target.value) : '')}
+              className={selectInlineClass}
+            >
+              <option value="">{t('ost.scoreUnset')}</option>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center justify-between gap-2 text-caption text-ink-muted">
+            {t('ost.satisfaction')}
+            <select
+              value={satisfaction}
+              onChange={(e) => setSatisfaction(e.target.value ? Number(e.target.value) : '')}
+              className={selectInlineClass}
+            >
+              <option value="">{t('ost.scoreUnset')}</option>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+        </fieldset>
+      )}
 
       <fieldset>
         <legend className="text-caption text-ink-muted">
