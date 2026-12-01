@@ -49,7 +49,7 @@ test('renames a project and archives it reversibly', async ({ page }) => {
   await expect(dialog).toBeVisible()
   await dialog.getByRole('textbox').fill('烟测-整理-改')
   await dialog.getByRole('button', { name: '保存' }).click()
-  await expect(page.getByRole('link', { name: /烟测-整理-改/ })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: /烟测-整理-改/ })).toBeVisible()
 
   await page.getByRole('button', { name: /^归档项目「烟测-整理-改」/ }).click()
   // The card leaves the main grid but stays in the archived section.
@@ -57,7 +57,7 @@ test('renames a project and archives it reversibly', async ({ page }) => {
   await page.getByText('已归档（1）').click()
   await page.getByRole('button', { name: /^取消归档「烟测-整理-改」/ }).click()
   await expect(page.getByText(/^已归档（/)).toHaveCount(0)
-  await expect(page.getByRole('link', { name: /烟测-整理-改/ })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: /烟测-整理-改/ })).toBeVisible()
 })
 
 test('records a decision and can mark it superseded', async ({ page }) => {

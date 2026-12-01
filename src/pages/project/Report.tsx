@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Button } from '@/components/ui/Button'
+import { LiquidButton } from '@/components/ui/LiquidButton'
 import { Dialog } from '@/components/ui/Dialog'
 import { EmptyState, PageSkeleton } from '@/components/common/states'
 import { reportMetaLine } from '@/lib/report-export'
@@ -118,7 +119,7 @@ export default function Report({ projectId }: { projectId: string }) {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-headline text-ink">{t('report.title')}</h1>
+          <h2 className="text-subhead text-ink">{t('report.title')}</h2>
           <p className="mt-1 text-body-sm text-ink-muted">
             {t('report.desc', { count: reports.length })}
           </p>
@@ -146,7 +147,7 @@ export default function Report({ projectId }: { projectId: string }) {
         <EmptyState
           title={t('report.emptyTitle')}
           description={t('report.emptyDesc')}
-          action={<Button onClick={() => setAiOpen(true)}>{t('report.emptyCta')}</Button>}
+          action={<LiquidButton onClick={() => setAiOpen(true)}>{t('report.emptyCta')}</LiquidButton>}
         />
       ) : (
         <section aria-label={t('report.listAria')} className="space-y-3">

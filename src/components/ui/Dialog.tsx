@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { createInertCounter } from '@/lib/focus'
 import { useT } from '@/lib/i18n'
@@ -16,6 +16,17 @@ interface DialogProps {
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/** 与 `.dc-dialog-exit` 的动画时长保持一致。 */
+const EXIT_MS = 170
+
+function prefersReducedMotion(): boolean {
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  } catch {
+    return false
+  }
+}
 
 /** Shared across every Dialog instance so nested modals keep the app inert. */
 const inertCounter = createInertCounter((active) => {
@@ -35,6 +46,10 @@ const inertCounter = createInertCounter((active) => {
  * focus returns to whatever opened the dialog (§audit P2-7 / WCAG 2.4.3).
  * On narrow screens the panel is bounded to the viewport, the close button is
  * a 44px target, and the body scrolls internally with Home-Indicator room.
+ *
+ * v0.2.6 exit: `open` 变 false 时不立即卸载，而是挂 170ms 的退出动画再移除。
+ * 退出期间 inert 计数不释放（否则背景会在面板还没消失时可点），
+ * 焦点归还也推迟到真正卸载时。
  */
 export function Dialog({ open, title, onClose, size = 'md', initialFocus, children }: DialogProps) {
   const t = useT()
@@ -45,8 +60,33 @@ export function Dialog({ open, title, onClose, size = 'md', initialFocus, childr
     onCloseRef.current = onClose
   }, [onClose])
 
+  // 渲染期派生（与 AppShell 的路由收起同一写法）：不在 effect 里同步 setState。
+  const [mounted, setMounted] = useState(open)
+  const [exiting, setExiting] = useState(false)
+  if (open && !mounted) {
+    setMounted(true)
+    setExiting(false)
+  } else if (open && exiting) {
+    // 退出动画期间被重新打开：撤销退出，别让定时器把它卸掉。
+    setExiting(false)
+  } else if (!open && mounted && !exiting) {
+    setExiting(true)
+  }
+
   useEffect(() => {
-    if (!open) return
+    if (!mounted || !exiting) return
+    const id = window.setTimeout(
+      () => {
+        setMounted(false)
+        setExiting(false)
+      },
+      prefersReducedMotion() ? 0 : EXIT_MS,
+    )
+    return () => window.clearTimeout(id)
+  }, [mounted, exiting])
+
+  useEffect(() => {
+    if (!mounted) return
     const panel = panelRef.current
     const previouslyFocused = document.activeElement as HTMLElement | null
     // Counted: closing an inner dialog must not un-inert the app behind an outer one.
@@ -95,13 +135,15 @@ export function Dialog({ open, title, onClose, size = 'md', initialFocus, childr
       // 窄屏上正好被 64px 吸顶栏盖住，表现为「关掉引导后页面整体上跳一截」。
       previouslyFocused?.focus?.({ preventScroll: true })
     }
-    // Callers must pass a stable ref (useRef), so this only re-runs with `open`.
-  }, [open, initialFocus])
+    // Callers must pass a stable ref (useRef), so this only re-runs with mounting.
+  }, [mounted, initialFocus])
 
-  if (!open) return null
+  if (!mounted) return null
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-scrim/55 backdrop-blur-sm sm:items-center sm:p-6"
+      className={`fixed inset-0 z-50 flex items-end justify-center bg-scrim/55 backdrop-blur-sm sm:items-center sm:p-6 ${
+        exiting ? 'dc-scrim-exit' : 'dc-scrim-enter'
+      }`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -113,7 +155,7 @@ export function Dialog({ open, title, onClose, size = 'md', initialFocus, childr
         aria-label={title}
         className={`dc-safe-bottom flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-lg border border-hairline bg-surface-1 shadow-modal sm:rounded-lg ${
           size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-lg'
-        }`}
+        } ${exiting ? 'dc-dialog-exit' : 'dc-dialog-enter'}`}
       >
         <header className="flex items-center gap-3 border-b border-hairline px-4 py-3 sm:px-5 sm:py-4">
           <h2 className="min-w-0 flex-1 text-subhead text-ink">{title}</h2>

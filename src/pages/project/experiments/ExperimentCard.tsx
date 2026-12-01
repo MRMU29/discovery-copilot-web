@@ -171,7 +171,7 @@ export function ExperimentCard({
         <Button variant="ghost" aria-expanded={pane === 'result'} onClick={() => toggle('result')}>
           {experiment.result ? t('experiment.editResult') : t('experiment.recordResult')}
         </Button>
-        <Button variant="danger" onClick={handleDelete} disabled={deleting}>
+        <Button variant="dangerQuiet" onClick={handleDelete} disabled={deleting}>
           {t('common.delete')}
         </Button>
       </div>

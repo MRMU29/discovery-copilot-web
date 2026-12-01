@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
+import { LiquidButton } from '@/components/ui/LiquidButton'
 import { Dialog } from '@/components/ui/Dialog'
 import { EmptyState, PageSkeleton } from '@/components/common/states'
 import { useT } from '@/lib/i18n'
@@ -74,7 +75,7 @@ export default function Experiments({ projectId }: { projectId: string }) {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-headline text-ink">{t('experiments.title')}</h1>
+          <h2 className="text-subhead text-ink">{t('experiments.title')}</h2>
           <p className="mt-1 text-body-sm text-ink-muted">
             {t('experiments.desc', { count: experiments.length })}
           </p>
@@ -100,7 +101,7 @@ export default function Experiments({ projectId }: { projectId: string }) {
             type="button"
             aria-pressed={view === option}
             onClick={() => setView(option)}
-            className={`min-h-11 rounded-btn px-3 text-body-sm transition-colors ${
+            className={`min-h-11 rounded-btn px-3 text-body-sm transition-[color,background-color,transform] active:scale-[0.97] ${
               view === option
                 ? 'bg-accent-soft font-semibold text-accent-ink'
                 : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
@@ -115,7 +116,7 @@ export default function Experiments({ projectId }: { projectId: string }) {
         <EmptyState
           title={t('experiments.emptyTitle')}
           description={t('experiments.emptyDesc')}
-          action={<Button onClick={() => setAiOpen(true)}>{t('experiments.emptyCta')}</Button>}
+          action={<LiquidButton onClick={() => setAiOpen(true)}>{t('experiments.emptyCta')}</LiquidButton>}
         />
       ) : view === 'board' ? (
         <ExperimentBoard

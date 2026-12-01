@@ -1,15 +1,19 @@
 import { forwardRef, type ButtonHTMLAttributes } from 'react'
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerQuiet'
 
 const VARIANTS: Record<Variant, string> = {
+  // 主操作是页面上唯一「浮起来」的控件，才给它投影；次级按钮靠边框定形，再叠阴影会脏。
   primary: 'bg-accent text-white shadow-xs hover:bg-accent-hover hover:shadow-sm',
-  secondary: 'border border-hairline bg-surface-1 text-ink shadow-xs hover:border-hairline-strong hover:bg-surface-2',
+  secondary: 'border border-hairline-strong/70 bg-surface-1 text-ink hover:border-hairline-strong hover:bg-surface-2',
   ghost: 'text-ink-muted hover:bg-surface-2 hover:text-ink',
   danger: 'border border-danger/30 bg-danger/5 text-danger hover:bg-danger/10',
+  // 高频出现的删除（每张卡片都有）：静止时只是一枚灰按钮，悬停才变红。
+  // 破坏性操作的「危险」不该在用户还没想点时喊出来。
+  dangerQuiet: 'text-ink-faint hover:bg-danger/10 hover:text-danger',
 }
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant
 }
 

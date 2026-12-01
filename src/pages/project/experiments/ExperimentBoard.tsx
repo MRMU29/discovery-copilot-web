@@ -115,8 +115,9 @@ function BoardColumn({
     <section
       ref={setNodeRef}
       aria-label={t(EXPERIMENT_STATUS_META[status].labelKey)}
-      className={`min-w-0 rounded-lg border bg-surface-2/40 p-2 transition-colors ${
-        isOver ? 'border-accent-ink bg-accent/5' : 'border-hairline'
+      className={`min-w-0 rounded-lg border p-2 transition-colors ${
+        // 列是凹槽、卡片是浮起：整列一块淡托盘，不再描边（描边 + 托盘 + 卡片的框会叠三层线）。
+        isOver ? 'border-accent-ink bg-accent/5' : 'border-transparent bg-well'
       }`}
     >
       <h3 className="flex flex-wrap items-center gap-2 px-1 pb-2 text-eyebrow text-ink-muted">

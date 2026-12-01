@@ -21,7 +21,9 @@ export function NextActions({ projectId, actions }: { projectId: string; actions
       aria-labelledby="next-actions-heading"
       className="overflow-hidden rounded-lg border border-hairline bg-surface-1 shadow-card"
     >
-      <div className="border-b border-hairline px-4 py-3 sm:px-6">
+      {/* 标题下不画分隔线：行之间已经有分隔线，再加一条会把面板切成「表头 + 表体」，
+          像后台表格。靠间距把标题和第一行分开就够了（§8.5 能用间距就别用线）。 */}
+      <div className="px-4 pb-1 pt-4 sm:px-6 sm:pb-1.5">
         <h2 id="next-actions-heading" className="text-subhead text-ink">
           {t('next.title')}
         </h2>
@@ -34,7 +36,7 @@ export function NextActions({ projectId, actions }: { projectId: string; actions
           return (
             <li
               key={assumption.id}
-              className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:gap-5 sm:px-6"
+              className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-surface-2/60 sm:flex-row sm:items-center sm:gap-5 sm:px-6"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2 text-caption text-ink-faint">

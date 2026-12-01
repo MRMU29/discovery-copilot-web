@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { useT } from '@/lib/i18n'
 import { Button } from '@/components/ui/Button'
 import type { AiEstimate } from './useAiRunFlow'
@@ -18,7 +19,30 @@ export function RouteBanner({ route }: { route: 'byok' | 'relay' }) {
   )
 }
 
-/** 请求进行中：spinner + 任务名 + 输入预估 + 取消。 */
+/**
+ * 5×5 点阵的对角波。替代原来的转圈 spinner：
+ * 转圈说不出「在生成」，点阵的波纹更像「有东西正在算」。
+ * 纯 CSS 延迟（逐点 --dc-delay），没有 canvas、没有定时器；
+ * reduced-motion 下退化成一组静止的半透明点，仍然占位、不塌陷。
+ */
+function ThinkingDots() {
+  return (
+    <span aria-hidden="true" className="dc-dots">
+      {Array.from({ length: 25 }, (_, index) => (
+        <span
+          key={index}
+          style={
+            {
+              '--dc-delay': `${(Math.floor(index / 5) + (index % 5)) * 55}ms`,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </span>
+  )
+}
+
+/** 请求进行中：点阵 + 任务名 + 输入预估 + 取消。 */
 export function RunStatus({
   label,
   estimate,
@@ -31,10 +55,7 @@ export function RunStatus({
   const t = useT()
   return (
     <div className="flex flex-col items-center gap-4 py-10" role="status">
-      <div
-        aria-hidden
-        className="size-8 animate-spin rounded-full border-2 border-hairline-strong border-t-accent"
-      />
+      <ThinkingDots />
       <p className="text-body-sm text-ink-secondary">{label}</p>
       {estimate && (
         <p className="text-caption text-ink-faint">

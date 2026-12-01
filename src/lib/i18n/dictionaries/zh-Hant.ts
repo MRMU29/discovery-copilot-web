@@ -4,6 +4,8 @@ import type { Dict } from '../index'
 export const zhHant: Dict = {
   // ---- app / shell ----
   'shell.settings': '設定',
+  'shell.groupProjects': '專案',
+  'shell.allProjects': '全部專案',
   'shell.offline': '目前裝置離線：AI 呼叫不可用；本機功能與資料不受影響。',
   'shell.toggleToDark': '切換到深色模式',
   'shell.toggleToLight': '切換到淺色模式',
@@ -196,7 +198,8 @@ export const zhHant: Dict = {
   'settings.aiProvider.sessionKeyNote':
     'API Key 每次會話使用 AI 時都需重新填寫（僅保存在目前會話記憶體，不寫入本機資料庫，也不隨 .dcopilot 檔案匯出）——請提前在對應服務商控制台備好自己的 Key。',
   'settings.aiProvider.clearSessionKeys': '清除全部會話 Key',
-  'settings.aiProvider.clearSessionKeysConfirm': '清除本會話保存的全部 API Key？Provider 設定保留，之後呼叫 AI 需重新輸入 Key。',  'settings.aiProvider.fieldLabel': '名稱',
+  'settings.aiProvider.clearSessionKeysConfirm': '清除本會話保存的全部 API Key？Provider 設定保留，之後呼叫 AI 需重新輸入 Key。',
+  'settings.aiProvider.fieldLabel': '名稱',
   'settings.aiProvider.fieldLabelPlaceholder': '例：DeepSeek',
   'settings.aiProvider.fieldKind': '類型',
   'settings.aiProvider.kindOpenai': 'OpenAI 相容（DeepSeek / Kimi / GLM…）',

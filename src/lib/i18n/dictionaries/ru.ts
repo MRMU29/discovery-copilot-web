@@ -4,6 +4,8 @@ import type { Dict } from '../index'
 export const ru: Dict = {
   // ---- app / shell ----
   'shell.settings': 'Настройки',
+  'shell.groupProjects': 'Проекты',
+  'shell.allProjects': 'Все проекты',
   'shell.offline': 'Устройство офлайн: AI-вызовы недоступны; локальные функции и данные не затронуты.',
   'shell.toggleToDark': 'Переключить на тёмную тему',
   'shell.toggleToLight': 'Переключить на светлую тему',
@@ -206,7 +208,8 @@ export const ru: Dict = {
     'API Key нужно вводить заново в каждой сессии работы с ИИ (он живёт только в памяти сессии, не пишется в локальную базу и не экспортируется в .dcopilot) — заранее приготовьте Key из консоли провайдера.',
   'settings.aiProvider.clearSessionKeys': 'Очистить все ключи сессии',
   'settings.aiProvider.clearSessionKeysConfirm':
-    'Очистить все API Key, сохранённые в этой сессии? Настройки провайдеров останутся; для вызовов ИИ Key придётся ввести заново.',  'settings.aiProvider.fieldLabel': 'Название',
+    'Очистить все API Key, сохранённые в этой сессии? Настройки провайдеров останутся; для вызовов ИИ Key придётся ввести заново.',
+  'settings.aiProvider.fieldLabel': 'Название',
   'settings.aiProvider.fieldLabelPlaceholder': 'напр. DeepSeek',
   'settings.aiProvider.fieldKind': 'Тип',
   'settings.aiProvider.kindOpenai': 'OpenAI-совместимый (DeepSeek / Kimi / GLM…)',

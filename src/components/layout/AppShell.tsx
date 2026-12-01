@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { purgeExpiredProjects } from '@/services/projects'
+import { listActiveProjects, purgeExpiredProjects } from '@/services/projects'
 import { getSettings, updateSettings } from '@/services/settings'
 import { getOnboarding } from '@/services/onboarding'
 import { pruneOldAiRequests } from '@/ai/usage'
@@ -10,27 +10,14 @@ import { WelcomeDialog } from '@/components/onboarding/WelcomeDialog'
 import { CommandPalette } from '@/components/command/CommandPalette'
 import { ConfirmHost } from '@/components/ui/ConfirmHost'
 import { ShortcutsDialog } from '@/components/ui/ShortcutsDialog'
+import { ThemeSwitch } from '@/components/layout/ThemeSwitch'
+import { SidebarNav } from '@/components/layout/SidebarNav'
 import { SETTINGS_PATHS } from '@/app/nav'
 import { applyThemePreference, useResolvedTheme } from '@/lib/theme'
-import { CloseIcon, CompassIcon, GridIcon, MenuIcon, MoonIcon, SettingsIcon, SunIcon } from '@/components/ui/icons'
+import { CloseIcon, CompassIcon, MenuIcon, SettingsIcon } from '@/components/ui/icons'
 import { setLocale, useT } from '@/lib/i18n'
 import { MOD_KEY } from '@/lib/shortcut'
 import { BrandMark } from '@/components/layout/BrandMark'
-
-const navClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 items-center gap-3 rounded-btn px-3 text-body-sm transition-colors ${
-    isActive
-      ? 'bg-accent-soft font-semibold text-accent-ink'
-      : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
-  }`
-
-/** 抽屉里的导航项：当前路由（项目页归属工作台）保持高亮。 */
-const drawerLinkClass = (active: boolean) =>
-  `flex min-h-11 items-center gap-3 rounded-btn px-3 text-body transition-colors ${
-    active
-      ? 'bg-accent-soft font-semibold text-accent-ink'
-      : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
-  }`
 
 /**
  * Top-level chrome: desktop fixed left rail + content region; on narrow screens
@@ -43,6 +30,14 @@ export default function AppShell() {
   const t = useT()
   const onboarding = useLiveQuery(() => getOnboarding(), [])
   const settings = useLiveQuery(() => getSettings(), [])
+  // 侧栏的项目列表：只列未归档、按更新时间倒序（与工作台同一口径）。
+  const projects = useLiveQuery(async () => {
+    const rows = await listActiveProjects()
+    return rows
+      .filter((row) => row.status !== 'archived')
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map((row) => ({ id: row.id, name: row.name }))
+  }, [])
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -159,10 +154,8 @@ export default function AppShell() {
   // 顶层路由段作为 key:跨页面导航(工作台/项目/设置)时内容区重放进入动画;
   // 项目内 section / 设置分区由各自的容器负责,避免上层组件被整棵重挂。
   const topSegment = location.pathname.split('/')[1]
-  const themeIcon = resolvedTheme === 'light' ? <MoonIcon size={18} /> : <SunIcon size={18} />
   const themeLabel = resolvedTheme === 'light' ? t('shell.toggleToDark') : t('shell.toggleToLight')
-  const onDashboard = location.pathname === '/' || location.pathname.startsWith('/project/')
-  const inSettings = location.pathname.startsWith('/settings')
+  const sidebarProjects = projects ?? []
 
   return (
     <div className="dc-app-enter flex min-h-full">
@@ -172,16 +165,7 @@ export default function AppShell() {
           <BrandMark className="h-8 w-8" />
           <span className="text-subhead text-ink">Discovery Copilot</span>
         </Link>
-        <nav aria-label={t('nav.sections')} className="flex flex-1 flex-col gap-1 p-3">
-          <NavLink to="/" end className={navClass}>
-            <GridIcon size={18} />
-            {t('dashboard.title')}
-          </NavLink>
-          <NavLink to={SETTINGS_PATHS.aiProvider} className={navClass}>
-            <SettingsIcon size={18} />
-            {t('shell.settings')}
-          </NavLink>
-        </nav>
+        <SidebarNav projects={sidebarProjects} />
         <div className="space-y-1 border-t border-hairline p-3">
           <button
             type="button"
@@ -192,15 +176,13 @@ export default function AppShell() {
             <span className="flex-1 text-left">{t('palette.open')}</span>
             <kbd className="rounded border border-hairline px-1 text-caption text-ink-faint">{MOD_KEY}K</kbd>
           </button>
-          <button
-            type="button"
-            onClick={() => void handleToggleTheme()}
-            aria-label={themeLabel}
-            className="flex min-h-11 w-full items-center gap-3 rounded-btn px-3 text-body-sm text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink"
-          >
-            {themeIcon}
-            {themeLabel}
-          </button>
+          <ThemeSwitch
+            checked={resolvedTheme === 'dark'}
+            onChange={() => void handleToggleTheme()}
+            label={themeLabel}
+            text={themeLabel}
+            className="w-full px-3 text-ink-muted hover:bg-surface-2 hover:text-ink"
+          />
         </div>
       </aside>
 
@@ -222,14 +204,12 @@ export default function AppShell() {
               <BrandMark className="h-7 w-7" />
               <span className="truncate text-body-sm font-semibold text-ink">Discovery Copilot</span>
             </Link>
-            <button
-              type="button"
-              onClick={() => void handleToggleTheme()}
-              aria-label={themeLabel}
-              className="flex size-11 shrink-0 items-center justify-center rounded-btn text-ink-secondary hover:bg-surface-2 hover:text-ink"
-            >
-              {themeIcon}
-            </button>
+            <ThemeSwitch
+              checked={resolvedTheme === 'dark'}
+              onChange={() => void handleToggleTheme()}
+              label={themeLabel}
+              compact
+            />
             <Link
               to={SETTINGS_PATHS.aiProvider}
               aria-label={t('shell.settings')}
@@ -289,20 +269,7 @@ export default function AppShell() {
                 <CloseIcon size={20} />
               </button>
             </div>
-            <nav aria-label={t('nav.sections')} className="flex flex-1 flex-col gap-1 p-3">
-              <Link to="/" className={drawerLinkClass(onDashboard)} onClick={() => setMenuOpen(false)}>
-                <GridIcon size={18} />
-                {t('dashboard.title')}
-              </Link>
-              <Link
-                to={SETTINGS_PATHS.aiProvider}
-                className={drawerLinkClass(inSettings)}
-                onClick={() => setMenuOpen(false)}
-              >
-                <SettingsIcon size={18} />
-                {t('shell.settings')}
-              </Link>
-            </nav>
+            <SidebarNav projects={sidebarProjects} dense onNavigate={() => setMenuOpen(false)} />
             <div className="border-t border-hairline p-3">
               <button
                 type="button"
@@ -316,15 +283,13 @@ export default function AppShell() {
                 <span className="flex-1 text-left">{t('palette.open')}</span>
                 <kbd className="rounded border border-hairline px-1 text-caption text-ink-faint">{MOD_KEY}K</kbd>
               </button>
-              <button
-                type="button"
-                onClick={() => void handleToggleTheme()}
-                aria-label={themeLabel}
-                className="flex min-h-11 w-full items-center gap-3 rounded-btn px-3 text-body-sm text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink"
-              >
-                {themeIcon}
-                {themeLabel}
-              </button>
+              <ThemeSwitch
+                checked={resolvedTheme === 'dark'}
+                onChange={() => void handleToggleTheme()}
+                label={themeLabel}
+                text={themeLabel}
+                className="w-full px-3 text-ink-muted hover:bg-surface-2 hover:text-ink"
+              />
             </div>
           </aside>
         </div>
