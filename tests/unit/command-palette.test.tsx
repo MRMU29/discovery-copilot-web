@@ -109,4 +109,14 @@ describe('CommandPalette', () => {
     expect(screen.queryAllByRole('option')).toHaveLength(0)
     expect(screen.getByText('没有匹配的项目或命令')).toBeInTheDocument()
   })
+
+  it('选中背景是独立的一层，且不参与可选项的语义', () => {
+    renderPalette()
+    const mark = document.querySelector('.dc-palette-mark')
+    expect(mark).not.toBeNull()
+    expect(mark).toHaveAttribute('aria-hidden', 'true')
+    expect(mark).toHaveAttribute('data-ready', 'true')
+    // 高亮层与 listbox 同级，不能落进某个 option 里被读屏念出来
+    expect(screen.getAllByRole('option').some((option) => option.contains(mark))).toBe(false)
+  })
 })

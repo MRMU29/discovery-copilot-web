@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useRef, type ReactNode } from 'react'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import { Dialog } from '@/components/ui/Dialog'
@@ -71,21 +71,35 @@ describe('Dialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('打开时把 #root 置为 inert，关闭后恢复', () => {
+  it('打开时把 #root 置为 inert；关闭后先播 170ms 退场再恢复', async () => {
     const { rerender } = renderInRoot(<Harness open onClose={() => undefined} />)
     const root = document.getElementById('root')
     expect(root).toHaveAttribute('inert')
     rerender(<Harness open={false} onClose={() => undefined} />)
+    // 退场期间：面板还在、背景还不能点（否则动画里能点到背后的按钮）
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(root).toHaveAttribute('inert')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(root).not.toHaveAttribute('inert')
   })
 
-  it('嵌套时关闭内层不会解除背景 inert', () => {
+  it('退场动画期间重新打开不会把弹窗卸掉', async () => {
+    const { rerender } = renderInRoot(<Harness open onClose={() => undefined} />)
+    rerender(<Harness open={false} onClose={() => undefined} />)
+    rerender(<Harness open onClose={() => undefined} />)
+    await new Promise((resolve) => setTimeout(resolve, 220))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(document.getElementById('root')).toHaveAttribute('inert')
+  })
+
+  it('嵌套时关闭内层不会解除背景 inert', async () => {
     const { rerender } = renderInRoot(<Nested outerOpen innerOpen />)
     const root = document.getElementById('root')
     expect(root).toHaveAttribute('inert')
     rerender(<Nested outerOpen innerOpen={false} />)
+    // 内层是条件挂载（直接卸载，没有退场），背景仍然只由外层持有
     expect(root).toHaveAttribute('inert')
     rerender(<Nested outerOpen={false} innerOpen={false} />)
-    expect(root).not.toHaveAttribute('inert')
+    await waitFor(() => expect(root).not.toHaveAttribute('inert'))
   })
 })

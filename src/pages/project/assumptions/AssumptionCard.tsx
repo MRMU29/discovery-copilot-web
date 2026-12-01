@@ -57,7 +57,9 @@ export function AssumptionCard({
     <article
       id={`assumption-${assumption.id}`}
       className={`rounded-lg border bg-surface-1 p-4 shadow-card transition-all ${
-        highlighted ? 'border-accent-ink ring-1 ring-accent-ink' : 'border-hairline'
+        highlighted
+          ? 'border-accent-ink ring-1 ring-accent-ink'
+          : 'border-hairline hover:border-hairline-strong'
       }`}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -123,7 +125,7 @@ export function AssumptionCard({
         <Button variant="ghost" aria-expanded={pane === 'audit'} onClick={() => toggle('audit')}>
           {t('assumption.history')}
         </Button>
-        <Button variant="danger" onClick={handleDelete} disabled={deleting}>
+        <Button variant="dangerQuiet" onClick={handleDelete} disabled={deleting}>
           {t('common.delete')}
         </Button>
       </div>

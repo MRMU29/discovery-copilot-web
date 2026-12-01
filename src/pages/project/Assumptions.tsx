@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
+import { LiquidButton } from '@/components/ui/LiquidButton'
 import { Dialog } from '@/components/ui/Dialog'
 import { EmptyState, PageSkeleton } from '@/components/common/states'
 import { useT } from '@/lib/i18n'
@@ -98,7 +99,7 @@ export default function Assumptions({ projectId }: { projectId: string }) {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-subhead text-ink sm:text-headline">{t('assumptions.title')}</h1>
+          <h2 className="text-subhead text-ink">{t('assumptions.title')}</h2>
           <p className="mt-1 text-body-sm text-ink-muted">
             {t('assumptions.desc', { count: assumptions.length })}
           </p>
@@ -124,7 +125,7 @@ export default function Assumptions({ projectId }: { projectId: string }) {
         <EmptyState
           title={t('assumptions.emptyTitle')}
           description={t('assumptions.emptyDesc')}
-          action={<Button onClick={() => setAiOpen(true)}>{t('assumptions.emptyCta')}</Button>}
+          action={<LiquidButton onClick={() => setAiOpen(true)}>{t('assumptions.emptyCta')}</LiquidButton>}
         />
       ) : (
         <>
@@ -136,7 +137,7 @@ export default function Assumptions({ projectId }: { projectId: string }) {
                   type="button"
                   aria-pressed={view === 'matrix'}
                   onClick={() => setView('matrix')}
-                  className={`min-h-9 rounded-btn px-3 text-caption ${
+                  className={`min-h-9 rounded-btn px-3 text-caption transition-[color,background-color,transform] active:scale-[0.97] ${
                     view === 'matrix' ? 'bg-accent text-white' : 'text-ink-secondary hover:text-ink'
                   }`}
                 >
@@ -146,7 +147,7 @@ export default function Assumptions({ projectId }: { projectId: string }) {
                   type="button"
                   aria-pressed={view === 'table'}
                   onClick={() => setView('table')}
-                  className={`min-h-9 rounded-btn px-3 text-caption ${
+                  className={`min-h-9 rounded-btn px-3 text-caption transition-[color,background-color,transform] active:scale-[0.97] ${
                     view === 'table' ? 'bg-accent text-white' : 'text-ink-secondary hover:text-ink'
                   }`}
                 >

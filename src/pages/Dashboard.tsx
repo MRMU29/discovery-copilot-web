@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
@@ -31,6 +31,7 @@ import {
   type PendingSummary,
 } from '@/lib/next-actions'
 import { useT } from '@/lib/i18n'
+import { usePointerGlow } from '@/lib/pointer-glow'
 import type { Project } from '@/schemas/entities'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -39,6 +40,92 @@ const BACKUP_REMINDER_DAYS = 30
 
 function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+/**
+ * 项目卡：指针跟随柔光 + 悬停流光描边。
+ *
+ * 两处光都只活在这张卡自己的层里（background-image 与 1px mask 环），
+ * 不占布局、不吃点击、不改变可读性；触屏与 reduced-motion 下由 CSS 关掉。
+ * 抽成组件是为了让每张卡各持一份指针状态（hooks 不能写在 map 里）。
+ */
+function ProjectCard({
+  project,
+  pendingCount,
+  index,
+  onRename,
+  onArchive,
+  onDelete,
+}: {
+  project: Project
+  pendingCount: number
+  index: number
+  onRename: (project: Project) => void
+  onArchive: (project: Project, archived: boolean) => void
+  onDelete: (id: string) => void
+}) {
+  const t = useT()
+  const glow = usePointerGlow<HTMLDivElement>()
+
+  return (
+    <li
+      className="dc-rise flex flex-col"
+      // 错峰最多排到第 8 张，再往后的一起出现，避免长列表末位等太久。
+      style={{ '--dc-i': Math.min(index, 8) } as CSSProperties}
+    >
+      <div
+        {...glow}
+        className="dc-spot dc-beam-host relative flex h-full flex-col rounded-lg border border-hairline bg-surface-1 shadow-card transition-all hover:-translate-y-0.5 hover:border-hairline-strong hover:shadow-pop"
+      >
+        <span aria-hidden="true" className="dc-beam" />
+        <Link to={projectPath(project.id)} className="block flex-1 p-4 sm:p-5">
+          <p className="text-subhead text-ink sm:text-card-title">{project.name}</p>
+          {project.description && (
+            <p className="mt-1.5 line-clamp-2 text-body-sm text-ink-muted">{project.description}</p>
+          )}
+          <p className="mt-4 flex flex-wrap items-center gap-2 text-caption text-ink-faint">
+            <span>{t('dashboard.updatedAt', { date: project.updatedAt.slice(0, 10) })}</span>
+            {pendingCount > 0 && (
+              <span className="rounded-full border border-hairline bg-surface-2 px-1.5 text-ink-secondary">
+                {t('dashboard.pendingBadge', { count: pendingCount })}
+              </span>
+            )}
+          </p>
+        </Link>
+        {/*
+          Actions live in their own row (not as an overlay) so each one
+          keeps a 44px target and a name for screen readers, and so the
+          row still fits a 375px card.
+        */}
+        <div className="flex flex-wrap items-center justify-end gap-1 border-t border-hairline px-2 py-1">
+          <button
+            type="button"
+            aria-label={t('dashboard.renameAria', { name: project.name })}
+            onClick={() => onRename(project)}
+            className="min-h-11 rounded-btn px-2.5 text-caption text-ink-faint hover:bg-surface-2 hover:text-ink"
+          >
+            {t('dashboard.rename')}
+          </button>
+          <button
+            type="button"
+            aria-label={t('dashboard.archiveAria', { name: project.name })}
+            onClick={() => onArchive(project, true)}
+            className="min-h-11 rounded-btn px-2.5 text-caption text-ink-faint hover:bg-surface-2 hover:text-ink"
+          >
+            {t('dashboard.archive')}
+          </button>
+          <button
+            type="button"
+            aria-label={t('dashboard.deleteAria', { name: project.name })}
+            onClick={() => onDelete(project.id)}
+            className="min-h-11 rounded-btn px-2.5 text-caption text-ink-faint hover:bg-danger/10 hover:text-danger"
+          >
+            {t('common.delete')}
+          </button>
+        </div>
+      </div>
+    </li>
+  )
 }
 
 export default function Dashboard() {
@@ -340,7 +427,8 @@ export default function Dashboard() {
           aria-labelledby="pending-heading"
           className="overflow-hidden rounded-lg border border-hairline bg-surface-1 shadow-card"
         >
-          <div className="border-b border-hairline px-4 py-3 sm:px-6">
+          {/* 同「下一步」面板：标题与列表靠间距分组，不再加一条表头分隔线。 */}
+          <div className="px-4 pb-1 pt-4 sm:px-6 sm:pb-1.5">
             <h2 id="pending-heading" className="text-subhead text-ink">
               {t('dashboard.pendingHeading')}
             </h2>
@@ -349,7 +437,7 @@ export default function Dashboard() {
             {pending.top.map(({ project, action }) => (
               <li
                 key={action.assumption.id}
-                className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-6"
+                className="flex flex-col gap-2 px-4 py-3 transition-colors hover:bg-surface-2/60 sm:flex-row sm:items-center sm:gap-4 sm:px-6"
               >
                 <div className="min-w-0 flex-1">
                   <p className="text-caption text-ink-faint">{project.name}</p>
@@ -419,57 +507,17 @@ export default function Dashboard() {
             <p className="text-body-sm text-ink-faint">{t('dashboard.searchEmpty')}</p>
           )}
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleActive.map((p) => (
-            <li key={p.id} className="flex flex-col">
-              <div className="flex h-full flex-col rounded-lg border border-hairline bg-surface-1 shadow-card transition-all hover:-translate-y-0.5 hover:border-hairline-strong hover:shadow-pop">
-                <Link to={projectPath(p.id)} className="block flex-1 p-4 sm:p-5">
-                  <p className="text-subhead text-ink sm:text-card-title">{p.name}</p>
-                  {p.description && <p className="mt-1.5 line-clamp-2 text-body-sm text-ink-muted">{p.description}</p>}
-                  <p className="mt-4 flex flex-wrap items-center gap-2 text-caption text-ink-faint">
-                    <span>{t('dashboard.updatedAt', { date: p.updatedAt.slice(0, 10) })}</span>
-                    {(pending?.countsByProject.get(p.id) ?? 0) > 0 && (
-                      <span className="rounded-full border border-hairline bg-surface-2 px-1.5 text-ink-secondary">
-                        {t('dashboard.pendingBadge', {
-                          count: pending?.countsByProject.get(p.id) ?? 0,
-                        })}
-                      </span>
-                    )}
-                  </p>
-                </Link>
-                {/*
-                  Actions live in their own row (not as an overlay) so each one
-                  keeps a 44px target and a name for screen readers, and so the
-                  row still fits a 375px card.
-                */}
-                <div className="flex flex-wrap items-center justify-end gap-1 border-t border-hairline px-2 py-1">
-                  <button
-                    type="button"
-                    aria-label={t('dashboard.renameAria', { name: p.name })}
-                    onClick={() => openRename(p)}
-                    className="min-h-11 rounded-btn px-2.5 text-caption text-ink-faint hover:bg-surface-2 hover:text-ink"
-                  >
-                    {t('dashboard.rename')}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t('dashboard.archiveAria', { name: p.name })}
-                    onClick={() => void handleArchive(p, true)}
-                    className="min-h-11 rounded-btn px-2.5 text-caption text-ink-faint hover:bg-surface-2 hover:text-ink"
-                  >
-                    {t('dashboard.archive')}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t('dashboard.deleteAria', { name: p.name })}
-                    onClick={() => void handleSoftDelete(p.id)}
-                    className="min-h-11 rounded-btn px-2.5 text-caption text-ink-faint hover:bg-danger/10 hover:text-danger"
-                  >
-                    {t('common.delete')}
-                  </button>
-                </div>
-              </div>
-            </li>
-          ))}
+            {visibleActive.map((p, index) => (
+              <ProjectCard
+                key={p.id}
+                project={p}
+                index={index}
+                pendingCount={pending?.countsByProject.get(p.id) ?? 0}
+                onRename={openRename}
+                onArchive={(project, archived) => void handleArchive(project, archived)}
+                onDelete={(id) => void handleSoftDelete(id)}
+              />
+            ))}
           </ul>
         </section>
       )}

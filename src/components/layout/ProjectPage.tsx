@@ -24,9 +24,16 @@ const SECTION_COMPONENTS: Record<ProjectSection, React.LazyExoticComponent<React
   decisions: Decisions,
 }
 
+/**
+ * 页面级导航用「下划线」而不是胶囊：胶囊留给面板内的分段控件（矩阵 / 表格），
+ * 两种控件长得不一样，用户才知道哪个换页、哪个换视图。
+ * `after:-bottom-3` 正好压住 nav 的 12px 内边距，落在分隔线上。
+ */
 const tabClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 items-center rounded-btn px-4 text-body-sm transition-colors ${
-    isActive ? 'bg-accent-soft font-semibold text-accent-ink' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
+  `relative flex min-h-11 items-center px-3 text-body-sm transition-colors ${
+    isActive
+      ? 'font-semibold text-ink after:absolute after:inset-x-3 after:-bottom-3 after:h-[2px] after:rounded-full after:bg-accent-ink after:content-[""]'
+      : 'text-ink-muted hover:text-ink'
   }`
 
 /**

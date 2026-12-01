@@ -4,6 +4,8 @@ import type { Dict } from '../index'
 export const fr: Dict = {
   // ---- app / shell ----
   'shell.settings': 'Paramètres',
+  'shell.groupProjects': 'Projets',
+  'shell.allProjects': 'Tous les projets',
   'shell.offline': 'Cet appareil est hors ligne : les appels IA sont indisponibles ; les fonctions et données locales ne sont pas affectées.',
   'shell.toggleToDark': 'Passer en mode sombre',
   'shell.toggleToLight': 'Passer en mode clair',
@@ -207,7 +209,8 @@ export const fr: Dict = {
     'La clé API doit être saisie à nouveau à chaque session d’utilisation de l’IA (elle ne vit qu’en mémoire de session, jamais écrite dans la base locale ni exportée dans les fichiers .dcopilot) — préparez votre clé depuis la console du fournisseur.',
   'settings.aiProvider.clearSessionKeys': 'Effacer toutes les clés de session',
   'settings.aiProvider.clearSessionKeysConfirm':
-    'Effacer toutes les clés API enregistrées dans cette session ? Les configurations de Provider sont conservées ; il faudra ressaisir la clé pour appeler l’IA ensuite.',  'settings.aiProvider.fieldLabel': 'Nom',
+    'Effacer toutes les clés API enregistrées dans cette session ? Les configurations de Provider sont conservées ; il faudra ressaisir la clé pour appeler l’IA ensuite.',
+  'settings.aiProvider.fieldLabel': 'Nom',
   'settings.aiProvider.fieldLabelPlaceholder': 'ex. DeepSeek',
   'settings.aiProvider.fieldKind': 'Type',
   'settings.aiProvider.kindOpenai': 'Compatible OpenAI (DeepSeek / Kimi / GLM…)',

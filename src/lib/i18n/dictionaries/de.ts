@@ -4,6 +4,8 @@ import type { Dict } from '../index'
 export const de: Dict = {
   // ---- app / shell ----
   'shell.settings': 'Einstellungen',
+  'shell.groupProjects': 'Projekte',
+  'shell.allProjects': 'Alle Projekte',
   'shell.offline': 'Dieses Gerät ist offline: KI-Aufrufe sind nicht verfügbar; lokale Funktionen und Daten sind nicht betroffen.',
   'shell.toggleToDark': 'Zum dunklen Design wechseln',
   'shell.toggleToLight': 'Zum hellen Design wechseln',
@@ -207,7 +209,8 @@ export const de: Dict = {
     'Der API Key muss in jeder Sitzung, in der du KI nutzt, neu eingegeben werden (er lebt nur im Sitzungsspeicher, wird nie in die lokale Datenbank geschrieben und nicht mit .dcopilot-Dateien exportiert) — halte den Key aus der Provider-Konsole bereit.',
   'settings.aiProvider.clearSessionKeys': 'Alle Sitzungs-Keys löschen',
   'settings.aiProvider.clearSessionKeysConfirm':
-    'Alle in dieser Sitzung gespeicherten API Keys löschen? Provider-Konfigurationen bleiben erhalten; für KI-Aufrufe musst du den Key danach neu eingeben.',  'settings.aiProvider.fieldLabel': 'Name',
+    'Alle in dieser Sitzung gespeicherten API Keys löschen? Provider-Konfigurationen bleiben erhalten; für KI-Aufrufe musst du den Key danach neu eingeben.',
+  'settings.aiProvider.fieldLabel': 'Name',
   'settings.aiProvider.fieldLabelPlaceholder': 'z. B. DeepSeek',
   'settings.aiProvider.fieldKind': 'Typ',
   'settings.aiProvider.kindOpenai': 'OpenAI-kompatibel (DeepSeek / Kimi / GLM…)',

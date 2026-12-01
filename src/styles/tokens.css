@@ -29,6 +29,9 @@
   --color-surface-2: #fafdff; /* neutral-50 */
   --color-surface-3: #f6fbfd; /* neutral-100 */
   --color-surface-4: #d3dee4; /* neutral-200 */
+  /* 凹槽面：看板列托盘、拖放区这类「往里挖」的容器。比画布略深一档，
+   * 卡片(白)压在上面才有「抬起来」的感觉；用 surface-2 会太接近白，三层灰分不开。 */
+  --color-well: #eef3f8;
   --color-hairline: #d3dee4; /* neutral-200 */
   --color-hairline-strong: #b1c0c8; /* neutral-300 */
   --color-hairline-tertiary: #919eac; /* neutral-400 */
@@ -122,12 +125,16 @@
   --radius-lg: 14px;
   --radius-full: 9999px;
 
-  /* ---- 五级阴影（光从上方；接触阴影随高度收紧）---- */
-  --shadow-xs: 0 1px 2px rgba(17, 18, 31, 0.06);
-  --shadow-sm: 0 1px 3px rgba(17, 18, 31, 0.1);
-  --shadow-card: 0 4px 6px -1px rgba(17, 18, 31, 0.07), 0 1px 2px rgba(17, 18, 31, 0.04);
-  --shadow-pop: 0 5px 15px rgba(17, 18, 31, 0.1);
-  --shadow-modal: 0 15px 35px rgba(17, 18, 31, 0.18);
+  /* ---- 五级阴影（光从上方；接触阴影随高度收紧）----
+   * 静止的卡片只留一层 1px 的接触阴影，几乎贴着纸面；
+   * 浮起来靠 hover 换 shadow-pop，弹层用两层（近处一层定边界、远处一层给高度）。
+   * 原来的 card 带 4px/6px 的模糊，和边框叠在一起会显得「浮在半空」，是管理员模板的典型观感。
+   */
+  --shadow-xs: 0 1px 2px rgba(17, 18, 31, 0.05);
+  --shadow-sm: 0 2px 4px -1px rgba(17, 18, 31, 0.08), 0 1px 2px rgba(17, 18, 31, 0.04);
+  --shadow-card: 0 1px 2px rgba(17, 18, 31, 0.04), 0 1px 1px rgba(17, 18, 31, 0.02);
+  --shadow-pop: 0 6px 16px -6px rgba(17, 18, 31, 0.14), 0 2px 4px -2px rgba(17, 18, 31, 0.06);
+  --shadow-modal: 0 28px 56px -20px rgba(17, 18, 31, 0.3), 0 8px 20px -12px rgba(17, 18, 31, 0.14);
 }
 
 :root,
@@ -146,6 +153,8 @@
   --color-surface-2: #35394c; /* neutral-800 */
   --color-surface-3: #494e62; /* neutral-700 */
   --color-surface-4: #5c6479; /* neutral-600 */
+  /* 暗色里的凹槽反而要比画布亮一档：暗底上「更深」看不出来，层次靠面往上抬。 */
+  --color-well: #1b1d2b;
   --color-hairline: #35394c;
   --color-hairline-strong: #494e62;
   --color-hairline-tertiary: #5c6479;
@@ -164,11 +173,12 @@
   --color-warning: #fcdb62;
   --color-danger: #e17850;
   /* 分类底色恒为浅色粉彩 + 深墨字，明暗主题共用（阅读面始终是白纸） */
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
-  --shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-pop: 0 5px 15px rgba(0, 0, 0, 0.45);
-  --shadow-modal: 0 15px 35px rgba(0, 0, 0, 0.55);
+  /* 暗色里阴影几乎看不见，高度靠「顶边一道 1px 微光 + 更黑的投影」表达。 */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.45);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 28px -12px rgba(0, 0, 0, 0.7);
+  --shadow-modal: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 32px 64px -24px rgba(0, 0, 0, 0.8);
 }
 
 html,
@@ -186,6 +196,30 @@ body {
   letter-spacing: var(--text-body--letter-spacing);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* 标题断行取平衡、正文末行不留孤字；选中色跟强调色同一支，不用系统蓝。 */
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+::selection {
+  background-color: color-mix(in srgb, var(--color-accent-focus) 30%, transparent);
+}
+
+/*
+ * 键盘焦点：只对「没有自己画环」的元素兜底。
+ * `:where()` 的特异性是 0，Button / ThemeSwitch / OST 卡片这些自定义 ring 的组件
+ * 用 outline-none + ring 接管，不会出现「环 + 外框」双层。
+ */
+:where(a, button, summary, [role='option'], [role='switch'], [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline: 2px solid var(--color-accent-focus);
+  outline-offset: 2px;
 }
 
 /* 报告 / AI 长文阅读面：白纸、深墨字、16px / 1.65 */
@@ -378,5 +412,300 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .dc-drawer-panel {
     animation: none;
+  }
+}
+
+/* ── 交互动效（v0.2.6）────────────────────────────────────────────────
+ * 统一节奏：控件反馈 120ms / 退场 170ms / 进场 240ms / 状态迁移 180ms。
+ * 曲线统一 cubic-bezier(0.2, 0.8, 0.2, 1)（与既有 dc-page-enter 一致）。
+ * 原则：动效只描述「状态如何变化」，关掉后控件仍必须可用可读。
+ * ─────────────────────────────────────────────────────────────────── */
+
+@keyframes dc-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+
+@keyframes dc-dialog-out {
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+
+@keyframes dc-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dc-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* 弹窗：240ms 进 / 170ms 出。出场期间面板不可点，inert 由 Dialog 的计数控制。 */
+.dc-dialog-enter {
+  animation: dc-dialog-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.dc-dialog-exit {
+  animation: dc-dialog-out 170ms ease-in forwards;
+  pointer-events: none;
+}
+.dc-scrim-enter {
+  animation: dc-fade-in 240ms ease-out backwards;
+}
+.dc-scrim-exit {
+  animation: dc-fade-out 170ms ease-in forwards;
+  pointer-events: none;
+}
+
+/* 骨架屏：扫光代替透明度呼吸，静态时也不会闪。 */
+.dc-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--color-surface-4);
+}
+.dc-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.22), transparent);
+  animation: dc-shimmer 1.6s ease-in-out infinite;
+}
+
+/* 侧栏导航：当前项左侧竖条从 0 长到 18px，切页时不是硬跳。
+ * 用 aria-current（NavLink 自动设置）而不是额外 class，状态只有一个来源。 */
+.dc-nav-link {
+  position: relative;
+}
+.dc-nav-link::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 0;
+  border-radius: 9999px;
+  background-color: currentColor;
+  transform: translateY(-50%);
+  transition: height 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.dc-nav-link[aria-current='page']::before {
+  height: 18px;
+}
+
+/* 液态主按钮：指针位置写入 --dc-mx/--dc-my，内高光跟着走；外晕用 box-shadow 淡入。
+ * 只用 background-image（在文字之下），不额外包 span，也不改布局。 */
+.dc-liquid {
+  background-image: radial-gradient(
+    circle 88px at var(--dc-mx, 50%) var(--dc-my, 50%),
+    rgb(255 255 255 / 0.32),
+    transparent 72%
+  );
+  transition:
+    box-shadow 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 180ms ease-out;
+}
+.dc-liquid:hover,
+.dc-liquid:focus-visible {
+  box-shadow: 0 0 24px 1px color-mix(in srgb, var(--color-accent-focus) 58%, transparent);
+}
+
+@media (hover: none) {
+  /* 触屏没有真正的 hover，点完会「粘住」：高光和光晕都不出现。 */
+  .dc-liquid,
+  .dc-liquid:hover,
+  .dc-liquid:focus-visible {
+    background-image: none;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dc-dialog-enter,
+  .dc-dialog-exit,
+  .dc-scrim-enter,
+  .dc-scrim-exit,
+  .dc-skeleton::after,
+  .dc-nav-link::before {
+    animation: none;
+    transition: none;
+  }
+  .dc-liquid {
+    background-image: none;
+    transition: none;
+  }
+}
+
+/* ── 光的三处细节（v0.2.6）────────────────────────────────────────────
+ * 共同前提：只描述「有光在动」，不改布局、不改可点区域、不新增文案；
+ * 关掉之后控件的样子仍然完整（描边回到 hairline、点阵变成静止的灰点）。
+ * 每一处都独立于数据与路由，不承载任何状态含义。
+ * ─────────────────────────────────────────────────────────────────── */
+
+/* 1. 卡片：指针跟随的柔光。--dc-mx/--dc-my 由 usePointerGlow 写入，
+ *    这里只画一层径向渐变，用 background-image 所以永远在文字之下。 */
+.dc-spot {
+  background-image: radial-gradient(
+    260px circle at var(--dc-mx, 50%) var(--dc-my, 50%),
+    color-mix(in srgb, var(--color-accent-focus) 10%, transparent),
+    transparent 68%
+  );
+}
+
+/* 2. 卡片：悬停时沿 1px 描边走一圈的流光。
+ *    conic-gradient 转的是角度（--dc-beam-angle），再用 mask 扣掉内容盒，
+ *    只剩一条边——不加伪元素、不加包裹层，也不影响圆角与阴影。 */
+@property --dc-beam-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.dc-beam {
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+  /* 彗星而不是整圈：40° 的亮段 + 两侧渐隐，转起来才看得出「在走」。
+   * 弧度给得宽会变成「整条边都变蓝」，那比原来的 hairline 更糟。 */
+  background: conic-gradient(
+    from var(--dc-beam-angle),
+    transparent 0deg 316deg,
+    color-mix(in srgb, var(--color-accent-focus) 50%, transparent) 330deg,
+    var(--color-accent-focus) 340deg,
+    color-mix(in srgb, var(--color-accent-focus) 50%, transparent) 350deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: dc-beam-spin 3.6s linear infinite;
+  /* 没悬停时停帧：不悬停的卡片不跑任何动画。 */
+  animation-play-state: paused;
+}
+
+.dc-beam-host:hover > .dc-beam,
+.dc-beam-host:focus-within > .dc-beam {
+  opacity: 0.9;
+  animation-play-state: running;
+}
+
+@keyframes dc-beam-spin {
+  to {
+    --dc-beam-angle: 360deg;
+  }
+}
+
+/* 3. 网格入场：错峰 45ms，最多排到第 8 张（再往后一起出现）。 */
+.dc-rise {
+  animation: dc-rise-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--dc-i, 0) * 45ms);
+}
+
+@keyframes dc-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* 4. 命令面板：一块会滑动的选中背景，而不是每行自己变色。
+ *    位置由 JS 量出来写进 transform/height；首次量到之前不播过渡，避免从 (0,0) 飞过来。 */
+.dc-palette-mark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: var(--radius-btn);
+  background: var(--color-accent-soft);
+  opacity: 0;
+  transition:
+    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 150ms ease-out;
+}
+
+.dc-palette-mark[data-ready='true'] {
+  opacity: 1;
+}
+
+.dc-palette-mark[data-instant='true'] {
+  transition: none;
+}
+
+/* 5. AI 等待：5×5 点阵的对角波，替代转圈 spinner。
+ *    每点延迟由组件算好写进 --dc-delay；静态时是一组低透明度的点，不是空白。 */
+.dc-dots {
+  display: grid;
+  grid-template-columns: repeat(5, 4px);
+  gap: 5px;
+}
+
+.dc-dots > span {
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background-color: var(--color-accent-ink);
+  opacity: 0.22;
+  animation: dc-dot-wave 1.35s ease-in-out infinite;
+  animation-delay: var(--dc-delay, 0ms);
+}
+
+@keyframes dc-dot-wave {
+  0%,
+  100% {
+    opacity: 0.18;
+    transform: scale(0.8);
+  }
+  35% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+}
+
+@media (hover: none) {
+  /* 触屏没有真的 hover，点完会「粘住」：柔光与流光都不出现。 */
+  .dc-spot {
+    background-image: none;
+  }
+  .dc-beam {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dc-spot {
+    background-image: none;
+  }
+  .dc-beam,
+  .dc-rise,
+  .dc-dots > span {
+    animation: none;
+  }
+  .dc-beam {
+    display: none;
+  }
+  .dc-rise {
+    opacity: 1;
+    transform: none;
+  }
+  .dc-dots > span {
+    opacity: 0.5;
+  }
+  .dc-palette-mark {
+    transition: none;
   }
 }

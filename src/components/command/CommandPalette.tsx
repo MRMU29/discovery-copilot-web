@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Dialog } from '@/components/ui/Dialog'
@@ -37,8 +37,16 @@ export function CommandPalette({
   const navigate = useNavigate()
   const location = useLocation()
   const searchRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLUListElement>(null)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
+  /**
+   * 选中背景是一块会滑动的方块，而不是每行自己变色：
+   * 位置与高度在这里量（只认像素），滑动交给 CSS 的 transform/height 过渡。
+   * `instant` 用于首次出现和「结果集换了」的场合——那两种情况下滑过去只会误导。
+   */
+  const [mark, setMark] = useState<{ top: number; height: number; instant: boolean } | null>(null)
+  const lastCount = useRef<number | null>(null)
 
   const projectRows = useLiveQuery(() => listActiveProjects(), [])
   const assumptionRows = useLiveQuery(() => listAllAssumptions(), [])
@@ -110,6 +118,23 @@ export function CommandPalette({
 
   const clamped = Math.min(active, Math.max(0, items.length - 1))
 
+  // 量选中行 → 写进 mark。放在 layout 阶段，避免先画一帧「没有高亮」再补。
+  useLayoutEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    const row = list.querySelectorAll<HTMLElement>('[data-palette-row]')[clamped]
+    if (!row) {
+      setMark(null)
+      lastCount.current = items.length
+      return
+    }
+    const instant = lastCount.current !== items.length
+    lastCount.current = items.length
+    setMark({ top: row.offsetTop, height: row.offsetHeight, instant })
+    // 键盘走到列表外时要跟过去；block:'nearest' 保证只在必要时滚。
+    if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' })
+  }, [clamped, items.length])
+
   function activate(item: PaletteItem | undefined) {
     if (!item || item.disabled) return
     onClose()
@@ -162,16 +187,37 @@ export function CommandPalette({
         {items.length === 0 ? (
           <p className="px-1 py-6 text-center text-body-sm text-ink-faint">{t('palette.empty')}</p>
         ) : (
-          <ul role="listbox" aria-label={t('palette.title')} className="max-h-80 space-y-1 overflow-auto">
+          <ul
+            ref={listRef}
+            role="listbox"
+            aria-label={t('palette.title')}
+            // gap 而不是 space-y：滑动高亮是绝对定位的插队元素，margin 会给它让位。
+            className="relative flex max-h-80 flex-col gap-1 overflow-auto"
+          >
+            {mark && (
+              <span
+                aria-hidden="true"
+                className="dc-palette-mark"
+                data-ready="true"
+                data-instant={mark.instant ? 'true' : 'false'}
+                style={{ top: 0, height: mark.height, transform: `translateY(${mark.top}px)` }}
+              />
+            )}
             {items.map((item, index) => (
-              <li key={item.id} role="option" aria-selected={index === clamped}>
+              <li
+                key={item.id}
+                role="option"
+                aria-selected={index === clamped}
+                data-palette-row=""
+                className="relative"
+              >
                 <button
                   type="button"
                   disabled={item.disabled}
                   onMouseEnter={() => setActive(index)}
                   onClick={() => activate(item)}
                   className={`flex min-h-11 w-full items-center gap-3 rounded-btn px-3 text-left text-body-sm transition-colors ${
-                    index === clamped ? 'bg-accent-soft text-accent-ink' : 'text-ink hover:bg-surface-2'
+                    index === clamped ? 'text-accent-ink' : 'text-ink hover:bg-surface-2'
                   } ${item.disabled ? 'cursor-not-allowed opacity-50' : ''}`}
                 >
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>

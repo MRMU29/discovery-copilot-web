@@ -12,6 +12,8 @@
 export const zhHans = {
   // ---- app / shell ----
   'shell.settings': '设置',
+  'shell.groupProjects': '项目',
+  'shell.allProjects': '全部项目',
   'shell.offline': '当前设备离线：AI 调用不可用；本地功能与数据不受影响。',
   'shell.toggleToDark': '切换到深色模式',
   'shell.toggleToLight': '切换到浅色模式',
@@ -204,7 +206,8 @@ export const zhHans = {
   'settings.aiProvider.sessionKeyNote':
     'API Key 每次会话使用 AI 时都需重新填写（仅保存在当前会话内存，不写入本地数据库，也不随 .dcopilot 文件导出）——请提前在对应服务商控制台备好自己的 Key。',
   'settings.aiProvider.clearSessionKeys': '清除全部会话 Key',
-  'settings.aiProvider.clearSessionKeysConfirm': '清除本会话保存的全部 API Key？Provider 配置保留，之后调用 AI 需重新输入 Key。',  'settings.aiProvider.fieldLabel': '名称',
+  'settings.aiProvider.clearSessionKeysConfirm': '清除本会话保存的全部 API Key？Provider 配置保留，之后调用 AI 需重新输入 Key。',
+  'settings.aiProvider.fieldLabel': '名称',
   'settings.aiProvider.fieldLabelPlaceholder': '例：DeepSeek',
   'settings.aiProvider.fieldKind': '类型',
   'settings.aiProvider.kindOpenai': 'OpenAI 兼容（DeepSeek / Kimi / GLM…）',

@@ -4,6 +4,8 @@ import type { Dict } from '../index'
 export const ja: Dict = {
   // ---- app / shell ----
   'shell.settings': '設定',
+  'shell.groupProjects': 'プロジェクト',
+  'shell.allProjects': 'すべてのプロジェクト',
   'shell.offline': 'この端末はオフラインです：AI 呼び出しは利用できません。ローカル機能とデータには影響しません。',
   'shell.toggleToDark': 'ダークモードに切り替え',
   'shell.toggleToLight': 'ライトモードに切り替え',
@@ -206,7 +208,8 @@ export const ja: Dict = {
     'API Key は AI を使うたび（各セッション）に再入力が必要です（セッションメモリにのみ保持。ローカル DB にも .dcopilot ファイルにも書き込まれません）——各プロバイダーのコンソールで Key を事前に用意してください。',
   'settings.aiProvider.clearSessionKeys': 'セッション Key をすべてクリア',
   'settings.aiProvider.clearSessionKeysConfirm':
-    'このセッションに保存された全 API Key をクリアしますか？Provider 設定は残ります。以後 AI 呼び出しには Key の再入力が必要です。',  'settings.aiProvider.fieldLabel': '名前',
+    'このセッションに保存された全 API Key をクリアしますか？Provider 設定は残ります。以後 AI 呼び出しには Key の再入力が必要です。',
+  'settings.aiProvider.fieldLabel': '名前',
   'settings.aiProvider.fieldLabelPlaceholder': '例：DeepSeek',
   'settings.aiProvider.fieldKind': '種類',
   'settings.aiProvider.kindOpenai': 'OpenAI 互換（DeepSeek / Kimi / GLM…）',

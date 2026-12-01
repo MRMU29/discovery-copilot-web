@@ -3,7 +3,7 @@ import { useT } from '@/lib/i18n'
 import { CompassIcon } from '@/components/ui/icons'
 
 export function Skeleton({ className = '' }: { className?: string }) {
-  return <div className={`animate-pulse rounded-md bg-surface-4 ${className}`} aria-hidden="true" />
+  return <div className={`dc-skeleton rounded-md ${className}`} aria-hidden="true" />
 }
 
 export function PageSkeleton() {

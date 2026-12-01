@@ -98,7 +98,7 @@ export default function Ost({ projectId }: { projectId: string }) {
       <div className="space-y-6">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-headline text-ink">{t('ost.title')}</h1>
+            <h2 className="text-subhead text-ink">{t('ost.title')}</h2>
             <p className="mt-1 text-body-sm text-ink-muted">{t('ost.desc', { count: 0 })}</p>
           </div>
           <Button onClick={openCreate}>{t('ost.addNode')}</Button>
@@ -129,7 +129,7 @@ export default function Ost({ projectId }: { projectId: string }) {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-headline text-ink">{t('ost.title')}</h1>
+          <h2 className="text-subhead text-ink">{t('ost.title')}</h2>
           <p className="mt-1 text-body-sm text-ink-muted">
             {t('ost.desc', { count: nodes.length })}
           </p>
