@@ -10,7 +10,7 @@ import { ASSUMPTION_TYPE_META } from '@/lib/assumption-meta'
 import { EVIDENCE_STRENGTH_META, EVIDENCE_TYPE_META } from './experiments/experiment-meta'
 import { strongestEvidenceByAssumption } from '@/lib/evidence-signal'
 import { getProject } from '@/services/projects'
-import { listAssumptionsByProject } from '@/services/assumptions'
+import { listAssumptionsByProject, updateAssumption } from '@/services/assumptions'
 import { listExperimentsByProject } from '@/services/experiments'
 import { AIIdentifyDialog } from './assumptions/AIIdentifyDialog'
 import { AssumptionCard } from './assumptions/AssumptionCard'
@@ -111,6 +111,20 @@ export default function Assumptions({ projectId }: { projectId: string }) {
   const live = (rows: typeof assumptions) => rows.filter((a) => a.status !== 'invalidated')
   const visible = showArchived ? live(assumptions) : live(notArchived)
 
+  /** 误触恢复：改回「待验证」，并回到列表里高亮那一条。 */
+  async function handleRestore(id: string) {
+    try {
+      await updateAssumption(id, { status: 'open' }, { changedBy: 'user' })
+      setHighlightId(id)
+      window.setTimeout(() => {
+        document.getElementById(`assumption-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }, 80)
+      window.setTimeout(() => setHighlightId((cur) => (cur === id ? null : cur)), 2400)
+    } catch {
+      // 恢复失败不改变界面：条目仍在墓地，用户可以再试一次。
+    }
+  }
+
   function handleInvalidated() {
     // 不额外弹横幅：紧接着就会滚到墓地，横幅会被顶出视口，等于没提示。
     // 「展开 + 滚过去」本身就是最强的反馈——用户直接看到条目在里面、还带着理由。
@@ -118,6 +132,12 @@ export default function Assumptions({ projectId }: { projectId: string }) {
   }
 
   function handleSelectPoint(id: string) {
+    // 矩阵仍保留已排除假设的红点（「你排除过什么」），但它们已经不在列表里，
+    // 直接找卡片会找不到——把人送到墓地，而不是点了没反应。
+    if (assumptions?.some((a) => a.id === id && a.status === 'invalidated')) {
+      setGraveJump((n) => n + 1)
+      return
+    }
     setHighlightId(id)
     document.getElementById(`assumption-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     window.setTimeout(() => setHighlightId((cur) => (cur === id ? null : cur)), 2000)
@@ -237,8 +257,23 @@ export default function Assumptions({ projectId }: { projectId: string }) {
                     (e) => e.assumptionId === a.id && e.outcome === 'refuted',
                   )
                   return (
-                    <li key={a.id} className="rounded-lg bg-surface-2/60 px-3 py-2">
-                      <p className="text-body-sm text-ink-muted line-through">{a.statement}</p>
+                    <li
+                      key={a.id}
+                      id={`grave-${a.id}`}
+                      className="rounded-lg border border-hairline bg-surface-2/40 px-3 py-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="min-w-0 flex-1 text-body-sm text-ink-muted line-through">{a.statement}</p>
+                        {/* 误触恢复：状态改回「待验证」，条目回到列表并高亮。 */}
+                        <button
+                          type="button"
+                          onClick={() => void handleRestore(a.id)}
+                          aria-label={t('graveyard.restoreAria', { statement: a.statement.slice(0, 30) })}
+                          className="min-h-8 shrink-0 rounded-btn px-2 text-caption text-accent-ink hover:bg-accent-soft"
+                        >
+                          {t('graveyard.restore')}
+                        </button>
+                      </div>
                       <p className="mt-1 flex flex-wrap gap-x-3 text-caption text-ink-faint">
                         <span>{t(ASSUMPTION_TYPE_META[a.type].labelKey)}</span>
                         <span>{t('dashboard.updatedAt', { date: a.updatedAt.slice(0, 10) })}</span>

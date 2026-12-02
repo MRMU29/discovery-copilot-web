@@ -5,6 +5,7 @@ import { useT } from '@/lib/i18n'
 import { createDecision } from '@/services/decisions'
 import { updateAssumption } from '@/services/assumptions'
 import type { Assumption, Experiment } from '@/schemas/entities'
+import { inputClass } from '@/components/ui/field'
 
 /**
  * 实验结论为「推翻」之后的决策分叉（v0.2.8）。
@@ -117,7 +118,7 @@ export function RefutedForkDialog({
           onChange={(e) => setRationale(e.target.value)}
           rows={2}
           maxLength={500}
-          className="mt-1 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none"
+          className={inputClass}
         />
       </label>
 

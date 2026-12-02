@@ -29,12 +29,6 @@ Other assets:
 
 Design references (no code, styles, assets or prompts copied):
   The opportunity-solution-tree structure follows Teresa Torres' method.
-  The "research with citations" interaction concept is credited to
-  deepseek-ai/chat-demo (https://github.com/deepseek-ai/chat-demo, MIT,
-  Copyright (c) DeepSeek). None of that project's source code, styles,
-  assets or prompts are included here; its search and link-reading
-  features are server-side extensions of that project's API, and this
-  repository does not implement them.
 
 Full first-hand license verification ledger is kept in the project workspace
 (outside this repository) and is not distributed with the source.

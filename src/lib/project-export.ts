@@ -95,6 +95,8 @@ const PACKAGE_CSS = `
 .pkg-report h3 { margin: 0 0 4px; font-size: 17px; }
 .pkg-empty { color: #5c6479; font-size: 13px; }
 .pkg-code { font-variant-numeric: tabular-nums; white-space: nowrap; color: #5c6479; }
+.pkg-void td { color: #5c6479; text-decoration: line-through; }
+.pkg-void td.pkg-code { text-decoration: none; }
 .pkg-review { margin: 26px 0 0; padding: 16px 18px; border: 1px solid #b1c0c8; border-radius: 10px; background: #fbfdfe; }
 .pkg-review h2 { margin: 0 0 8px; font-size: 17px; }
 .pkg-review p { margin: 0 0 10px; font-size: 13px; color: #35394c; }
@@ -170,7 +172,9 @@ function renderAssumptions(assumptions: Assumption[]): string {
     .sort((a, b) => b.priorityScore - a.priorityScore)
     .map((row, index) => {
       const id = code('A', index)
-      return `<tr id="${id.toLowerCase()}"><td class="pkg-code">${id}</td><td>${escapeHtml(row.statement)}</td><td>${escapeHtml(
+      // 已排除的假设不删（那是「为什么不做了」的档案），但必须看得出它不再有效。
+      const struck = row.status === 'invalidated' ? ' class="pkg-void"' : ''
+      return `<tr id="${id.toLowerCase()}"${struck}><td class="pkg-code">${id}</td><td>${escapeHtml(row.statement)}</td><td>${escapeHtml(
         typeLabel(row.type),
       )}</td><td>${row.impact}</td><td>${row.risk}</td><td>${confidenceLabel(row.confidence)}</td><td>${
         row.priorityScore

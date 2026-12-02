@@ -2,6 +2,7 @@ import { getLocale, type Locale } from '@/lib/i18n'
 import { zhHans } from '@/lib/i18n/dictionaries/zh-Hans'
 import {
   DESIGN_EXPERIMENTS_PROMPT_V4,
+  SUMMARIZE_SOURCE_PROMPT,
   GENERATE_REPORT_PROMPT,
   IDENTIFY_ASSUMPTIONS_PROMPT,
   getPrompt,
@@ -180,6 +181,37 @@ export function buildReportPrompt(
       instruction,
       inputBlock,
       '{"title":"宠物鲜食外卖 · 发现报告","sections":["背景","假设优先级","结论与下一步"],"content":"## 背景\\n面向城市养宠家庭的鲜食外卖订阅……\\n## 假设优先级\\n- 付费意愿（价值，优先分 20.0）……\\n## 结论与下一步\\n价值假设仍是最大缺口……"}',
+    ),
+    options: optionValues(options),
+  }
+}
+
+/**
+ * 资料摘要的输入：标题 + 原文。原文截断在 12000 字符，
+ * 超出部分不是「压缩」，而是明确丢弃——摘要只对给定部分负责。
+ */
+export const SUMMARY_EXCERPT_LIMIT = 12000
+
+export function buildSourceSummaryPrompt(
+  input: { title: string; url?: string; excerpt: string },
+  options: PromptOptions = DEFAULT_PROMPT_OPTIONS,
+): PromptBundle {
+  const instruction = localize(
+    getPrompt(SUMMARIZE_SOURCE_PROMPT.id, SUMMARIZE_SOURCE_PROMPT.version).template,
+    options,
+  )
+  const parts = [`## 资料标题\n${input.title}`]
+  if (input.url?.trim()) parts.push(`## 出处\n${input.url.trim()}`)
+  parts.push(`## 原文\n${input.excerpt.slice(0, SUMMARY_EXCERPT_LIMIT)}`)
+  return {
+    id: SUMMARIZE_SOURCE_PROMPT.id,
+    version: SUMMARIZE_SOURCE_PROMPT.version,
+    instruction,
+    inputBlock: parts.join('\n\n'),
+    relayText: composeRelayText(
+      instruction,
+      parts.join('\n\n'),
+      '{"summary":"这段访谈说明用户愿意付费，但对价格敏感。","points":[{"text":"可接受价格上限约 330 元","quote":"超过 330 我就不会续了"}]}',
     ),
     options: optionValues(options),
   }

@@ -6,6 +6,7 @@ import { BotIcon, ClipboardIcon, CopyIcon } from '@/components/ui/icons'
 import { downloadFile } from '@/lib/download'
 import { getOnboarding, markOnboardingDone } from '@/services/onboarding'
 import { useT } from '@/lib/i18n'
+import { textareaMonoClass } from '@/components/ui/field'
 
 interface RelayPanelProps<T> {
   /** 完整 Relay 文本（指令 + 输入 + few-shot），来自 prompt builder。 */
@@ -138,7 +139,7 @@ export function RelayPanel<T>({
           rows={8}
           placeholder={t('relay.resultPlaceholder')}
           aria-label={t('relay.resultAria')}
-          className="w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 font-mono text-body-sm text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none"
+          className={textareaMonoClass}
         />
         <div className="flex flex-wrap items-center gap-3">
           <label className="inline-flex min-h-11 cursor-pointer items-center rounded-btn border border-hairline-strong bg-surface-2 px-4 py-2.5 text-button text-ink hover:bg-surface-3">
@@ -228,7 +229,7 @@ export function RelayPanel<T>({
           onChange={(e) => setText(e.target.value)}
           rows={12}
           aria-label={t('relay.editPromptAria')}
-          className="w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 font-mono text-body-sm text-ink focus:border-accent-focus focus:outline-none"
+          className={textareaMonoClass}
         />
       ) : (
         <pre

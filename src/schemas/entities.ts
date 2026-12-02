@@ -73,6 +73,39 @@ export const EVIDENCE_TYPES = ['quote', 'behavioral', 'secondary'] as const
 /** 证据强度：结论有多站得住。刻意只做三档，五档在单人使用场景里分不出来。 */
 export const EVIDENCE_STRENGTHS = ['weak', 'medium', 'strong'] as const
 
+/**
+ * 参考资料（v0.2.8）：为某条实验收集的本地素材与 AI 摘要。
+ *
+ * 刻意不做联网检索：摘录由用户粘贴，AI 只在**给定文本内**做摘要，
+ * 每条要点必须附一段原文引用（quote），保证结论可核对。
+ * 挂在实验上而不是单独建表：素材天然属于「这次验证」，且随实验一起导出。
+ */
+export const RESEARCH_SOURCE_MAX = 20
+
+export const researchSourceSchema = z.object({
+  id: z.string(),
+  title: z.string().min(1).max(300),
+  /** 原文出处链接，可空（很多素材是线下访谈或截图）。 */
+  url: z.string().max(2000).default(''),
+  /** 用户粘贴的原文，AI 只读这一段。 */
+  excerpt: z.string().max(20000).default(''),
+  /** AI 摘要：null = 还没生成。 */
+  summary: z.string().max(4000).nullable().default(null),
+  /** 要点 + 逐字引用；quote 为空表示该要点没有原文支撑（Prompt 要求避免）。 */
+  keyPoints: z
+    .array(
+      z.object({
+        text: z.string().min(1).max(600),
+        quote: z.string().max(600).default(''),
+      }),
+    )
+    .max(12)
+    .default([]),
+  addedAt: z.string(),
+})
+
+export type ResearchSource = z.infer<typeof researchSourceSchema>
+
 export const experimentSchema = z.object({
   id: z.string(),
   projectId: z.string(),
@@ -98,6 +131,8 @@ export const experimentSchema = z.object({
    */
   ifSupported: z.string().max(1000).nullable().default(null),
   ifRefuted: z.string().max(1000).nullable().default(null),
+  /** 参考资料：本地素材 + AI 摘要，默认空数组，旧数据不需要迁移。 */
+  sources: z.array(researchSourceSchema).max(RESEARCH_SOURCE_MAX).default([]),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
