@@ -162,6 +162,26 @@ export const DESIGN_EXPERIMENTS_PROMPT_V3 = registerPrompt(
   withStyle(DESIGN_EXPERIMENTS_TEMPLATE_V3),
 )
 
+/**
+ * 1.4.0（v0.2.8）：预演决策（pre-commitment）。
+ *
+ * 跑之前先说好两种结果各自意味着什么，避免结论出来后为了「不浪费投入」而扭曲解读。
+ * 只加输出字段，不改既有约束；旧版本仍注册，账本里的历史请求可复现。
+ */
+const DESIGN_EXPERIMENTS_TEMPLATE_V4 = [
+  DESIGN_EXPERIMENTS_TEMPLATE_V3,
+  '',
+  '补充约束（v1.4.0）：',
+  '- 每条实验再加两个字段：ifSupported（若结论为真，接下来做什么）与 ifRefuted（若结论为假，接下来做什么），各一句话。',
+  '- 写具体动作（改哪条假设、停哪笔投入、转向哪个机会），不要写「继续观察」「再做分析」这类空话。',
+  '- 最终 JSON 形如：{"experiments":[{"hypothesis":"…","method":"…","successCriteria":"…","ifSupported":"…","ifRefuted":"…"}]}。',
+].join('\n')
+export const DESIGN_EXPERIMENTS_PROMPT_V4 = registerPrompt(
+  'design-experiments',
+  '1.4.0',
+  withStyle(DESIGN_EXPERIMENTS_TEMPLATE_V4),
+)
+
 const GENERATE_REPORT_TEMPLATE_V1 = [
   '你是资深产品发现教练。基于给定的项目发现数据（项目背景、关键假设与评分、验证实验、机会解决方案树）撰写一份发现报告，供产品决策者阅读。使用简体中文。',
   '',

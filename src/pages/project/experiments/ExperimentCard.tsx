@@ -15,6 +15,7 @@ import {
   type ExperimentStatus,
 } from './experiment-meta'
 import { ExperimentForm } from './ExperimentForm'
+import { RefutedForkDialog } from './RefutedForkDialog'
 import { selectBlockClass } from '@/components/ui/field'
 
 type Pane = 'none' | 'edit' | 'result'
@@ -38,6 +39,7 @@ export function ExperimentCard({
 }: ExperimentCardProps) {
   const t = useT()
   const [pane, setPane] = useState<Pane>('none')
+  const [forkOpen, setForkOpen] = useState(false)
   const [resultDraft, setResultDraft] = useState(experiment.result ?? '')
   const [outcomeDraft, setOutcomeDraft] = useState<ExperimentOutcome | ''>(experiment.outcome ?? '')
   const [evidenceTypeDraft, setEvidenceTypeDraft] = useState<EvidenceType | ''>(experiment.evidenceType ?? '')
@@ -174,6 +176,18 @@ export function ExperimentCard({
         )}
       </dl>
 
+      {(experiment.ifSupported || experiment.ifRefuted) && (
+        <div className="mt-2 rounded-btn bg-surface-2/60 px-2.5 py-2 text-caption">
+          <p className="text-ink-faint">{t('experiment.precommitHeading')}</p>
+          {experiment.ifSupported && (
+            <p className="mt-1 text-ink-muted">{t('experiment.ifSupportedLine', { text: experiment.ifSupported })}</p>
+          )}
+          {experiment.ifRefuted && (
+            <p className="mt-0.5 text-ink-muted">{t('experiment.ifRefutedLine', { text: experiment.ifRefuted })}</p>
+          )}
+        </div>
+      )}
+
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-caption text-ink-muted">
         <label className="ml-auto flex items-center gap-1.5">
           <span className="text-ink-faint">{t('experiment.statusLabel')}</span>
@@ -199,6 +213,13 @@ export function ExperimentCard({
         <Button variant="ghost" aria-expanded={pane === 'result'} onClick={() => toggle('result')}>
           {experiment.result ? t('experiment.editResult') : t('experiment.recordResult')}
         </Button>
+        {/* 结论是「推翻」时，卡片上留一条出口：记下接下来怎么走。
+            假设已经被标成「已证伪」就不再提示，那是已经处理过了。 */}
+        {experiment.outcome === 'refuted' && assumption?.status !== 'invalidated' && (
+          <Button variant="secondary" onClick={() => setForkOpen(true)}>
+            {t('experiment.fork.open')}
+          </Button>
+        )}
         <Button variant="dangerQuiet" onClick={handleDelete} disabled={deleting}>
           {t('common.delete')}
         </Button>
@@ -208,6 +229,16 @@ export function ExperimentCard({
         <p role="alert" className="mt-2 text-body-sm text-danger">
           {error}
         </p>
+      )}
+
+      {forkOpen && (
+        <RefutedForkDialog
+          open
+          experiment={experiment}
+          assumption={assumption}
+          onClose={() => setForkOpen(false)}
+          onDone={() => setForkOpen(false)}
+        />
       )}
 
       {pane === 'edit' && (

@@ -52,7 +52,7 @@ describe('buildExperimentPrompt', () => {
 
   it('registers under design-experiments with all three fields', () => {
     expect(bundle.id).toBe('design-experiments')
-    expect(bundle.version).toBe('1.3.0')
+    expect(bundle.version).toBe('1.4.0')
     expect(bundle.instruction).toContain('{"experiments":[')
     expect(bundle.relayText).toContain(bundle.inputBlock)
   })

@@ -1,7 +1,7 @@
 import { getLocale, type Locale } from '@/lib/i18n'
 import { zhHans } from '@/lib/i18n/dictionaries/zh-Hans'
 import {
-  DESIGN_EXPERIMENTS_PROMPT_V3,
+  DESIGN_EXPERIMENTS_PROMPT_V4,
   GENERATE_REPORT_PROMPT,
   IDENTIFY_ASSUMPTIONS_PROMPT,
   getPrompt,
@@ -125,7 +125,7 @@ export function buildExperimentPrompt(
   options: PromptOptions = DEFAULT_PROMPT_OPTIONS,
 ): PromptBundle {
   const instruction = localize(
-    getPrompt(DESIGN_EXPERIMENTS_PROMPT_V3.id, DESIGN_EXPERIMENTS_PROMPT_V3.version).template,
+    getPrompt(DESIGN_EXPERIMENTS_PROMPT_V4.id, DESIGN_EXPERIMENTS_PROMPT_V4.version).template,
     options,
   )
   const a = input.assumption
@@ -140,14 +140,14 @@ export function buildExperimentPrompt(
   if (input.context?.trim()) parts.push(`## 补充背景\n${input.context.trim().slice(0, 4000)}`)
   const inputBlock = parts.join('\n\n')
   return {
-    id: DESIGN_EXPERIMENTS_PROMPT_V3.id,
-    version: DESIGN_EXPERIMENTS_PROMPT_V3.version,
+    id: DESIGN_EXPERIMENTS_PROMPT_V4.id,
+    version: DESIGN_EXPERIMENTS_PROMPT_V4.version,
     instruction,
     inputBlock,
     relayText: composeRelayText(
       instruction,
       inputBlock,
-      '{"experiments":[{"hypothesis":"若提供一键导入模板，则 60% 以上用户能在 5 分钟内完成首次导入","method":"假门测试：引导页放置「一键导入」入口，运行 7 天记录展示与点击","successCriteria":"入口点击率 ≥ 25%"}]}',
+      '{"experiments":[{"hypothesis":"若提供一键导入模板，则 60% 以上用户能在 5 分钟内完成首次导入","method":"假门测试：引导页放置「一键导入」入口，运行 7 天记录展示与点击","successCriteria":"入口点击率 ≥ 25%","ifSupported":"进入可用性测试，把入口并入首次引导","ifRefuted":"停掉入口改造，改为验证付费意愿"}]}',
     ),
     options: optionValues(options),
   }

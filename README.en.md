@@ -210,6 +210,8 @@ The project's own source code, documentation and original assets are [MIT](./LIC
 **Brand asset**: `public/brand-icon.svg` is an original SVG drawn for this project with a transparent background (no AI-generated or third-party material), distributed under this repository's MIT license. Interface icons are inline SVG geometry drawn for this project, `screenshots/` contains captures of this app's own UI, and no web fonts are bundled.
 
 **Credits**: upstream projects used via npm dependencies under their respective licenses (see `package.json`): React, Vite, Tailwind CSS, Dexie, React Router, dnd-kit, Recharts, Zod, marked, DOMPurify, html-to-image, Vitest and others.
+
+**Design references**: the structure follows Teresa Torres' opportunity solution tree (OST) method. The "research with citations" interaction in the experiment view is conceptually credited to [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo) (MIT, DeepSeek's official chat front-end demo). That project implements search and link reading as **server-side API extensions**; this repository copies none of its code, styles, assets or prompts, and does not implement online retrieval yet — this entry records a design source, not a shipped capability.
 ---
 
 <div align="center">

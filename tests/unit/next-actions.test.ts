@@ -32,6 +32,8 @@ function experiment(over: Partial<Experiment> & { id: string }): Experiment {
     outcome: null,
     evidenceType: null,
     evidenceStrength: null,
+    ifSupported: null,
+    ifRefuted: null,
     metric: '',
     actualValue: '',
     createdAt: T0,

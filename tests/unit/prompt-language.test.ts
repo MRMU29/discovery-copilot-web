@@ -20,7 +20,7 @@ const assumption = {
   confidence: null,
 }
 
-describe('prompt 语言注入（1.1.0 / 1.2.0 / 1.3.0）', () => {
+describe('prompt 语言注入（1.1.0 / 1.2.0 / 1.3.0 / 1.4.0）', () => {
   // 每个用例结束复位：i18n 是模块级单例，泄漏会让其他文件的断言飘。
   afterEach(() => setLocale('zh-Hans'))
 
@@ -52,14 +52,14 @@ describe('prompt 语言注入（1.1.0 / 1.2.0 / 1.3.0）', () => {
   it('注册表：旧版本仍可取，latest 跟到最新', () => {
     expect(getPrompt('identify-assumptions', '1.0.0').template).toContain('简体中文')
     expect(latestPromptVersion('identify-assumptions')).toBe('1.2.0')
-    // 实验 Prompt 走到 1.3.0（加了「最便宜的一条 + 证据类型」两条约束），旧版本仍可复现
-    expect(latestPromptVersion('design-experiments')).toBe('1.3.0')
+    // 实验 Prompt 走到 1.4.0（再加「预演决策」两个字段），旧版本仍可复现
+    expect(latestPromptVersion('design-experiments')).toBe('1.4.0')
     expect(latestPromptVersion('generate-report')).toBe('1.2.0')
   })
 
   it('三个 builder 都写各自最新版本，账本不会记成旧版', () => {
     expect(buildIdentifyPrompt({ context: 'x'.repeat(20) }).version).toBe('1.2.0')
-    expect(buildExperimentPrompt({ assumption }).version).toBe('1.3.0')
+    expect(buildExperimentPrompt({ assumption }).version).toBe('1.4.0')
     expect(buildReportPrompt({ context: 'x'.repeat(20) }).version).toBe('1.2.0')
   })
 })

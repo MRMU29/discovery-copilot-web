@@ -22,6 +22,8 @@ function experiment(overrides: Partial<Experiment> = {}): Experiment {
     outcome: null,
     evidenceType: null,
     evidenceStrength: null,
+    ifSupported: null,
+    ifRefuted: null,
     metric: '',
     actualValue: '',
     createdAt: '2026-11-01T00:00:00.000Z',

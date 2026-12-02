@@ -15,10 +15,18 @@ describe('loadSampleProject (command 7)', () => {
 
     expect(refs.project.name).toContain('宠物鲜食外卖')
     expect(await db.projects.count()).toBe(1)
-    expect(await db.assumptions.where('projectId').equals(pid).count()).toBe(8)
-    expect(await db.experiments.where('projectId').equals(pid).count()).toBe(3)
+    expect(await db.assumptions.where('projectId').equals(pid).count()).toBe(10)
+    expect(await db.experiments.where('projectId').equals(pid).count()).toBe(5)
     expect(await db.ost_nodes.where('projectId').equals(pid).count()).toBe(8)
     expect(await db.reports.where('projectId').equals(pid).count()).toBe(1)
+
+    // 新用户一进「假设」页就能看到「已排除的假设」与它的证伪理由。
+    const invalidated = await db.assumptions.where('projectId').equals(pid).and((a) => a.status === 'invalidated').count()
+    expect(invalidated).toBe(1)
+    const refuted = await db.experiments.where('projectId').equals(pid).and((e) => e.outcome === 'refuted').toArray()
+    expect(refuted).toHaveLength(2)
+    // 一条被强证据推翻（已处理，进墓地），一条只有弱证据（还没决定怎么走）。
+    expect(refuted.map((e) => e.evidenceStrength).sort()).toEqual(['strong', 'weak'])
   })
 
   it('computes priority scores via the service (impact × risk × (1 − confidence))', async () => {
@@ -77,6 +85,6 @@ describe('loadSampleProject (command 7)', () => {
     await loadSampleProject()
     const second = await loadSampleProject()
     expect(await db.projects.count()).toBe(2)
-    expect(await db.assumptions.where('projectId').equals(second.project.id).count()).toBe(8)
+    expect(await db.assumptions.where('projectId').equals(second.project.id).count()).toBe(10)
   })
 })

@@ -28,6 +28,31 @@ test('records an assumption through the dialog', async ({ page }) => {
   await expect(page.getByText(statement)).toBeVisible()
 })
 
+test('ruling out an assumption moves it into the graveyard and scrolls there', async ({ page }) => {
+  const projectUrl = await createProject(page, '烟测-墓地')
+  await page.goto(projectUrl.replace(/overview\/?$/, 'assumptions'))
+  await page.waitForTimeout(600)
+
+  const statement = '用户愿意为自动整理付月费'
+  await page.getByRole('button', { name: /录入假设|新增|添加/ }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox').first().fill(statement)
+  await dialog.getByRole('button', { name: /添加假设|保存|添加/ }).last().click()
+  await page.waitForTimeout(500)
+
+  await page.locator('article').first().getByLabel('状态').selectOption('invalidated')
+  await page.waitForTimeout(600)
+
+  // 那条离开列表，界面自动展开「已排除」并滚到位——用户直接看到它去了哪。
+  await expect(page.locator('article').filter({ hasText: statement })).toHaveCount(0)
+  await expect(page.getByText('已排除的假设（1）')).toBeVisible()
+  await expect(page.locator('#graveyard')).toHaveJSProperty('open', true)
+  await expect(page.locator('#graveyard')).toContainText(statement)
+  await expect(page.getByText('当前假设都已排除，见下方「已排除的假设」')).toBeVisible()
+  // 没有关联实验时给出明确说明，而不是留白。
+  await expect(page.getByText('没有关联的实验结论')).toBeVisible()
+})
+
 test('exports a .dcopilot backup and never includes the API key', async ({ page }) => {
   await createProject(page, '烟测-导出')
   await bootApp(page)

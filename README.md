@@ -197,7 +197,7 @@ GitHub 仓库端：本仓库已配置 `.github/dependabot.yml`（npm / GitHub Ac
 | --- | --- | --- |
 | 静态 | `pnpm lint` / `pnpm typecheck` | ESLint（含 react-hooks）+ `tsc --noEmit` |
 | 回归 | `pnpm test` / `pnpm test:coverage` | 20 MB 导入压测移出默认集（单例耗时随机器负载波动，会拖垮回归），单独 `pnpm test:stress` |
-| 端到端 | `pnpm test:e2e` | Playwright + 本机 Edge 八条冒烟：新建项目 → 录入假设 → 导出 `.dcopilot` → 改名归档 → 记录决策 → 数据自检 → 命令面板 → 项目包 |
+| 端到端 | `pnpm test:e2e` | Playwright + 本机 Edge 十条冒烟：新建项目 → 录入假设 → 导出 `.dcopilot` → 改名归档 → 记录决策 → 数据自检 → 命令面板 → 项目包 |
 
 CI（`.github/workflows/ci.yml`）在 push / PR 时跑 lint + typecheck + test + build + `security:check`（`permissions: contents: read`）；E2E 需浏览器，本地执行。
 
@@ -210,6 +210,8 @@ CI（`.github/workflows/ci.yml`）在 push / PR 时跑 lint + typecheck + test +
 **品牌素材**：`public/brand-icon.svg` 为本项目原创 SVG（透明背景，非 AI 生成、无第三方素材），随本仓库 MIT 许可分发；界面图标为项目自绘内联 SVG，`screenshots/` 为本项目界面截图，未内嵌第三方字体。
 
 **致谢**：React、Vite、Tailwind CSS、Dexie、React Router、dnd-kit、Recharts、Zod、marked、DOMPurify、html-to-image、Vitest 等上游项目，按各自许可证经 npm 依赖使用（见 `package.json`）。
+
+**设计参考**：结构上采用 Teresa Torres 的机会解决方案树（OST）方法；实验环节「带引用的研究」这一交互概念参考 [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo)（MIT，DeepSeek 官方 chat 前端示例）。该项目的搜索与读链接由其 **API 服务端扩展**提供，本项目**未复制其任何代码、样式、素材或提示词**，也尚未实现联网检索——这条记录的是设计来源，不是已交付能力。
 ---
 
 <div align="center">
