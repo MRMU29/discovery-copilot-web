@@ -50,10 +50,10 @@ To use AI, add a provider and enter your own API Key under Settings → AI Provi
 | Command palette | ⌘/Ctrl+K to jump to a project, search assumptions across projects, create an assumption, export a full backup or toggle the theme; also in the desktop rail and mobile drawer, and `?` opens the shortcut sheet |
 | What to do next | The project overview ranks the five assumptions most worth testing from the priority score and links straight to design / run / record result / record decision; the dashboard aggregates pending work across projects (one row per project, top five) and each project card shows its open count; `planned` / `running` experiments untouched for 14+ days are flagged |
 | Work through key assumptions | Eight risk categories, Impact × Risk × (1 − Confidence) prioritization, Recharts priority matrix (with an equivalent table view); bulk paste one per line; experiment outcomes shown on each assumption |
-| Plan experiments | Generate from assumptions → review → save; four-column board (drag or keyboard to change status) plus outcome (supported / refuted / inconclusive), metric and actual value |
+| Plan experiments | Generate from assumptions → review → save; four-column board (drag or keyboard to change status) plus outcome (supported / refuted / inconclusive), metric and actual value; evidence type and strength (exported with the project package), pre-commitment fields, a post-result fork to record the next step, and per-experiment **sources** — your own pasted text plus an AI summary where every point carries a verbatim quote (no online retrieval) |
 | Record decisions | Append-only decision log: what you chose, why, and which assumption or experiment it rests on; superseded decisions keep their original text |
 | Draw an opportunity solution tree (OST) | Drag & drop + pinch zoom + keyboard equivalents + table view + viewport culling; opportunities take importance / satisfaction and get an **opportunity score** (1–10), sortable in the table view |
-| Use AI assistance | Three modes: BYOK direct calls (OpenAI-compatible / Gemini), Prompt Relay (zero-setup copy & paste), and Hybrid; identify / experiment / report tasks; review-first workflow (preview / apply / reject / regenerate / cancel); output language follows the UI language, tone and detail have three levels each (identify / report Prompt 1.2.0, experiment Prompt 1.3.0 proposes the cheapest sufficient test first and names the evidence it will yield) |
+| Use AI assistance | Three modes: BYOK direct calls (OpenAI-compatible / Gemini), Prompt Relay (zero-setup copy & paste), and Hybrid; identify / experiment / report tasks; review-first workflow (preview / apply / reject / regenerate / cancel); output language follows the UI language, tone and detail have three levels each (identify / report Prompt 1.2.0, experiment Prompt 1.4.0 proposes the cheapest sufficient test first, names the evidence it will yield and pre-commits to both outcomes) |
 | Keep AI costs in check | Pre-request token & cost estimates, budget circuit breakers (per-request + monthly), 30-day chart and task mix, monthly budget progress, CSV export; models with unknown pricing are neither estimated nor gated |
 | Produce discovery reports | AI-generated or hand-written, AI vs. user-confirmed content distinguished; regeneration shows a line diff first (use new / keep old / merge by section); optional review watermark (source footer + rule on AI sections); HTML (faithful, recommended) / Markdown (re-editable) / JSON (programmatic) / PNG (best-effort) export |
 | Back up and migrate | `.dcopilot` export (all / single project), import (six-scenario validation, conflict strategies, rollback on failure), automatic pre-overwrite snapshots (3 kept); a data self-check finds orphan rows, broken links and OST cycles and repairs them one at a time; a read-only project package exports overview / assumptions / experiments / OST / reports as one HTML file (≤2 MB), plus a **review copy** with stable A-01 / E-02 codes, row anchors and a copy-paste feedback template |
@@ -108,7 +108,7 @@ The build output is fully static (`pnpm build` → `dist/`) and works on any sta
 ```nginx
 location / {
   try_files $uri $uri/ /index.html;   # SPA fallback
-  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src *; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src *; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
   add_header X-Content-Type-Options "nosniff" always;
   add_header Referrer-Policy "strict-origin-when-cross-origin" always;
   add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
@@ -211,13 +211,10 @@ The project's own source code, documentation and original assets are [MIT](./LIC
 
 **Credits**: upstream projects used via npm dependencies under their respective licenses (see `package.json`): React, Vite, Tailwind CSS, Dexie, React Router, dnd-kit, Recharts, Zod, marked, DOMPurify, html-to-image, Vitest and others.
 
-**Design references**: the structure follows Teresa Torres' opportunity solution tree (OST) method. The "research with citations" interaction in the experiment view is conceptually credited to [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo) (MIT, DeepSeek's official chat front-end demo). That project implements search and link reading as **server-side API extensions**; this repository copies none of its code, styles, assets or prompts, and does not implement online retrieval yet — this entry records a design source, not a shipped capability.
----
+**Design references**: the structure follows Teresa Torres' opportunity solution tree (OST) method.
 
-<div align="center">
+---
 
 [Report an issue](https://github.com/MRMU29/discovery-copilot-web/issues) · [Source](https://github.com/MRMU29/discovery-copilot-web) · [Live demo](https://discovery-copilot-web.pages.dev)
 
-<sub>Discovery Copilot · Local-first. Your data stays yours.</sub>
-
-</div>
+Discovery Copilot · Local-first. Your data stays yours.

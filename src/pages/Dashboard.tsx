@@ -11,7 +11,7 @@ import {
   setProjectArchived,
   softDeleteProject,
 } from '@/services/projects'
-import { SAMPLE_PROJECT_NAME, loadSampleProject } from '@/services/sample-project'
+import { SAMPLE_PROJECT_NAMES, loadSampleProject } from '@/services/sample-project'
 import { listAllAssumptions } from '@/services/assumptions'
 import { listAllDecisions } from '@/services/decisions'
 import { listAllExperiments } from '@/services/experiments'
@@ -33,6 +33,7 @@ import {
 import { useT } from '@/lib/i18n'
 import { usePointerGlow } from '@/lib/pointer-glow'
 import type { Project } from '@/schemas/entities'
+import { inputClass } from '@/components/ui/field'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 /** Nudge when the only copy has not been exported for this long. */
@@ -230,7 +231,7 @@ export default function Dashboard() {
     if (loadingSample) return
     // 已有示例项目时直接跳过去，不再重复创建（避免堆积多个同名示例）。
     const existing = [...(data?.active ?? []), ...(data?.archived ?? [])].find(
-      (p) => p.name === SAMPLE_PROJECT_NAME,
+      (p) => SAMPLE_PROJECT_NAMES.includes(p.name),
     )
     if (existing) {
       navigate(projectPath(existing.id))
@@ -595,7 +596,7 @@ export default function Dashboard() {
               value={renameValue}
               onChange={(e) => setRenameValue(e.target.value)}
               maxLength={120}
-              className="mt-1 min-h-11 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 text-body text-ink focus:border-accent-focus focus:outline-none"
+              className={`${inputClass} min-h-11`}
             />
           </div>
           <div className="flex flex-wrap gap-2">

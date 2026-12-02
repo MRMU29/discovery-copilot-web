@@ -10,6 +10,7 @@ import { listActiveProjects } from '@/services/projects'
 import { listAllAssumptions } from '@/services/assumptions'
 import { buildDcopilotFile, dcopilotFileName } from '@/services/backup'
 import { updateSettings } from '@/services/settings'
+import { inputBare } from '@/components/ui/field'
 
 interface PaletteItem {
   id: string
@@ -181,7 +182,7 @@ export function CommandPalette({
           }}
           placeholder={t('palette.placeholder')}
           aria-label={t('palette.placeholder')}
-          className="w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none"
+          className={inputBare}
         />
 
         {items.length === 0 ? (

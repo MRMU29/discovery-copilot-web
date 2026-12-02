@@ -15,6 +15,7 @@ import { createAssumption, deleteAssumption } from '@/services/assumptions'
 import { createExperiment } from '@/services/experiments'
 import { createProject, deleteProjectCascade } from '@/services/projects'
 import { createOstNode } from '@/services/ost'
+import { addResearchSource, applyResearchSummary } from '@/services/research'
 import { nowIso } from '@/lib/clock'
 
 /**
@@ -212,6 +213,7 @@ describe('悬空引用清理', () => {
           evidenceStrength: null,
           ifSupported: null,
           ifRefuted: null,
+          sources: [],
           metric: '',
           actualValue: '',
           createdAt: t,
@@ -295,6 +297,7 @@ describe('v0.2.7 新字段 round-trip', () => {
       evidenceStrength: 'medium',
       ifSupported: null,
       ifRefuted: null,
+      sources: [],
     })
     const outcome = await createOstNode(project.id, { type: 'outcome', parentId: null, title: '养宠家庭吃得省心' })
     const opportunity = await createOstNode(project.id, {
@@ -303,6 +306,17 @@ describe('v0.2.7 新字段 round-trip', () => {
       title: '配料表看不懂',
       importance: 5,
       satisfaction: 2,
+    })
+
+    // 参考资料也必须在备份里往返：它挂在实验上，漏了就是静默丢数据。
+    const withSource = await addResearchSource(experiment, {
+      title: '访谈 07',
+      url: 'https://example.com/07',
+      excerpt: '超过 330 我就不会续了。',
+    })
+    await applyResearchSummary(withSource, withSource.sources[0].id, {
+      summary: '价格敏感。',
+      points: [{ text: '上限约 330 元', quote: '超过 330 我就不会续了' }],
     })
 
     const text = JSON.stringify(await buildDcopilotFile('all'))
@@ -317,6 +331,9 @@ describe('v0.2.7 新字段 round-trip', () => {
     expect(importedExperiment.id).toBe(experiment.id)
     expect(importedExperiment.evidenceType).toBe('behavioral')
     expect(importedExperiment.evidenceStrength).toBe('medium')
+    expect(importedExperiment.sources).toHaveLength(1)
+    expect(importedExperiment.sources[0].title).toBe('访谈 07')
+    expect(importedExperiment.sources[0].keyPoints[0].quote).toBe('超过 330 我就不会续了')
 
     const importedOpportunity = (await db.ost_nodes.toArray()).find((row) => row.id === opportunity.id)!
     expect(importedOpportunity.importance).toBe(5)

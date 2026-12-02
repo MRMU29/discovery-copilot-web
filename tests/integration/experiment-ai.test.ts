@@ -168,6 +168,7 @@ describe('applySuggestedExperiments (command 6)', () => {
       evidenceStrength: null,
       ifSupported: null,
       ifRefuted: null,
+      sources: [],
       metric: '',
       actualValue: '',
       createdAt: now,

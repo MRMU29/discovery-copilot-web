@@ -18,6 +18,7 @@ function experiment(over: Partial<Experiment> & { id: string }): Experiment {
     evidenceStrength: null,
     ifSupported: null,
     ifRefuted: null,
+    sources: [],
     createdAt: '2026-12-01T00:00:00.000Z',
     updatedAt: '2026-12-01T00:00:00.000Z',
     ...over,

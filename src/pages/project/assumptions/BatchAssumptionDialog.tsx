@@ -6,6 +6,7 @@ import { parseAssumptionBatch, type BatchErrorReason } from '@/lib/assumption-ba
 import { ASSUMPTION_TYPE_META } from '@/lib/assumption-meta'
 import { createAssumptions } from '@/services/assumptions'
 import { useT } from '@/lib/i18n'
+import { textareaMonoClass } from '@/components/ui/field'
 
 interface BatchAssumptionDialogProps {
   open: boolean
@@ -93,7 +94,7 @@ export function BatchAssumptionDialog({
           onChange={(e) => setText(e.target.value)}
           rows={8}
           placeholder={t('assumptions.batch.placeholder')}
-          className="w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 font-mono text-body-sm text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none"
+          className={textareaMonoClass}
         />
 
         <p className="text-caption text-ink-secondary">

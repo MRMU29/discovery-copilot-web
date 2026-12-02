@@ -46,6 +46,7 @@ const experiment = experimentSchema.parse({
   evidenceStrength: null,
   ifSupported: null,
   ifRefuted: null,
+  sources: [],
   metric: '点击率',
   actualValue: '28%',
   createdAt: TS,

@@ -50,10 +50,10 @@
 | 命令面板 | ⌘/Ctrl+K 跳项目、跨项目搜假设、新建假设、导出全部备份、切换主题；桌面侧栏与移动抽屉均有入口；`?` 打开快捷键表 |
 | 推进下一步 | 项目总览按优先分列出最该验证的 5 条假设，直接跳到「设计实验 / 开始实验 / 记录结论 / 记录决策」；工作台汇总跨项目待办（每项目一条，取前 5），项目卡显示待办数；`planned` / `running` 超过 14 天没更新会标黄 |
 | 梳理关键假设 | 八类风险假设、Impact × Risk × (1 − Confidence) 优先级、Recharts 优先级矩阵（含表格等价视图）；支持一行一条批量粘贴，实验结论回显在假设卡片上；被证伪的假设收进「已排除」清单（不删，留作为什么不做） |
-| 规划实验 | 从假设生成 → 审核 → 保存；四列看板（拖拽或键盘改状态）+ 结论（支持 / 推翻 / 不确定）、指标与实测值；结论可标注**证据类型**（直接引语 / 行为数据 / 二手推断）与**强度**（弱 / 中 / 强），随项目包导出 |
+| 规划实验 | 从假设生成 → 审核 → 保存；四列看板（拖拽或键盘改状态）+ 结论（支持 / 推翻 / 不确定）、指标与实测值；结论可标注**证据类型**（直接引语 / 行为数据 / 二手推断）与**强度**（弱 / 中 / 强），随项目包导出；可写**预演决策**（若证实 / 若推翻各做什么），结论出来后还有一条「记录下一步」的决策分叉；实验卡可挂**参考资料**——自己粘贴的原文与 AI 摘要（每条要点附逐字引用，不联网） |
 | 记录决策 | 只追加的决策日志：记录选了什么、依据哪条假设或实验；方向变了就标为已推翻，原文保留；按状态 / 风险类别 / 时间窗筛选，条件存 URL |
 | 画机会解决方案树（OST） | 拖拽 + 双指缩放 + 键盘等价操作 + 表格等价视图 + 视口裁剪；机会节点可标重要度 / 满足度得出**机会分**（1–10），表格视图可按分排序 |
-| 用 AI 辅助发现 | 三种模式：BYOK 直连（OpenAI 兼容 / Gemini）、Prompt Relay（零配置复制粘贴）、Hybrid（混合）；识别 / 实验 / 报告三类任务；审核式工作流（预览 / 应用 / 拒绝 / 重新生成 / 取消）；输出语言跟随界面语言，语气与详略各三档（识别 / 报告 Prompt 1.2.0，实验 Prompt 1.3.0 先给最便宜的一条并要求写明产出哪类证据） |
+| 用 AI 辅助发现 | 三种模式：BYOK 直连（OpenAI 兼容 / Gemini）、Prompt Relay（零配置复制粘贴）、Hybrid（混合）；识别 / 实验 / 报告三类任务；审核式工作流（预览 / 应用 / 拒绝 / 重新生成 / 取消）；输出语言跟随界面语言，语气与详略各三档（识别 / 报告 Prompt 1.2.0，实验 Prompt 1.4.0 先给最便宜的一条、写明产出哪类证据并要求预演决策） |
 | 控制 AI 成本 | 请求前 Token/费用预估、预算熔断（单次 + 月度）、近 30 天曲线与任务分布、月度预算进度、CSV 导出；未知定价模型不预估、不熔断 |
 | 产出发现报告 | AI 生成 + 手动撰写，区分 AI 生成与用户确认内容；重新生成先看行级差异，可采纳新版 / 保留旧版 / 逐节合并；可选审阅水印（来源页脚 + AI 段左边线）；HTML（保真推荐）/ Markdown（二次编辑）/ JSON（程序处理）/ PNG（尽力而为）导出 |
 | 备份与迁移 | `.dcopilot` 导出（全部 / 单项目）、导入（六类场景校验、冲突三选、失败回滚）、覆盖前自动快照（保留 3 份）；数据自检扫描孤儿行 / 断链 / OST 成环并逐条修复；可导出只读项目包（单文件 HTML，概览 / 假设 / 实验 / OST / 报告，≤2 MB）；另有**评审包**——同一份文档加 A-01 / E-02 稳定编号、行锚点与可直接复制的意见回填模板 |
@@ -108,7 +108,7 @@ pnpm probe:provider-cors   # Provider 浏览器直连 CORS 矩阵（无 Key）
 ```nginx
 location / {
   try_files $uri $uri/ /index.html;   # SPA fallback
-  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src *; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src *; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
   add_header X-Content-Type-Options "nosniff" always;
   add_header Referrer-Policy "strict-origin-when-cross-origin" always;
   add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
@@ -211,13 +211,10 @@ CI（`.github/workflows/ci.yml`）在 push / PR 时跑 lint + typecheck + test +
 
 **致谢**：React、Vite、Tailwind CSS、Dexie、React Router、dnd-kit、Recharts、Zod、marked、DOMPurify、html-to-image、Vitest 等上游项目，按各自许可证经 npm 依赖使用（见 `package.json`）。
 
-**设计参考**：结构上采用 Teresa Torres 的机会解决方案树（OST）方法；实验环节「带引用的研究」这一交互概念参考 [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo)（MIT，DeepSeek 官方 chat 前端示例）。该项目的搜索与读链接由其 **API 服务端扩展**提供，本项目**未复制其任何代码、样式、素材或提示词**，也尚未实现联网检索——这条记录的是设计来源，不是已交付能力。
----
+**设计参考**：结构上采用 Teresa Torres 的机会解决方案树（OST）方法。
 
-<div align="center">
+---
 
 [报告问题](https://github.com/MRMU29/discovery-copilot-web/issues) · [源码](https://github.com/MRMU29/discovery-copilot-web) · [在线体验](https://discovery-copilot-web.pages.dev)
 
-<sub>Discovery Copilot · 本地优先，数据自己掌握</sub>
-
-</div>
+Discovery Copilot · 本地优先，数据自己掌握

@@ -204,3 +204,27 @@ export const GENERATE_REPORT_PROMPT = registerPrompt(
   '1.2.0',
   withStyle(GENERATE_REPORT_TEMPLATE_V1),
 )
+
+
+/**
+ * 资料摘要（v0.2.8）——「本地资料 + AI 摘要」方案的核心约束。
+ *
+ * 关键不是摘要好不好看，而是**可核对**：每条要点必须附一段逐字引用，
+ * 综述里出现原文没有的东西就是失败。宁可两条，也不要六条模糊概括。
+ */
+const SUMMARIZE_SOURCE_TEMPLATE_V1 = [
+  '你是研究资料整理助手。基于用户提供的原文片段做摘要，使用简体中文。',
+  '',
+  '输出要求：',
+  '- 只使用给定原文，不得引入外部知识、常识补充或猜测。',
+  '- 每条要点必须附 quote：从原文逐字复制的片段（不超过 80 字），不得改写、不得拼接不同段落。',
+  '- 原文没有明确支撑的内容不要写；宁可 2 条有依据的要点，也不要 6 条模糊概括。',
+  '- summary 用 2–3 句话说明这段资料在回答什么、结论是什么。',
+  '',
+  '只输出一个 JSON 对象：{"summary":"...","points":[{"text":"...","quote":"..."}]}，不要任何解释或代码块。',
+].join('\n')
+export const SUMMARIZE_SOURCE_PROMPT = registerPrompt(
+  'summarize-source',
+  '1.0.0',
+  withLanguage(SUMMARIZE_SOURCE_TEMPLATE_V1),
+)

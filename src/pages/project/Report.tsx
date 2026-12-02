@@ -12,7 +12,7 @@ import { confirmAction } from '@/lib/confirm'
 import { useT } from '@/lib/i18n'
 import { AIReportDialog } from './report/AIReportDialog'
 import { ReportDetail } from './report/ReportDetail'
-import { inputClass } from '@/components/ui/field'
+import { inputClass, textareaMonoClass } from '@/components/ui/field'
 
 export default function Report({ projectId }: { projectId: string }) {
   const t = useT()
@@ -218,7 +218,7 @@ export default function Report({ projectId }: { projectId: string }) {
               onChange={(e) => setNewContent(e.target.value)}
               rows={8}
               placeholder={'## 背景\n…'}
-              className="mt-1 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 font-mono text-body-sm text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none"
+              className={`${textareaMonoClass} mt-1`}
             />
           </div>
           {formError && (

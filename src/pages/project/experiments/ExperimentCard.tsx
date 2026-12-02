@@ -16,9 +16,10 @@ import {
 } from './experiment-meta'
 import { ExperimentForm } from './ExperimentForm'
 import { RefutedForkDialog } from './RefutedForkDialog'
-import { selectBlockClass } from '@/components/ui/field'
+import { ResearchPane } from './ResearchPane'
+import { inputBare, selectBlockClass } from '@/components/ui/field'
 
-type Pane = 'none' | 'edit' | 'result'
+type Pane = 'none' | 'edit' | 'result' | 'sources'
 
 const STATUS_OPTIONS = Object.entries(EXPERIMENT_STATUS_META)
 
@@ -213,6 +214,9 @@ export function ExperimentCard({
         <Button variant="ghost" aria-expanded={pane === 'result'} onClick={() => toggle('result')}>
           {experiment.result ? t('experiment.editResult') : t('experiment.recordResult')}
         </Button>
+        <Button variant="ghost" aria-expanded={pane === 'sources'} onClick={() => toggle('sources')}>
+          {t('research.count', { count: experiment.sources.length })}
+        </Button>
         {/* 结论是「推翻」时，卡片上留一条出口：记下接下来怎么走。
             假设已经被标成「已证伪」就不再提示，那是已经处理过了。 */}
         {experiment.outcome === 'refuted' && assumption?.status !== 'invalidated' && (
@@ -239,6 +243,12 @@ export function ExperimentCard({
           onClose={() => setForkOpen(false)}
           onDone={() => setForkOpen(false)}
         />
+      )}
+
+      {pane === 'sources' && (
+        <div className="mt-4 border-t border-hairline pt-4">
+          <ResearchPane experiment={experiment} />
+        </div>
       )}
 
       {pane === 'edit' && (
@@ -279,7 +289,7 @@ export function ExperimentCard({
             rows={3}
             maxLength={5000}
             placeholder={t('experiment.resultPlaceholder')}
-            className="w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none"
+            className={inputBare}
           />
           {/* 证据标注：只在写了结论时才有意义，所以整块跟着 outcome 出现。
               卡片在 300px 宽的看板列里，两列会把「未标注」挤成「未标…」——这里一律竖排。 */}
