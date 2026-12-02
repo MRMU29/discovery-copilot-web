@@ -92,6 +92,12 @@ export const experimentSchema = z.object({
   metric: z.string().max(200).default(''),
   /** 实测值，自由文本（保留「12 分钟」「快了 40%」这类非数值写法）。 */
   actualValue: z.string().max(200).default(''),
+  /**
+   * 预演决策（v0.2.8）：跑实验之前先说好「结论为真 / 为假时我会做什么」。
+   * 目的是防止结论出来后为了不浪费投入而扭曲解读。null = 没写。
+   */
+  ifSupported: z.string().max(1000).nullable().default(null),
+  ifRefuted: z.string().max(1000).nullable().default(null),
   createdAt: z.string(),
   updatedAt: z.string(),
 })

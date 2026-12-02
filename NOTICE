@@ -16,7 +16,8 @@ Third-party software:
   DOMPurify's (MPL-2.0 OR Apache-2.0) dual license (Apache-2.0 selected).
   No GPL-only / AGPL / SSPL / non-commercial dependency is bundled.
 
-Brand asset:/n  public/brand-icon.svg is an original SVG drawn for this project with a
+Brand asset:
+  public/brand-icon.svg is an original SVG drawn for this project with a
   transparent background. It contains no third-party or AI-generated
   material and is distributed with this repository under the MIT license.
 
@@ -26,5 +27,14 @@ Other assets:
   this application's own interface. No web fonts are bundled; the UI uses
   system font stacks.
 
-Full one-hand license verification ledger is kept in the project workspace
+Design references (no code, styles, assets or prompts copied):
+  The opportunity-solution-tree structure follows Teresa Torres' method.
+  The "research with citations" interaction concept is credited to
+  deepseek-ai/chat-demo (https://github.com/deepseek-ai/chat-demo, MIT,
+  Copyright (c) DeepSeek). None of that project's source code, styles,
+  assets or prompts are included here; its search and link-reading
+  features are server-side extensions of that project's API, and this
+  repository does not implement them.
+
+Full first-hand license verification ledger is kept in the project workspace
 (outside this repository) and is not distributed with the source.

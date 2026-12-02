@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { ASSUMPTION_TYPE_META, STATUS_META, type AssumptionStatus } from '@/lib/assumption-meta'
+import { isConfidenceEvidenceMismatch, type EvidenceStrength } from '@/lib/evidence-signal'
 import type { Assumption } from '@/schemas/entities'
 import { confirmAction } from '@/lib/confirm'
 import { useT } from '@/lib/i18n'
@@ -16,11 +17,20 @@ export function AssumptionCard({
   assumption,
   highlighted,
   experimentSummary,
+  strongestEvidence,
+  onInvalidated,
 }: {
   assumption: Assumption
   highlighted: boolean
   /** Derived from the project's experiments; undefined = no experiments linked. */
   experimentSummary?: { supported: number; refuted: number; inconclusive: number }
+  /** 该假设名下最强的一条证据强度；undefined = 没有带结论的实验。 */
+  strongestEvidence?: EvidenceStrength | null
+  /**
+   * 状态改成「已证伪」后通知父级。这条会立刻从列表里消失（墓地在页面底部且默认闭合），
+   * 不提示的话用户第一反应是「我误删了」，所以定位动作交给父级。
+   */
+  onInvalidated?: () => void
 }) {
   const t = useT()
   const [pane, setPane] = useState<Pane>('none')
@@ -33,6 +43,7 @@ export function AssumptionCard({
     setError(null)
     try {
       await updateAssumption(assumption.id, { status }, { changedBy: 'user' })
+      if (status === 'invalidated') onInvalidated?.()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     }
@@ -67,6 +78,16 @@ export function AssumptionCard({
         <span className={`rounded-full px-2 py-0.5 text-caption ${statusMeta.badgeClass}`}>
           {t(statusMeta.labelKey)}
         </span>
+        {isConfidenceEvidenceMismatch(assumption.confidence, strongestEvidence) && (
+          <span
+            className="rounded-full border border-warning/40 bg-tint-yellow px-2 py-0.5 text-caption text-ink"
+            title={t('assumption.evidenceMismatchTitle', {
+              confidence: Math.round((assumption.confidence ?? 0) * 100),
+            })}
+          >
+            {t('assumption.evidenceMismatch')}
+          </span>
+        )}
         {assumption.confidence === null && (
           <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-caption text-warning">
             {t('assumption.unassessedBadge')}

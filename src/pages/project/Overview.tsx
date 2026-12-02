@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ostRepo, reportsRepo } from '@/db/repositories'
+import { reportsRepo } from '@/db/repositories'
 import { EmptyState, PageSkeleton } from '@/components/common/states'
 import { NextActions } from '@/components/project/NextActions'
 import { projectPath } from '@/app/nav'
@@ -10,20 +10,24 @@ import { useT } from '@/lib/i18n'
 import { listAssumptionsByProject } from '@/services/assumptions'
 import { listDecisionsByProject } from '@/services/decisions'
 import { listExperimentsByProject } from '@/services/experiments'
+import { listOstNodesByProject } from '@/services/ost'
+import { discoveryHealth } from '@/lib/discovery-health'
 
 export default function Overview({ projectId }: { projectId: string }) {
   const t = useT()
   const data = useLiveQuery(async () => {
-    const [assumptions, experiments, decisions, ost, reports] = await Promise.all([
+    const [assumptions, experiments, decisions, nodes, reports] = await Promise.all([
       listAssumptionsByProject(projectId),
       listExperimentsByProject(projectId),
       listDecisionsByProject(projectId),
-      ostRepo.countByProject(projectId),
+      // 健康度要看机会下的方案数，所以取节点本身而不是 count。
+      listOstNodesByProject(projectId),
       reportsRepo.countByProject(projectId),
     ])
     const now = new Date()
     const staleExperimentCount = experiments.filter((e) => staleDays(e, now) !== null).length
-    return { assumptions, experiments, decisions, ost, reports, staleExperimentCount }
+    const health = discoveryHealth({ assumptions, experiments, nodes, decisions })
+    return { assumptions, experiments, decisions, nodes, ost: nodes.length, reports, staleExperimentCount, health }
   }, [projectId])
 
   if (data === undefined) return <PageSkeleton />
@@ -68,6 +72,51 @@ export default function Overview({ projectId }: { projectId: string }) {
           </Link>
         ))}
       </div>
+
+      <section aria-labelledby="health-heading" className="rounded-lg border border-hairline bg-surface-1 p-4 shadow-card sm:p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="health-heading" className="text-eyebrow text-ink-muted">
+            {t('overview.health.title')}
+          </h2>
+          <p className="text-caption text-ink-faint">{t('overview.health.note')}</p>
+        </div>
+        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+          {[
+            {
+              key: 'assumptions',
+              label: t('overview.health.assumptions'),
+              value: data.health.assumptionsWithEvidence,
+              total: data.health.assumptionsTotal,
+            },
+            {
+              key: 'thresholds',
+              label: t('overview.health.thresholds'),
+              value: data.health.experimentsWithThreshold,
+              total: data.health.experimentsTotal,
+            },
+            {
+              key: 'contested',
+              label: t('overview.health.contested'),
+              value: data.health.contestedOpportunities,
+              total: data.health.opportunitiesTotal,
+            },
+            {
+              key: 'decisions',
+              label: t('overview.health.decisions'),
+              value: data.health.decisionsWithEvidence,
+              total: data.health.decisionsTotal,
+            },
+          ].map((item) => (
+            <div key={item.key} className="min-w-0">
+              <dt className="text-caption text-ink-muted">{item.label}</dt>
+              <dd className="mt-0.5 text-subhead tabular-nums text-ink">
+                {item.value}
+                <span className="text-caption text-ink-faint"> / {item.total}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
       {/*
         三个状态，顺序有含义：还没有假设 → 先录入；有假设 → 给出按优先分排序的动作；

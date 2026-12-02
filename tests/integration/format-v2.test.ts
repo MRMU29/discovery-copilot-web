@@ -210,6 +210,8 @@ describe('悬空引用清理', () => {
           outcome: null,
           evidenceType: null,
           evidenceStrength: null,
+          ifSupported: null,
+          ifRefuted: null,
           metric: '',
           actualValue: '',
           createdAt: t,
@@ -291,6 +293,8 @@ describe('v0.2.7 新字段 round-trip', () => {
       outcome: 'inconclusive',
       evidenceType: 'behavioral',
       evidenceStrength: 'medium',
+      ifSupported: null,
+      ifRefuted: null,
     })
     const outcome = await createOstNode(project.id, { type: 'outcome', parentId: null, title: '养宠家庭吃得省心' })
     const opportunity = await createOstNode(project.id, {

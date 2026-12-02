@@ -22,6 +22,9 @@ export const experimentSuggestionSchema = z.object({
         hypothesis: z.string().min(5).max(2000),
         method: z.string().min(1).max(1000),
         successCriteria: z.string().min(1).max(2000),
+        // 1.4.0 起要求 AI 给出预演决策；旧响应没有这两个字段也要能解析。
+        ifSupported: z.string().max(1000).optional(),
+        ifRefuted: z.string().max(1000).optional(),
       }),
     )
     .min(1)
@@ -96,6 +99,8 @@ export async function applySuggestedExperiments(
       method: pick.method,
       successCriteria: pick.successCriteria,
       assumptionId,
+      ifSupported: pick.ifSupported ?? null,
+      ifRefuted: pick.ifRefuted ?? null,
     })
     created += 1
   }

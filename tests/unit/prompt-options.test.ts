@@ -51,8 +51,8 @@ describe('prompt options (1.2.0)', () => {
     expect(getPrompt('generate-report', '1.0.0').template).toContain('简体中文')
     expect(getPrompt('generate-report', '1.1.0').template).toContain('{{language}}')
     expect(getPrompt('generate-report', '1.2.0').template).toContain('{{tone}}')
-    // 实验 Prompt 已走到 1.3.0（多了「最便宜的一条 + 证据类型」两条约束），另外两个仍是 1.2.0
-    expect(latestPromptVersion('design-experiments')).toBe('1.3.0')
+    // 实验 Prompt 已走到 1.4.0（多了预演决策字段），另外两个仍是 1.2.0
+    expect(latestPromptVersion('design-experiments')).toBe('1.4.0')
     for (const id of ['identify-assumptions', 'generate-report']) {
       expect(latestPromptVersion(id)).toBe('1.2.0')
     }
@@ -61,7 +61,7 @@ describe('prompt options (1.2.0)', () => {
   it('applies to all three task builders with the same version', () => {
     const options = { tone: 'warm', detail: 'brief' } as const
     expect(buildIdentifyPrompt({ context: 'x'.repeat(20) }, options).version).toBe('1.2.0')
-    expect(buildExperimentPrompt({ assumption }, options).version).toBe('1.3.0')
+    expect(buildExperimentPrompt({ assumption }, options).version).toBe('1.4.0')
     expect(buildReportPrompt({ context: 'x'.repeat(40) }, options).version).toBe('1.2.0')
   })
 })

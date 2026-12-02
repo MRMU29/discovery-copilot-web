@@ -7,6 +7,8 @@ import { Dialog } from '@/components/ui/Dialog'
 import { EmptyState, PageSkeleton } from '@/components/common/states'
 import { useT } from '@/lib/i18n'
 import { ASSUMPTION_TYPE_META } from '@/lib/assumption-meta'
+import { EVIDENCE_STRENGTH_META, EVIDENCE_TYPE_META } from './experiments/experiment-meta'
+import { strongestEvidenceByAssumption } from '@/lib/evidence-signal'
 import { getProject } from '@/services/projects'
 import { listAssumptionsByProject } from '@/services/assumptions'
 import { listExperimentsByProject } from '@/services/experiments'
@@ -40,6 +42,8 @@ export default function Assumptions({ projectId }: { projectId: string }) {
   // 命令面板跨项目搜索跳进来时带 ?focus=<id>：初始高亮直接由参数派生。
   const [highlightId, setHighlightId] = useState<string | null>(() => searchParams.get('focus'))
   const [notice, setNotice] = useState<string | null>(null)
+  const graveyardRef = useRef<HTMLDetailsElement>(null)
+  const [graveJump, setGraveJump] = useState(0)
 
   const view: View = searchParams.get('view') === 'table' ? 'table' : 'matrix'
   const setView = (next: View) =>
@@ -58,6 +62,17 @@ export default function Assumptions({ projectId }: { projectId: string }) {
     // 两个查询都到位后卡片才会渲染，所以两个都要在依赖里：
     // 只盯 assumptions 时，experiments 后到时 effect 不会再跑。
   }, [focusId, assumptions, experiments])
+
+  // 标为「已证伪」后那条会立刻从列表消失，而墓地在页面底部、默认还是闭合的——
+  // 不提示的话第一反应是「我误删了」。这里展开它并滚过去。用计数器触发，
+  // 首次进入页面不会自己滚（那时 graveJump 还是 0）。
+  useEffect(() => {
+    if (graveJump === 0 || !assumptions) return
+    const el = graveyardRef.current
+    if (!el) return
+    el.open = true
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [graveJump, assumptions])
 
   // Cross-page entry from the command palette: /assumptions?new=assumption.
   // Derived instead of an effect so closing the form does not fight the URL.
@@ -87,6 +102,7 @@ export default function Assumptions({ projectId }: { projectId: string }) {
     outcomeSummary.set(experiment.assumptionId, current)
   }
 
+  const strongestEvidence = strongestEvidenceByAssumption(experiments)
   const notArchived = assumptions.filter((a) => a.status !== 'archived')
   // 「假设墓地」：被证伪的假设不删，换成一张排除清单——杀掉猜测是进展，不是损失。
   // 列表与表格里不再重复出现（矩阵保留红点，那是「你排除过什么」的可视化），
@@ -94,6 +110,12 @@ export default function Assumptions({ projectId }: { projectId: string }) {
   const invalidated = assumptions.filter((a) => a.status === 'invalidated')
   const live = (rows: typeof assumptions) => rows.filter((a) => a.status !== 'invalidated')
   const visible = showArchived ? live(assumptions) : live(notArchived)
+
+  function handleInvalidated() {
+    // 不额外弹横幅：紧接着就会滚到墓地，横幅会被顶出视口，等于没提示。
+    // 「展开 + 滚过去」本身就是最强的反馈——用户直接看到条目在里面、还带着理由。
+    setGraveJump((n) => n + 1)
+  }
 
   function handleSelectPoint(id: string) {
     setHighlightId(id)
@@ -179,7 +201,10 @@ export default function Assumptions({ projectId }: { projectId: string }) {
               {t('assumptions.showArchived')}
             </label>
             {visible.length === 0 ? (
-              <p className="text-body-sm text-ink-faint">{t('assumptions.noneVisible')}</p>
+              <p className="text-body-sm text-ink-faint">
+                {/* 矩阵里还留着红点（那是「你排除过什么」），所以这里不能说「没有可显示的假设」。 */}
+                {invalidated.length > 0 ? t('assumptions.noneVisibleRuledOut') : t('assumptions.noneVisible')}
+              </p>
             ) : (
               visible.map((a) => (
                 <AssumptionCard
@@ -187,28 +212,73 @@ export default function Assumptions({ projectId }: { projectId: string }) {
                   assumption={a}
                   highlighted={highlightId === a.id}
                   experimentSummary={outcomeSummary.get(a.id)}
+                  strongestEvidence={strongestEvidence.get(a.id)}
+                  onInvalidated={handleInvalidated}
                 />
               ))
             )}
           </section>
 
           {invalidated.length > 0 && (
-            <details className="rounded-lg border border-hairline bg-surface-1 px-4 py-3">
+            <details
+              ref={graveyardRef}
+              id="graveyard"
+              className="scroll-mt-6 rounded-lg border border-hairline bg-surface-1 px-4 py-3"
+            >
               <summary className="min-h-11 cursor-pointer text-eyebrow text-ink-muted">
                 {t('graveyard.heading', { count: invalidated.length })}
               </summary>
               <p className="mt-1 text-caption text-ink-faint">{t('graveyard.note')}</p>
               <ul className="mt-3 space-y-2">
                 {invalidated.map((a) => {
-                  const refuted = outcomeSummary.get(a.id)?.refuted ?? 0
+                  // 「为什么不做了」不再靠再写一句话：理由就在实验结论里，直接摊开。
+                  // 只有被手动改状态、没有任何实验的假设才会是空列表。
+                  const refuting = experiments.filter(
+                    (e) => e.assumptionId === a.id && e.outcome === 'refuted',
+                  )
                   return (
                     <li key={a.id} className="rounded-lg bg-surface-2/60 px-3 py-2">
                       <p className="text-body-sm text-ink-muted line-through">{a.statement}</p>
                       <p className="mt-1 flex flex-wrap gap-x-3 text-caption text-ink-faint">
                         <span>{t(ASSUMPTION_TYPE_META[a.type].labelKey)}</span>
-                        {refuted > 0 && <span>{t('graveyard.refutedBy', { count: refuted })}</span>}
                         <span>{t('dashboard.updatedAt', { date: a.updatedAt.slice(0, 10) })}</span>
                       </p>
+                      <div className="mt-2 border-t border-hairline pt-2">
+                        <p className="text-caption text-ink-faint">{t('graveyard.refutingHeading')}</p>
+                        {refuting.length === 0 ? (
+                          <p className="mt-1 text-caption text-ink-faint">{t('graveyard.noExperiment')}</p>
+                        ) : (
+                          <ul className="mt-1 space-y-1.5">
+                            {refuting.map((e) => (
+                              <li key={e.id} className="text-caption text-ink-muted">
+                                <p>{t('graveyard.methodLine', { method: e.method })}</p>
+                                {e.result ? (
+                                  <p className="mt-0.5">{t('graveyard.resultLine', { result: e.result })}</p>
+                                ) : (
+                                  // 表单允许只选结论不写实测值；留白会让人以为界面漏了东西。
+                                  <p className="mt-0.5 text-ink-faint">{t('graveyard.noResult')}</p>
+                                )}
+                                {(e.evidenceType || e.evidenceStrength) && (
+                                  <p className="mt-1 flex flex-wrap gap-1">
+                                    {e.evidenceType && (
+                                      <span className="rounded-full border border-hairline bg-surface-3 px-1.5 text-ink-secondary">
+                                        {t(EVIDENCE_TYPE_META[e.evidenceType])}
+                                      </span>
+                                    )}
+                                    {e.evidenceStrength && (
+                                      <span
+                                        className={`rounded-full px-1.5 ${EVIDENCE_STRENGTH_META[e.evidenceStrength].badgeClass}`}
+                                      >
+                                        {t(EVIDENCE_STRENGTH_META[e.evidenceStrength].labelKey)}
+                                      </span>
+                                    )}
+                                  </p>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
                     </li>
                   )
                 })}

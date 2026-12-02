@@ -61,6 +61,8 @@ describe('buildReportContext · 实验结论', () => {
       outcome: 'supported',
       evidenceType: null,
       evidenceStrength: null,
+      ifSupported: null,
+      ifRefuted: null,
       metric: '30 天复购率',
       actualValue: '35%',
     })

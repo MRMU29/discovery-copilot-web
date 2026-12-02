@@ -26,6 +26,8 @@ export function ExperimentForm({ projectId, initial, assumptions, onDone, onCanc
   const [outcome, setOutcome] = useState<ExperimentOutcome | ''>(initial?.outcome ?? '')
   const [metric, setMetric] = useState(initial?.metric ?? '')
   const [actualValue, setActualValue] = useState(initial?.actualValue ?? '')
+  const [ifSupported, setIfSupported] = useState(initial?.ifSupported ?? '')
+  const [ifRefuted, setIfRefuted] = useState(initial?.ifRefuted ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const editing = initial !== undefined
@@ -46,6 +48,8 @@ export function ExperimentForm({ projectId, initial, assumptions, onDone, onCanc
       outcome: outcome || null,
       metric: metric.trim(),
       actualValue: actualValue.trim(),
+      ifSupported: ifSupported.trim() || null,
+      ifRefuted: ifRefuted.trim() || null,
     }
     try {
       if (editing && initial) {
@@ -156,6 +160,31 @@ export function ExperimentForm({ projectId, initial, assumptions, onDone, onCanc
       </div>
 
       <div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label htmlFor="experiment-if-supported" className="text-caption text-ink-muted">
+            {t('experiment.ifSupportedLabel')}
+            <textarea
+              id="experiment-if-supported"
+              value={ifSupported}
+              onChange={(e) => setIfSupported(e.target.value)}
+              rows={2}
+              maxLength={1000}
+              className={`${inputClass} mt-1`}
+            />
+          </label>
+          <label htmlFor="experiment-if-refuted" className="text-caption text-ink-muted">
+            {t('experiment.ifRefutedLabel')}
+            <textarea
+              id="experiment-if-refuted"
+              value={ifRefuted}
+              onChange={(e) => setIfRefuted(e.target.value)}
+              rows={2}
+              maxLength={1000}
+              className={`${inputClass} mt-1`}
+            />
+          </label>
+        </div>
+
         <label htmlFor="experiment-assumption" className="text-caption text-ink-muted">
           {t('experiment.linkAssumption')}
         </label>
