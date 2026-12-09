@@ -88,11 +88,6 @@ export function AssumptionCard({
             {t('assumption.evidenceMismatch')}
           </span>
         )}
-        {assumption.confidence === null && (
-          <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-caption text-warning">
-            {t('assumption.unassessedBadge')}
-          </span>
-        )}
         <span className="ml-auto text-caption text-ink-faint">
           {t('assumption.priorityScore')} <span className="text-body-sm text-ink">{assumption.priorityScore.toFixed(2)}</span>
         </span>

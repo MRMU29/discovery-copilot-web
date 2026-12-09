@@ -74,12 +74,9 @@ export default function Overview({ projectId }: { projectId: string }) {
       </div>
 
       <section aria-labelledby="health-heading" className="rounded-lg border border-hairline bg-surface-1 p-4 shadow-card sm:p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="health-heading" className="text-eyebrow text-ink-muted">
-            {t('overview.health.title')}
-          </h2>
-          <p className="text-caption text-ink-faint">{t('overview.health.note')}</p>
-        </div>
+        <h2 id="health-heading" className="text-eyebrow text-ink-muted">
+          {t('overview.health.title')}
+        </h2>
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
           {[
             {

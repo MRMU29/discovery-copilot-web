@@ -110,11 +110,8 @@ export const zhHans = {
   'dashboard.descLabel': '项目描述（想法）',
   'dashboard.descField': '项目描述',
   'dashboard.descPlaceholder': '一句话说清做什么、给谁用、解决什么问题（AI 依据此识别假设，越具体越好）',
-  'dashboard.formIntro': '名称是标题，之后可改；描述越具体，AI 识别出的假设越准。',
-  'dashboard.descStructure': '建议三段：谁 · 什么痛点 · 期望结果',
   'dashboard.descTemplate': '用模板开头',
   'dashboard.descTemplateBody': '谁：面向（城市 / 人群 / 场景）\n痛点：他们现在怎么做，卡在哪\n期望结果：希望他们在多长时间内达成什么',
-  'dashboard.hintDescGood': '面向一二线城市、月宠物支出 500 元以上的养猫家庭（谁）；想喂鲜食但没时间做（问题）；期望每周 30 分钟搞定一周喂食（期望结果）。',
   'dashboard.projectsHeading': '全部项目',
   'dashboard.searchPlaceholder': '搜索项目名称或描述',
   'dashboard.searchEmpty': '没有匹配的项目',
@@ -128,8 +125,6 @@ export const zhHans = {
   'dashboard.backupStale': '已经 {days} 天没有导出备份了；本地数据是唯一副本。',
   'dashboard.backupCta': '去导出备份',
   'dashboard.loadingSample': '加载中…',
-  'dashboard.emptyTitle': '还没有项目',
-  'dashboard.emptyDesc': '用上方表单创建第一个项目，开始梳理关键假设、设计验证实验；或点「加载示例项目」看看每个页面长什么样。',
   'dashboard.updatedAt': '更新于 {date}',
   'dashboard.deleteAria': '删除项目「{name}」（移入回收站）',
   'dashboard.trash': '回收站（{count}）',
@@ -147,7 +142,6 @@ export const zhHans = {
   'dashboard.unarchiveAria': '取消归档「{name}」',
   'dashboard.archivedHeading': '已归档（{count}）',
   'dashboard.archivedNote': '归档只影响列表显示，项目数据完整保留，随时可取消归档。',
-  'dashboard.hintNameGood': '宠物鲜食外卖 · 试点版',
   'dashboard.hintNameBad': '一个伟大的项目',
 
   // ---- welcome / onboarding ----
@@ -200,7 +194,6 @@ export const zhHans = {
 
   // ---- settings: ai provider ----
   'settings.aiProvider.title': 'AI Provider',
-  'settings.aiProvider.desc': '应用自身不持有密钥：BYOK 直连你配置的服务，或用 Prompt Relay 借外部 AI 助手完成任务。',
   'settings.aiProvider.modeHeading': 'AI 模式',
   'settings.aiProvider.mode.byok.label': '内置 AI（BYOK）',
   'settings.aiProvider.mode.byok.desc': '配置 API Key 后应用直接调用 AI，全自动。Key 仅保存在当前会话。',
@@ -569,7 +562,6 @@ export const zhHans = {
   'overview.stat.ost': 'OST 节点',
   'overview.stat.reports': '发现报告',
   'overview.health.title': '发现健康度',
-  'overview.health.note': '只看信号，不打分',
   'overview.health.assumptions': '有证据的假设',
   'overview.health.thresholds': '写了数字阈值的实验',
   'overview.health.contested': '有两个以上方案的机会',
@@ -603,7 +595,7 @@ export const zhHans = {
 
   // ---- 假设页 ----
   'assumptions.title': '假设',
-  'assumptions.desc': '录入、评分（Impact × Risk × (1 − Confidence)）并用矩阵定位最该验证的假设 · 共 {count} 条',
+  'assumptions.desc': '共 {count} 条',
   'assumptions.aiCta': 'AI 识别',
   'assumptions.add': '录入假设',
   'assumptions.emptyTitle': '还没有假设',
@@ -657,7 +649,6 @@ export const zhHans = {
   'assumption.status.validated': '已验证',
   'assumption.status.invalidated': '已证伪',
   'assumption.status.archived': '已归档',
-  'assumption.unassessedBadge': '证据未评估',
   'assumption.unassessed': '未评估',
   'assumption.priorityScore': '优先分',
   'assumption.impactLabel': '影响 {value}',
@@ -718,7 +709,7 @@ export const zhHans = {
 
   // ---- 实验页 ----
   'experiments.title': '实验',
-  'experiments.desc': '为关键假设设计低成本验证实验（测行为、最小投入、明确成功阈值） · 共 {count} 条',
+  'experiments.desc': '共 {count} 条',
   'experiments.aiCta': 'AI 设计实验',
   'experiments.add': '新建实验',
   'experiments.emptyTitle': '还没有实验',
@@ -922,7 +913,7 @@ export const zhHans = {
   'report.createdNotice': '已创建报告。',
   'report.deleteConfirm': '删除报告「{title}」？此操作不可恢复。',
   'report.title': '报告',
-  'report.desc': '汇总已确认的发现结果，AI 生成内容先审核后入库 · 共 {count} 份',
+  'report.desc': '共 {count} 份',
   'report.aiCta': 'AI 生成报告',
   'report.newCta': '手动新建',
   'report.emptyTitle': '还没有报告',
@@ -1012,7 +1003,7 @@ export const zhHans = {
 
   // ---- OST ----
   'ost.title': '机会解决方案树',
-  'ost.desc': '从目标结果到验证实验的逻辑链 · 共 {count} 节点',
+  'ost.desc': '共 {count} 个节点',
   'ost.addNode': '新建节点',
   'ost.emptyTitle': '还没有 OST 节点',
   'ost.emptyDesc': '生成机会解决方案树，梳理从结果到实验的逻辑：目标结果 → 机会痛点 → 解决方案 → 验证实验。',

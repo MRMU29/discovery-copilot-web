@@ -21,7 +21,7 @@ import { storageEstimate, type QuotaReport } from '@/db/quota'
 import { RETENTION_MS } from '@/lib/limits'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
-import { EmptyState, ErrorState, PageSkeleton } from '@/components/common/states'
+import { ErrorState, PageSkeleton } from '@/components/common/states'
 import { projectPath } from '@/app/nav'
 import { confirmAction } from '@/lib/confirm'
 import {
@@ -318,9 +318,8 @@ export default function Dashboard() {
   return (
     <div className="space-y-8 sm:space-y-10">
       <header>
-        <p className="text-eyebrow text-accent-ink">DISCOVERY COPILOT</p>
-        <h1 className="mt-2 text-headline text-ink sm:text-display-md">{t('dashboard.title')}</h1>
-        <p className="mt-2 max-w-2xl text-body text-ink-muted sm:text-body-lg">{t('dashboard.subtitle')}</p>
+        <h1 className="text-headline text-ink sm:text-display-md">{t('dashboard.title')}</h1>
+        <p className="mt-2 max-w-2xl text-body-sm text-ink-muted">{t('dashboard.subtitle')}</p>
       </header>
 
       {quota?.low && (
@@ -340,7 +339,6 @@ export default function Dashboard() {
           <h2 id="create-project-heading" className="text-subhead text-ink">
             {t('dashboard.formLabel')}
           </h2>
-          <p className="mt-1 text-body-sm text-ink-muted">{t('dashboard.formIntro')}</p>
         </div>
 
         <form onSubmit={handleCreate} className="space-y-5 p-4 sm:p-6">
@@ -361,12 +359,6 @@ export default function Dashboard() {
               maxLength={120}
               className="min-h-11 w-full max-w-full rounded-btn border border-hairline-strong bg-surface-2/50 px-4 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none focus:ring-2 focus:ring-accent-focus/30"
             />
-            {name.length === 0 && (
-              <p className="mt-1.5 text-caption text-ink-faint">
-                <span className="font-medium text-success">{t('common.hintGoodLabel')}</span>
-                {t('dashboard.hintNameGood')}
-              </p>
-            )}
           </div>
 
           <div>
@@ -398,17 +390,6 @@ export default function Dashboard() {
               placeholder={t('dashboard.descPlaceholder')}
               className="w-full max-w-full rounded-btn border border-hairline-strong bg-surface-2/50 px-4 py-2.5 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none focus:ring-2 focus:ring-accent-focus/30"
             />
-            {description.length === 0 ? (
-              <>
-                <p className="mt-1.5 text-caption text-ink-faint">{t('dashboard.descStructure')}</p>
-                <p className="mt-1 text-caption text-ink-faint">
-                  <span className="font-medium text-success">{t('common.hintGoodLabel')}</span>
-                  {t('dashboard.hintDescGood')}
-                </p>
-              </>
-            ) : (
-              <p className="mt-1.5 text-caption text-ink-faint">{t('dashboard.descStructure')}</p>
-            )}
           </div>
 
           <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
@@ -481,12 +462,7 @@ export default function Dashboard() {
         </section>
       )}
 
-      {data.active.length === 0 && data.archived.length === 0 ? (
-        <EmptyState
-          title={t('dashboard.emptyTitle')}
-          description={t('dashboard.emptyDesc')}
-        />
-      ) : (
+      {(data.active.length > 0 || data.archived.length > 0) && (
         <section aria-labelledby="projects-heading" className="space-y-3">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <h2 id="projects-heading" className="text-subhead text-ink">
