@@ -173,7 +173,6 @@ export default function AiProvider() {
     <div className="space-y-8">
       <header>
         <h1 className="text-headline text-ink">{t('settings.aiProvider.title')}</h1>
-        <p className="mt-1 text-body-sm text-ink-muted">{t('settings.aiProvider.desc')}</p>
       </header>
 
       <ModeSection
