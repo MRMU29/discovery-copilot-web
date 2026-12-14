@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/Button'
 import type { Assumption, Experiment, OstNode } from '@/schemas/entities'
 import { OST_NODE_TYPES } from '@/schemas/entities'
 import { createOstNode, moveOstNode } from '@/services/ost'
-import { OST_TYPE_META, NODE_WIDTH, descendantIds, requiredParentType } from './ost-meta'
+import { OST_TYPE_META, NODE_WIDTH, childSlot, descendantIds, freeSlot, requiredParentType } from './ost-meta'
 import { useT } from '@/lib/i18n'
 import { inputClass, selectInlineClass } from '@/components/ui/field'
 
@@ -36,15 +36,35 @@ export function OstNodeForm({
   onCancel,
 }: OstNodeFormProps) {
   const t = useT()
-  const [type, setType] = useState<OstNode['type']>(initial?.type ?? defaultType ?? 'opportunity')
-  const [parentId, setParentId] = useState(initial?.parentId ?? '')
+  // 空树上第一个节点只能是「目标结果」（其余类型都需要父节点，默认成机会痛点
+  // 会让「第一次建树」必然报错一次）。非空树沿用调用方的推断。
+  const initialType = initial?.type ?? defaultType ?? (nodes.length === 0 ? 'outcome' : 'opportunity')
+  const [type, setType] = useState<OstNode['type']>(initialType)
+  // 只有一个合法父节点时直接预选：这一步没有选择余地，让用户再点一次是白费。
+  const [parentId, setParentId] = useState(() => {
+    if (initial?.parentId) return initial.parentId
+    const required = requiredParentType(initialType)
+    if (!required) return ''
+    const candidates = nodes.filter((n) => n.type === required)
+    return candidates.length === 1 ? candidates[0]!.id : ''
+  })
   const [title, setTitle] = useState(initial?.title ?? '')
   const [importance, setImportance] = useState<number | ''>(initial?.importance ?? '')
   const [satisfaction, setSatisfaction] = useState<number | ''>(initial?.satisfaction ?? '')
   const [linkedAssumptionId, setLinkedAssumptionId] = useState(initial?.linkedAssumptionId ?? '')
   const [linkedExperimentId, setLinkedExperimentId] = useState(initial?.linkedExperimentId ?? '')
-  const [x, setX] = useState(initial?.position.x ?? 120)
-  const [y, setY] = useState(initial?.position.y ?? 120)
+  // 预选了父节点，落点就得在父节点下方，否则新节点会飘在画布别处。
+  const initialSlot = (() => {
+    if (initial) return initial.position
+    const required = requiredParentType(initialType)
+    if (required) {
+      const candidates = nodes.filter((n) => n.type === required)
+      if (candidates.length === 1) return childSlot(nodes, candidates[0]!)
+    }
+    return freeSlot(nodes)
+  })()
+  const [x, setX] = useState(initialSlot.x)
+  const [y, setY] = useState(initialSlot.y)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const editing = initial !== undefined
@@ -60,11 +80,22 @@ export function OstNodeForm({
     const required = requiredParentType(next)
     const current = nodes.find((n) => n.id === parentId)
     setParentId(required && current?.type === required ? parentId : '')
-    // 新类型默认位置：排在第一个合法父节点下方，避免叠在原点。
-    const anchor = nodes.find((n) => n.type === requiredParentType(next))
-    if (!editing && anchor) {
-      setX(Math.max(40, anchor.position.x - 40))
-      setY(anchor.position.y + 230)
+    // 新建时落点跟着类型走：有父节点就排在父节点下方（兄弟错开），
+    // 根节点就找第一个空网格——绝不再叠在同一个坐标上。
+    if (editing) return
+    if (!required) {
+      const slot = freeSlot(nodes)
+      setX(slot.x)
+      setY(slot.y)
+      return
+    }
+    const anchor =
+      nodes.find((n) => n.id === parentId && n.type === required) ??
+      nodes.find((n) => n.type === required)
+    if (anchor) {
+      const slot = childSlot(nodes, anchor)
+      setX(slot.x)
+      setY(slot.y)
     }
   }
 
@@ -141,7 +172,17 @@ export function OstNodeForm({
           <select
             id="ost-parent"
             value={parentId}
-            onChange={(e) => setParentId(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value
+              setParentId(next)
+              // 换了父节点，落点跟着换：不然新节点会留在上一个父节点的子树里。
+              const anchor = nodes.find((n) => n.id === next)
+              if (!editing && anchor) {
+                const slot = childSlot(nodes, anchor)
+                setX(slot.x)
+                setY(slot.y)
+              }
+            }}
             className={`${inputClass} min-h-11`}
           >
             <option value="">{legalParents.length === 0 ? t('ost.noParents') : t('common.selectPlaceholder')}</option>

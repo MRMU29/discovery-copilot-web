@@ -8,7 +8,7 @@ import type { OstNode } from '@/schemas/entities'
 import { listAssumptionsByProject } from '@/services/assumptions'
 import { listExperimentsByProject } from '@/services/experiments'
 import { deleteOstNode, listOstNodesByProject, moveOstNode } from '@/services/ost'
-import { descendantIds, ostTableRows, type OstTableSort } from './ost/ost-meta'
+import { descendantIds, ostTableRows, tidyLayout, type OstTableSort } from './ost/ost-meta'
 import { confirmAction } from '@/lib/confirm'
 import { useT } from '@/lib/i18n'
 import { OstCanvas } from './ost/OstCanvas'
@@ -90,6 +90,32 @@ export default function Ost({ projectId }: { projectId: string }) {
     setFormOpen(true)
   }
 
+  /**
+   * 整理布局：历史数据里可能有叠在一起的节点（早期连续新建都落在 120/120），
+   * 一张张拖不现实。按层重排后只写真正动了的那几个。
+   */
+  async function handleTidy() {
+    if (!nodes) return
+    const placements = tidyLayout(nodes)
+    const moved = placements.filter((p) => {
+      const node = nodes.find((n) => n.id === p.id)
+      return node && (Math.round(node.position.x) !== p.x || Math.round(node.position.y) !== p.y)
+    })
+    if (moved.length === 0) {
+      setNotice(t('ost.tidyNothing'))
+      return
+    }
+    setError(null)
+    try {
+      for (const item of moved) {
+        await moveOstNode(item.id, { position: { x: item.x, y: item.y } })
+      }
+      setNotice(t('ost.tidyDone', { count: moved.length }))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
   function openEdit(node: OstNode) {
     setEditing(node)
     setFormOpen(true)
@@ -138,6 +164,11 @@ export default function Ost({ projectId }: { projectId: string }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button onClick={openCreate}>{t('ost.addNode')}</Button>
+          {view === 'tree' && (
+            <Button variant="secondary" onClick={() => void handleTidy()}>
+              {t('ost.tidy')}
+            </Button>
+          )}
           <div className="flex rounded-btn border border-hairline-strong p-0.5" role="group" aria-label={t('ost.viewToggle')}>
             {(['tree', 'table'] as View[]).map((v) => (
               <button

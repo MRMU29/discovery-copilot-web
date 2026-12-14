@@ -1,16 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DndContext, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import type { Assumption, Experiment, OstNode } from '@/schemas/entities'
-import { NODE_HEIGHT, NODE_WIDTH, visibleNodes, type VisibleRect } from './ost-meta'
+import {
+  CANVAS_HEIGHT,
+  CANVAS_WIDTH,
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  fitToNodes,
+  quantizeZoom,
+  visibleNodes,
+  type VisibleRect,
+} from './ost-meta'
 import { useT } from '@/lib/i18n'
 import { OstNodeCard } from './OstNodeCard'
 
-const CANVAS_WIDTH = 2400
-const CANVAS_HEIGHT = 1400
 const CULL_THRESHOLD = 150
 const CULL_BUFFER = 200
-const MIN_ZOOM = 0.4
-const MAX_ZOOM = 2
 
 interface OstCanvasProps {
   nodes: OstNode[]
@@ -31,13 +36,16 @@ interface ContainerRect extends VisibleRect {
 }
 
 function clampZoom(z: number): number {
-  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(z * 10) / 10))
+  return quantizeZoom(z)
 }
 
 /**
  * OST 画布：2400×1400 自由布局 + SVG 父子连线。缩放：按钮 / ctrl+滚轮 /
  * 双指捏合（移动端）。§5.4 节点超过 150 时启用视口裁剪（可见区 ±200 逻辑
  * 像素）。拖拽在 onDragEnd 一次性持久化 position（delta 按 zoom 归一）。
+ *
+ * 首次挂载与节点集合变化时自动「适应视图」：默认 100% 只露出树的一小角，
+ * 用户建完树看到空白网格，会以为节点丢了。
  */
 export function OstCanvas({
   nodes,
@@ -55,7 +63,62 @@ export function OstCanvas({
   const [rect, setRect] = useState<ContainerRect | null>(null)
   const [zoom, setZoom] = useState(1)
   const pinchRef = useRef<{ startDist: number; startZoom: number } | null>(null)
+  // 用户一旦手动调过缩放，就不再自动 fit——他正在看某个细节，不能被抢回全景。
+  const userAdjusted = useRef(false)
+  // 是否已经成功 fit 过一次（首帧 clientWidth=0 时需要补一次）。
+  const fittedOnce = useRef(false)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
+
+  /** 把整棵树装进视口（也供「适应视图」按钮复用）。 */
+  const fit = useCallback(() => {
+    const el = containerRef.current
+    if (!el) return
+    const result = fitToNodes(nodes, { width: el.clientWidth, height: el.clientHeight })
+    setZoom(result.zoom)
+    // 缩放改了 DOM 尺寸，等一帧再滚，否则 scrollLeft 会被旧的 scrollWidth 夹住。
+    requestAnimationFrame(() => {
+      el.scrollLeft = result.scrollLeft
+      el.scrollTop = result.scrollTop
+    })
+  }, [nodes])
+
+  /**
+   * 节点数变化时自动 fit。
+   *
+   * 不能只在挂载时做一次：用户是一个个新建节点的，第一张卡建好就 fit 完，
+   * 之后建到第 9 张时树已经铺到画布右侧，而视图还停在 100% 的左上角——
+   * 建完看起来像「只建成了一个」。
+   *
+   * 两个例外不 fit：空树（没内容可装）、用户手动调过缩放（正在看细节）。
+   * clientWidth=0 时也跳过（首帧未布局，移动端常见），交给 ResizeObserver 重试。
+   */
+  const fitOnGrowth = useCallback(() => {
+    if (userAdjusted.current || nodes.length === 0) return
+    const el = containerRef.current
+    if (!el || el.clientWidth === 0) return
+    fit()
+  }, [fit, nodes.length])
+
+  useEffect(() => {
+    fitOnGrowth()
+  }, [fitOnGrowth])
+
+  // 首帧 clientWidth 可能还是 0：等容器真正有宽度再补一次 fit。
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const observer = new ResizeObserver(() => {
+      if (userAdjusted.current || nodes.length === 0) return
+      if (el.clientWidth === 0) return
+      // 只在还没 fit 过时补：避免每次拖侧栏都重置视图。
+      if (!fittedOnce.current) {
+        fittedOnce.current = true
+        fit()
+      }
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [fit, nodes.length])
 
   useEffect(() => {
     const el = containerRef.current
@@ -89,6 +152,7 @@ export function OstCanvas({
         event.preventDefault()
         const [a, b] = [event.touches[0]!, event.touches[1]!]
         const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+        userAdjusted.current = true
         setZoom(clampZoom(pinch.startZoom * (dist / pinch.startDist)))
       }
     }
@@ -98,6 +162,7 @@ export function OstCanvas({
     const onWheel = (event: WheelEvent) => {
       if (!event.ctrlKey) return
       event.preventDefault()
+      userAdjusted.current = true
       setZoom((z) => clampZoom(event.deltaY < 0 ? z + 0.1 : z - 0.1))
     }
     el.addEventListener('touchstart', onTouchStart, { passive: true })
@@ -223,7 +288,10 @@ export function OstCanvas({
         <button
           type="button"
           aria-label={t('ost.zoomOut')}
-          onClick={() => setZoom((z) => clampZoom(z - 0.1))}
+          onClick={() => {
+            userAdjusted.current = true
+            setZoom((z) => clampZoom(z - 0.1))
+          }}
           className="flex size-9 items-center justify-center rounded-btn text-body text-ink-secondary hover:bg-surface-2 hover:text-ink"
         >
           −
@@ -232,14 +300,30 @@ export function OstCanvas({
         <button
           type="button"
           aria-label={t('ost.zoomIn')}
-          onClick={() => setZoom((z) => clampZoom(z + 0.1))}
+          onClick={() => {
+            userAdjusted.current = true
+            setZoom((z) => clampZoom(z + 0.1))
+          }}
           className="flex size-9 items-center justify-center rounded-btn text-body text-ink-secondary hover:bg-surface-2 hover:text-ink"
         >
           ＋
         </button>
         <button
           type="button"
-          onClick={() => setZoom(1)}
+          onClick={() => {
+            userAdjusted.current = false
+            fit()
+          }}
+          className="min-h-9 rounded-btn px-2 text-caption text-ink-secondary hover:bg-surface-2 hover:text-ink"
+        >
+          {t('ost.fit')}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            userAdjusted.current = true
+            setZoom(1)
+          }}
           className="min-h-9 rounded-btn px-2 text-caption text-ink-faint hover:text-ink"
         >
           {t('ost.reset')}

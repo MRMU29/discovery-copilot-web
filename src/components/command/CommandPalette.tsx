@@ -182,6 +182,11 @@ export function CommandPalette({
           }}
           placeholder={t('palette.placeholder')}
           aria-label={t('palette.placeholder')}
+          // 焦点始终在输入框上，所以选中项必须通过 activedescendant 告诉
+          // 屏幕阅读器——只靠 aria-selected 的话，读屏用户按 ↑↓ 听不到变化。
+          // （activedescendant 在 textbox 角色上本就受支持，不必改成 combobox。）
+          aria-activedescendant={items.length > 0 ? `palette-option-${items[clamped]?.id ?? ''}` : undefined}
+          aria-controls="palette-listbox"
           className={inputBare}
         />
 
@@ -190,6 +195,7 @@ export function CommandPalette({
         ) : (
           <ul
             ref={listRef}
+            id="palette-listbox"
             role="listbox"
             aria-label={t('palette.title')}
             // gap 而不是 space-y：滑动高亮是绝对定位的插队元素，margin 会给它让位。
@@ -207,6 +213,7 @@ export function CommandPalette({
             {items.map((item, index) => (
               <li
                 key={item.id}
+                id={`palette-option-${item.id}`}
                 role="option"
                 aria-selected={index === clamped}
                 data-palette-row=""

@@ -127,19 +127,23 @@ export function BatchAssumptionDialog({
                       onChange={(e) => toggleLine(row.line, e.target.checked)}
                       className="mt-1 size-4 shrink-0 accent-accent"
                     />
-                    <span className="min-w-0">
-                      <span className="mr-2 rounded-full border border-hairline bg-surface-2 px-1.5 text-caption text-ink-muted">
-                        {t(ASSUMPTION_TYPE_META[row.type].labelKey)}
-                      </span>
-                      {row.statement}
-                      <span className="ml-2 text-caption text-ink-faint">
-                        {row.impact} / {row.risk}
-                      </span>
-                      {row.usedDefaults && (
-                        <span className="ml-2 text-caption text-ink-faint">
-                          {t('assumptions.batch.defaultsTag')}
+                    {/* 正文包在 block 里：徽标是行内 span，紧跟的正文会直接贴上，
+                        之前渲染成「价值用户愿意…3 / 3默认值」一坨。 */}
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="rounded-full border border-hairline bg-surface-2 px-1.5 text-caption text-ink-muted">
+                          {t(ASSUMPTION_TYPE_META[row.type].labelKey)}
                         </span>
-                      )}
+                        <span className="text-caption tabular-nums text-ink-faint">
+                          {row.impact} / {row.risk}
+                        </span>
+                        {row.usedDefaults && (
+                          <span className="text-caption text-ink-faint">
+                            {t('assumptions.batch.defaultsTag')}
+                          </span>
+                        )}
+                      </span>
+                      <span className="break-words text-ink">{row.statement}</span>
                     </span>
                   </label>
                 </li>

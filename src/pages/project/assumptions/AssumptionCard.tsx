@@ -88,7 +88,9 @@ export function AssumptionCard({
             {t('assumption.evidenceMismatch')}
           </span>
         )}
-        <span className="ml-auto text-caption text-ink-faint">
+        {/* 分数本身是黑盒：25.00 看起来精确，但没人知道怎么来的。公式挂在
+            title 上，hover 就能看到，不占版面。 */}
+        <span className="ml-auto text-caption text-ink-faint" title={t('assumption.priorityScoreTitle')}>
           {t('assumption.priorityScore')} <span className="text-body-sm text-ink">{assumption.priorityScore.toFixed(2)}</span>
         </span>
       </div>

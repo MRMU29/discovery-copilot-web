@@ -97,6 +97,11 @@ const PACKAGE_CSS = `
 .pkg-code { font-variant-numeric: tabular-nums; white-space: nowrap; color: #5c6479; }
 .pkg-void td { color: #5c6479; text-decoration: line-through; }
 .pkg-void td.pkg-code { text-decoration: none; }
+/* 1853 字的长假设曾把表格行撑成整屏色块，看起来像渲染坏了。
+   折叠成 6 行，点开看全文——导出页无 JS，用 details 原生折叠。 */
+.pkg-clamp { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.pkg-long details > summary { cursor: pointer; }
+.pkg-long details[open] .pkg-clamp { display: block; -webkit-line-clamp: unset; overflow: visible; }
 .pkg-review { margin: 26px 0 0; padding: 16px 18px; border: 1px solid #b1c0c8; border-radius: 10px; background: #fbfdfe; }
 .pkg-review h2 { margin: 0 0 8px; font-size: 17px; }
 .pkg-review p { margin: 0 0 10px; font-size: 13px; color: #35394c; }
@@ -166,6 +171,16 @@ function renderOst(nodes: OstNode[]): string {
   )}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${edges.join('')}${boxes.join('')}</svg></div>`
 }
 
+/**
+ * 长文本单元格：超过阈值就折到 6 行 + 折叠展开。
+ * 导出的是只读 HTML，不能靠 JS，所以用 `<details>` 原生折叠。
+ */
+function longCell(text: string, threshold = 220): string {
+  const html = escapeHtml(text)
+  if (text.length <= threshold) return `<td>${html}</td>`
+  return `<td class="pkg-long"><details><summary><span class="pkg-clamp">${html}</span></summary>${html}</details></td>`
+}
+
 function renderAssumptions(assumptions: Assumption[]): string {
   if (assumptions.length === 0) return `<p class="pkg-empty">${escapeHtml(translate('assumptions.emptyTitle'))}</p>`
   const rows = [...assumptions]
@@ -174,7 +189,7 @@ function renderAssumptions(assumptions: Assumption[]): string {
       const id = code('A', index)
       // 已排除的假设不删（那是「为什么不做了」的档案），但必须看得出它不再有效。
       const struck = row.status === 'invalidated' ? ' class="pkg-void"' : ''
-      return `<tr id="${id.toLowerCase()}"${struck}><td class="pkg-code">${id}</td><td>${escapeHtml(row.statement)}</td><td>${escapeHtml(
+      return `<tr id="${id.toLowerCase()}"${struck}><td class="pkg-code">${id}</td>${longCell(row.statement)}<td>${escapeHtml(
         typeLabel(row.type),
       )}</td><td>${row.impact}</td><td>${row.risk}</td><td>${confidenceLabel(row.confidence)}</td><td>${
         row.priorityScore

@@ -7,6 +7,8 @@ import { createAssumption, updateAssumption } from '@/services/assumptions'
 import { inputClass } from '@/components/ui/field'
 
 const SCALE = [1, 2, 3, 4, 5] as const
+/** 勾选「已评估证据」时的默认信心：0% 等于「零信心」，会把这条顶到最前面。 */
+const DEFAULT_CONFIDENCE_PERCENT = 50
 
 interface AssumptionFormProps {
   /** Required when creating; editing passes `initial` instead. */
@@ -143,7 +145,13 @@ export function AssumptionForm({ projectId, initial, onDone, onCancel }: Assumpt
           <input
             type="checkbox"
             checked={confidenceSet}
-            onChange={(e) => setConfidenceSet(e.target.checked)}
+            onChange={(e) => {
+              const checked = e.target.checked
+              setConfidenceSet(checked)
+              // 「我评估过证据」不该等于「我零信心」——0% 会让这条直接拿到满分优先分。
+              // 勾上时若还是 0，给一个中位默认值；已有非零值则保留用户的选择。
+              if (checked && confidencePercent === 0) setConfidencePercent(DEFAULT_CONFIDENCE_PERCENT)
+            }}
             className="size-4 accent-accent"
           />
           {t('assumption.confidenceEvaluated')}

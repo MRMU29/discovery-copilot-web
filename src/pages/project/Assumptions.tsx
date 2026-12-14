@@ -6,6 +6,15 @@ import { LiquidButton } from '@/components/ui/LiquidButton'
 import { Dialog } from '@/components/ui/Dialog'
 import { EmptyState, PageSkeleton } from '@/components/common/states'
 import { useT } from '@/lib/i18n'
+import { ASSUMPTION_TYPES } from '@/schemas/entities'
+import {
+  EMPTY_FILTER,
+  filterAssumptions,
+  isFilterActive,
+  shouldExpandGraveyard,
+  type AssumptionFilter,
+  type StatusFilter,
+} from '@/lib/assumption-filter'
 import { ASSUMPTION_TYPE_META } from '@/lib/assumption-meta'
 import { EVIDENCE_STRENGTH_META, EVIDENCE_TYPE_META } from './experiments/experiment-meta'
 import { strongestEvidenceByAssumption } from '@/lib/evidence-signal'
@@ -44,6 +53,7 @@ export default function Assumptions({ projectId }: { projectId: string }) {
   const [notice, setNotice] = useState<string | null>(null)
   const graveyardRef = useRef<HTMLDetailsElement>(null)
   const [graveJump, setGraveJump] = useState(0)
+  const [filter, setFilter] = useState<AssumptionFilter>(EMPTY_FILTER)
 
   const view: View = searchParams.get('view') === 'table' ? 'table' : 'matrix'
   const setView = (next: View) =>
@@ -87,6 +97,15 @@ export default function Assumptions({ projectId }: { projectId: string }) {
     setSearchParams(next, { replace: true })
   }
 
+  // 按「已排除」筛选时自动展开墓地：否则列表空了、墓地还收着，
+  // 看起来像「没有结果」——其实结果就在下面那行折叠标题里。
+  // 必须在 early return 之前调用：Hook 顺序不能随数据是否就绪而变化。
+  const invalidatedCount = assumptions?.filter((a) => a.status === 'invalidated').length ?? 0
+  const expandGrave = shouldExpandGraveyard(filter, invalidatedCount)
+  useEffect(() => {
+    if (expandGrave && graveyardRef.current) graveyardRef.current.open = true
+  }, [expandGrave])
+
   if (assumptions === undefined || experiments === undefined) return <PageSkeleton />
 
   // Derived, never stored: how many experiments support/refute each assumption.
@@ -109,7 +128,10 @@ export default function Assumptions({ projectId }: { projectId: string }) {
   // 否则同一条假设会在同一屏出现两次。
   const invalidated = assumptions.filter((a) => a.status === 'invalidated')
   const live = (rows: typeof assumptions) => rows.filter((a) => a.status !== 'invalidated')
-  const visible = showArchived ? live(assumptions) : live(notArchived)
+  // 筛选在「不含已证伪」的基线上做：证伪的条目属于墓地，不属于列表。
+  const filtered = filterAssumptions(live(notArchived), filter)
+  const visible = showArchived ? filtered : filtered.filter((a) => a.status !== 'archived')
+  const filterActive = isFilterActive(filter)
 
   /** 误触恢复：改回「待验证」，并回到列表里高亮那一条。 */
   async function handleRestore(id: string) {
@@ -211,6 +233,77 @@ export default function Assumptions({ projectId }: { projectId: string }) {
           </section>
 
           <section aria-label={t('assumptions.listAria')} className="space-y-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <label className="flex min-w-48 flex-1 items-center gap-2">
+                <span className="sr-only">{t('assumptions.filter.searchAria')}</span>
+                <input
+                  type="search"
+                  value={filter.query}
+                  onChange={(e) => setFilter((cur) => ({ ...cur, query: e.target.value }))}
+                  placeholder={t('assumptions.filter.searchPlaceholder')}
+                  className="min-h-10 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 text-body-sm text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none"
+                />
+              </label>
+              <label className="flex items-center gap-2 text-caption text-ink-muted">
+                {t('assumptions.filter.statusLabel')}
+                <select
+                  value={filter.status}
+                  onChange={(e) => setFilter((cur) => ({ ...cur, status: e.target.value as StatusFilter }))}
+                  className="min-h-10 rounded-btn border border-hairline-strong bg-surface-1 px-2 text-caption text-ink focus:border-accent-focus focus:outline-none"
+                >
+                  {(['all', 'unverified', 'verified', 'invalidated'] as StatusFilter[]).map((value) => (
+                    <option key={value} value={value}>
+                      {t(`assumptions.filter.status.${value}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {filterActive && (
+                <button
+                  type="button"
+                  onClick={() => setFilter(EMPTY_FILTER)}
+                  className="min-h-10 rounded-btn px-2 text-caption text-accent-ink hover:bg-accent-soft"
+                >
+                  {t('assumptions.filter.clear')}
+                </button>
+              )}
+            </div>
+
+            {/* 类型是多选：8 个类别用 chip 比下拉更省一次点击，也能看出「选了几个」。 */}
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('assumptions.filter.typeAria')}>
+              {ASSUMPTION_TYPES.map((type) => {
+                const on = filter.types.has(type)
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() =>
+                      setFilter((cur) => {
+                        const next = new Set(cur.types)
+                        if (on) next.delete(type)
+                        else next.add(type)
+                        return { ...cur, types: next }
+                      })
+                    }
+                    className={`min-h-9 rounded-full border px-2.5 text-caption transition-colors ${
+                      on
+                        ? 'border-accent-ink bg-accent text-white'
+                        : 'border-hairline-strong bg-surface-1 text-ink-secondary hover:text-ink'
+                    }`}
+                  >
+                    {t(ASSUMPTION_TYPE_META[type].labelKey)}
+                  </button>
+                )
+              })}
+            </div>
+
+            {filterActive && (
+              <p role="status" className="text-caption text-ink-muted">
+                {t('assumptions.filter.summary', { shown: visible.length, total: live(notArchived).length })}
+              </p>
+            )}
+
             <label className="flex items-center gap-2 text-caption text-ink-muted">
               <input
                 type="checkbox"
@@ -223,7 +316,11 @@ export default function Assumptions({ projectId }: { projectId: string }) {
             {visible.length === 0 ? (
               <p className="text-body-sm text-ink-faint">
                 {/* 矩阵里还留着红点（那是「你排除过什么」），所以这里不能说「没有可显示的假设」。 */}
-                {invalidated.length > 0 ? t('assumptions.noneVisibleRuledOut') : t('assumptions.noneVisible')}
+                {filterActive
+                  ? t('assumptions.filter.noneMatch')
+                  : invalidated.length > 0
+                    ? t('assumptions.noneVisibleRuledOut')
+                    : t('assumptions.noneVisible')}
               </p>
             ) : (
               visible.map((a) => (

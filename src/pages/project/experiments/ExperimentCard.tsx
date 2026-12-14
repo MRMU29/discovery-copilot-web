@@ -148,46 +148,53 @@ export function ExperimentCard({
       </div>
 
       <p className="mt-2 text-body font-medium text-ink">{experiment.hypothesis}</p>
-      <dl className="mt-2 space-y-1 text-caption text-ink-muted">
-        <div>
-          <dt className="inline text-ink-faint">{t('experiment.methodLabel')}</dt>
-          <dd className="inline">{experiment.method}</dd>
-        </div>
-        {experiment.successCriteria && (
-          <div>
-            <dt className="inline text-ink-faint">{t('experiment.criteriaLabel')}</dt>
-            <dd className="inline">{experiment.successCriteria}</dd>
-          </div>
-        )}
-        {(experiment.metric || experiment.actualValue) && (
-          <div>
-            <dt className="inline text-ink-faint">{t('experiments.outcome.metricValueLabel')}</dt>
-            <dd className="inline">
-              {experiment.metric}
-              {experiment.metric && experiment.actualValue ? ' = ' : ''}
-              {experiment.actualValue}
-            </dd>
-          </div>
-        )}
-        {experiment.result && (
-          <div>
-            <dt className="inline text-ink-faint">{t('experiment.resultLabel')}</dt>
-            <dd className="inline whitespace-pre-wrap">{experiment.result}</dd>
-          </div>
-        )}
-      </dl>
-
-      {(experiment.ifSupported || experiment.ifRefuted) && (
-        <div className="mt-2 rounded-btn bg-surface-2/60 px-2.5 py-2 text-caption">
-          <p className="text-ink-faint">{t('experiment.precommitHeading')}</p>
-          {experiment.ifSupported && (
-            <p className="mt-1 text-ink-muted">{t('experiment.ifSupportedLine', { text: experiment.ifSupported })}</p>
-          )}
-          {experiment.ifRefuted && (
-            <p className="mt-0.5 text-ink-muted">{t('experiment.ifRefutedLine', { text: experiment.ifRefuted })}</p>
-          )}
-        </div>
+      {experiment.successCriteria && (
+        <p className="mt-1.5 text-caption text-ink-muted">
+          <span className="text-ink-faint">{t('experiment.criteriaLabel')}</span>
+          {experiment.successCriteria}
+        </p>
       )}
+      {experiment.result && (
+        <p className="mt-1.5 whitespace-pre-wrap text-caption text-ink-muted">
+          <span className="text-ink-faint">{t('experiment.resultLabel')}</span>
+          {experiment.result}
+        </p>
+      )}
+
+      {/* 方法与预演分支折进 details：需要时展开，不需要时把版面让给其他卡。 */}
+      <details className="mt-2">
+        <summary className="min-h-8 cursor-pointer text-caption text-ink-faint hover:text-ink-secondary">
+          {t('experiment.moreDetail')}
+        </summary>
+        <dl className="mt-1 space-y-1 text-caption text-ink-muted">
+          <div>
+            <dt className="inline text-ink-faint">{t('experiment.methodLabel')}</dt>
+            <dd className="inline">{experiment.method}</dd>
+          </div>
+          {(experiment.metric || experiment.actualValue) && (
+            <div>
+              <dt className="inline text-ink-faint">{t('experiments.outcome.metricValueLabel')}</dt>
+              <dd className="inline">
+                {experiment.metric}
+                {experiment.metric && experiment.actualValue ? ' = ' : ''}
+                {experiment.actualValue}
+              </dd>
+            </div>
+          )}
+        </dl>
+
+        {(experiment.ifSupported || experiment.ifRefuted) && (
+          <div className="mt-2 rounded-btn bg-surface-2/60 px-2.5 py-2 text-caption">
+            <p className="text-ink-faint">{t('experiment.precommitHeading')}</p>
+            {experiment.ifSupported && (
+              <p className="mt-1 text-ink-muted">{t('experiment.ifSupportedLine', { text: experiment.ifSupported })}</p>
+            )}
+            {experiment.ifRefuted && (
+              <p className="mt-0.5 text-ink-muted">{t('experiment.ifRefutedLine', { text: experiment.ifRefuted })}</p>
+            )}
+          </div>
+        )}
+      </details>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-caption text-ink-muted">
         <label className="ml-auto flex items-center gap-1.5">

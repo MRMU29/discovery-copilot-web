@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { translate } from '@/lib/i18n'
+import { formatIssue } from './issue-text'
 
 /**
  * Prompt Relay 容错解析：外部 agent 粘贴回来的内容格式不可控（纯 JSON /
@@ -77,8 +78,7 @@ export function parseRelayResult<T>(raw: string, schema: z.ZodType<T>): RelayPar
   if (result.success) {
     return { ok: true, data: result.data }
   }
-  const issues = result.error.issues.map((issue) =>
-    translate('common.fieldIssue', { field: issue.path.join('.') || '(根)', message: issue.message }),
-  )
+  // 不把 zod 的英文内部文案抛给用户：按 code 翻成「缺什么 / 该填什么类型」。
+  const issues = result.error.issues.map((issue) => formatIssue(issue))
   return { ok: false, issues, raw }
 }

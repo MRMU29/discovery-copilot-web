@@ -106,3 +106,77 @@ describe('relay parse is prototype-safe', () => {
     expect(polluted.ok).toBe(true)
   })
 })
+
+describe('parseRelayResult — 报错文案可读性（D8）', () => {
+  const strict = z.object({
+    assumptions: z
+      .array(
+        z.object({
+          statement: z.string().min(5),
+          type: z.enum(['value', 'usability']),
+          rationale: z.string(),
+          suggestedImpact: z.number().int().min(1).max(5),
+        }),
+      )
+      .min(3),
+  })
+
+  function issuesOf(payload: unknown): string[] {
+    const result = parseRelayResult(JSON.stringify(payload), strict)
+    expect(result.ok).toBe(false)
+    return result.ok ? [] : result.issues
+  }
+
+  it('不再把 zod 的英文内部文案抛给用户', () => {
+    const issues = issuesOf({ assumptions: [{ statement: '够长了的一句话', type: 'value' }] })
+    const joined = issues.join('\n')
+    expect(joined).not.toContain('Invalid input')
+    expect(joined).not.toContain('received undefined')
+    expect(joined).not.toContain('Too small')
+    expect(joined).not.toContain('expected string')
+  })
+
+  it('缺字段提示「这一项应为…」，并带上字段路径', () => {
+    const issues = issuesOf({ assumptions: [{ statement: '够长了的一句话', type: 'value' }] })
+    expect(issues.some((line) => line.includes('assumptions.0.rationale') && line.includes('文字'))).toBe(true)
+    expect(issues.some((line) => line.includes('assumptions.0.suggestedImpact') && line.includes('数字'))).toBe(true)
+  })
+
+  it('数量不足时给出具体数字', () => {
+    const issues = issuesOf({
+      assumptions: [
+        { statement: '够长了的一句话', type: 'value', rationale: '理由', suggestedImpact: 3 },
+      ],
+    })
+    expect(issues.some((line) => line.includes('3'))).toBe(true)
+  })
+
+  it('枚举取值错误列出可选值', () => {
+    const issues = issuesOf({
+      assumptions: [
+        { statement: '够长了的一句话', type: 'nope', rationale: '理由', suggestedImpact: 3 },
+        { statement: '够长了的一句话', type: 'value', rationale: '理由', suggestedImpact: 3 },
+        { statement: '够长了的一句话', type: 'value', rationale: '理由', suggestedImpact: 3 },
+      ],
+    })
+    expect(issues.some((line) => line.includes('value') && line.includes('usability'))).toBe(true)
+  })
+
+  it('数值越界给出边界值', () => {
+    const issues = issuesOf({
+      assumptions: [
+        { statement: '够长了的一句话', type: 'value', rationale: '理由', suggestedImpact: 9 },
+        { statement: '够长了的一句话', type: 'value', rationale: '理由', suggestedImpact: 3 },
+        { statement: '够长了的一句话', type: 'value', rationale: '理由', suggestedImpact: 3 },
+      ],
+    })
+    expect(issues.some((line) => line.includes('5'))).toBe(true)
+  })
+
+  it('原文保留，可修改后重新解析', () => {
+    const raw = JSON.stringify({ assumptions: [] })
+    const result = parseRelayResult(raw, strict)
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.raw).toBe(raw)
+  })
+})

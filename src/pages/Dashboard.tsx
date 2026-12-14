@@ -80,7 +80,11 @@ function ProjectCard({
       >
         <span aria-hidden="true" className="dc-beam" />
         <Link to={projectPath(project.id)} className="block flex-1 p-4 sm:p-5">
-          <p className="text-subhead text-ink sm:text-card-title">{project.name}</p>
+          {/* 与描述同一把尺子：都折到 2 行。84 字项目名曾把卡片撑成 6 行，
+              同一排卡片底部按钮全部错位。完整名字留在 title 里。 */}
+          <p title={project.name} className="line-clamp-2 break-words text-subhead text-ink sm:text-card-title">
+            {project.name}
+          </p>
           {project.description && (
             <p className="mt-1.5 line-clamp-2 text-body-sm text-ink-muted">{project.description}</p>
           )}

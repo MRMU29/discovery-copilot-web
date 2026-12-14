@@ -152,14 +152,19 @@ function DraggableExperiment({ experiment, children }: { experiment: Experiment;
           : undefined
       }
     >
+      {/* 只有 ⠿ 字符时鼠标用户靠猜。加一道可见的抓取条（三个短横）+ 明确的
+          grab 光标，整条都是拖拽热区。 */}
       <button
         type="button"
         {...listeners}
         {...attributes}
         aria-label={t('experiments.board.dragHandle', { title: experiment.hypothesis })}
-        className="mb-1 flex min-h-11 w-full cursor-grab touch-none items-center justify-center rounded-btn text-caption text-ink-faint hover:bg-surface-2 active:cursor-grabbing sm:min-h-8"
+        title={t('experiments.board.dragHint')}
+        className="group mb-1 flex min-h-11 w-full cursor-grab touch-none items-center justify-center gap-1 rounded-btn text-ink-faint hover:bg-surface-2 active:cursor-grabbing sm:min-h-8"
       >
-        <span aria-hidden>⠿</span>
+        <span aria-hidden className="h-0.5 w-5 rounded-full bg-hairline-strong group-hover:bg-ink-faint" />
+        <span aria-hidden className="h-0.5 w-5 rounded-full bg-hairline-strong group-hover:bg-ink-faint" />
+        <span aria-hidden className="h-0.5 w-5 rounded-full bg-hairline-strong group-hover:bg-ink-faint" />
       </button>
       {children}
     </div>

@@ -9,16 +9,9 @@ import {
   YAxis,
 } from 'recharts'
 import { ASSUMPTION_TYPE_META, QUADRANT_META, STATUS_META } from '@/lib/assumption-meta'
+import { groupMatrixPoints, overlappingPointCount, type MatrixPoint } from '@/lib/matrix-points'
 import type { Assumption } from '@/schemas/entities'
 import { useT } from '@/lib/i18n'
-
-interface MatrixPoint {
-  x: number
-  y: number
-  /** Confidence complement — drives dot size (null confidence = 1 = largest). */
-  z: number
-  assumption: Assumption
-}
 
 const STATUS_COLOR: Record<Assumption['status'], string> = {
   open: 'var(--color-accent)',
@@ -41,19 +34,51 @@ interface DotProps {
 }
 
 function StatusDot({ cx, cy, payload, onSelect }: DotProps) {
+  const t = useT()
   if (typeof cx !== 'number' || typeof cy !== 'number' || !payload) return <g />
+  const r = dotRadius(payload.z)
+  const count = payload.group.length
   return (
-    <circle
-      cx={cx}
-      cy={cy}
-      r={dotRadius(payload.z)}
-      fill={STATUS_COLOR[payload.assumption.status]}
-      fillOpacity={0.8}
-      stroke="var(--color-canvas)"
-      strokeWidth={1}
+    <g
       className="cursor-pointer"
       onClick={() => onSelect?.(payload.assumption.id)}
-    />
+      role="button"
+      tabIndex={-1}
+    >
+      <circle
+        cx={cx}
+        cy={cy}
+        r={r}
+        fill={STATUS_COLOR[payload.assumption.status]}
+        fillOpacity={0.8}
+        stroke="var(--color-canvas)"
+        strokeWidth={1}
+      />
+      {count > 1 && (
+        <>
+          {/* 计数徽标贴在圆点右上角：14 条只画 5 个点时必须让人看出「这里是 3 条」。 */}
+          <circle
+            cx={cx + r * 0.78}
+            cy={cy - r * 0.78}
+            r={9}
+            fill="var(--color-surface-3)"
+            stroke="var(--color-hairline-strong)"
+            strokeWidth={1}
+          />
+          <text
+            x={cx + r * 0.78}
+            y={cy - r * 0.78}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontSize={10}
+            fill="var(--color-ink)"
+          >
+            {count}
+          </text>
+        </>
+      )}
+      <title>{t('matrix.overlapBadge', { count })}</title>
+    </g>
   )
 }
 
@@ -66,6 +91,7 @@ function MatrixTooltip({ active, payload }: { active?: boolean; payload?: Toolti
   const point = active ? payload?.[0]?.payload : undefined
   if (!point) return null
   const a = point.assumption
+  const count = point.group.length
   return (
     <div className="max-w-72 rounded-md border border-hairline-strong bg-surface-3 px-3 py-2 text-caption text-ink-secondary shadow-lg">
       <p className="text-ink">{a.statement}</p>
@@ -78,6 +104,9 @@ function MatrixTooltip({ active, payload }: { active?: boolean; payload?: Toolti
           score: a.priorityScore.toFixed(2),
         })}
       </p>
+      {count > 1 && (
+        <p className="mt-1 text-ink-faint">{t('matrix.overlapHint', { count })}</p>
+      )}
     </div>
   )
 }
@@ -97,16 +126,14 @@ export function PriorityMatrix({
   onSelectPoint?: (id: string) => void
 }) {
   const t = useT()
-  const points = useMemo<MatrixPoint[]>(
-    () => items.map((a) => ({ x: a.impact, y: a.risk, z: 1 - (a.confidence ?? 0), assumption: a })),
-    [items],
-  )
+  const points = useMemo<MatrixPoint[]>(() => groupMatrixPoints(items), [items])
+  const overlapping = useMemo(() => overlappingPointCount(points), [points])
 
   return (
     <div
       className="relative"
       role="img"
-      aria-label={t('matrix.aria', { count: points.length })}
+      aria-label={t('matrix.aria', { count: items.length })}
     >
       <ResponsiveContainer width="100%" height={340}>
         <ScatterChart margin={{ top: 24, right: 16, bottom: 8, left: 0 }}>
@@ -156,7 +183,13 @@ export function PriorityMatrix({
       </span>
 
       <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-caption leading-relaxed text-ink-faint">
+        {/* 优先分决定「下一步做什么」，但全产品只有设置里的营销文案提过公式。
+            这里直接摊在图上——不用跳页、不用心算。 */}
+        <span className="w-full tabular-nums text-ink-muted">{t('matrix.scoreFormula')}</span>
         <span className="w-full">{t('matrix.axisHint')}</span>
+        {overlapping > 0 && (
+          <span className="w-full">{t('matrix.overlapHint', { count: overlapping })}</span>
+        )}
         <span className="flex items-center gap-1">
           <span aria-hidden className="inline-block size-2.5 rounded-full bg-accent" />
           {t('matrix.legendOpen')}

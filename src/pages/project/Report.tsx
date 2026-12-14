@@ -153,8 +153,13 @@ export default function Report({ projectId }: { projectId: string }) {
       ) : (
         <section aria-label={t('report.listAria')} className="space-y-3">
           {reports.map((r) => (
-            <div key={r.id} className="rounded-lg border border-hairline bg-surface-1 p-4">
+            <div
+              key={r.id}
+              className="group relative rounded-lg border border-hairline bg-surface-1 p-4 transition-colors hover:border-hairline-strong hover:bg-surface-2/40"
+            >
               <div className="flex flex-wrap items-start justify-between gap-2">
+                {/* 整张卡片都可点：之前只有标题那几个字是热区，点空白处没反应。
+                    after 铺满整张卡承担点击，删除按钮抬到上层不被盖住。 */}
                 <button
                   type="button"
                   onClick={() => {
@@ -162,13 +167,15 @@ export default function Report({ projectId }: { projectId: string }) {
                     setNotice(null)
                     setError(null)
                   }}
-                  className="text-left text-card-title text-ink hover:text-accent-ink-hover"
+                  className="flex-1 text-left text-card-title text-ink after:absolute after:inset-0 after:content-[''] hover:text-accent-ink-hover"
                 >
                   {r.title}
                 </button>
-                <Button variant="ghost" onClick={() => void handleDelete(r)}>
-                  {t('common.delete')}
-                </Button>
+                <div className="relative z-10">
+                  <Button variant="ghost" onClick={() => void handleDelete(r)}>
+                    {t('common.delete')}
+                  </Button>
+                </div>
               </div>
               <p className="mt-1 text-caption text-ink-muted">{reportMetaLine(r)}</p>
               {r.generatedSections.length > 0 && (
