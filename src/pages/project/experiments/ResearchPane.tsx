@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { inputClass } from '@/components/ui/field'
-import { createProvider as createAiProvider, getSessionKey } from '@/ai'
 import { useT } from '@/lib/i18n'
 import { RESEARCH_SOURCE_MAX, type Experiment, type ResearchSource } from '@/schemas/entities'
-import { resolveDefaultProvider } from '@/services/ai-providers'
+import {
+  createProviderForRow,
+  hasProviderSessionKey,
+  resolveDefaultProvider,
+} from '@/services/ai-providers'
 import {
   addResearchSource,
   applyResearchSummary,
@@ -12,7 +15,7 @@ import {
   removeResearchSource,
   summarizeResearchSource,
 } from '@/services/research'
-import { confirmAction } from '@/lib/confirm'
+import { confirmAction } from '@/components/ui/confirm'
 import { safeExternalUrl } from '@/lib/url'
 
 /**
@@ -90,11 +93,11 @@ export function ResearchPane({ experiment }: { experiment: Experiment }) {
         setError(t('research.needProvider'))
         return
       }
-      if (!getSessionKey(row.id)) {
+      if (!hasProviderSessionKey(row.id)) {
         setError(t('research.needKey'))
         return
       }
-      const provider = createAiProvider(row, { getApiKey: () => getSessionKey(row.id) })
+      const provider = createProviderForRow(row)
       const result = await summarizeResearchSource(provider, source, { projectId: experiment.projectId })
       await applyResearchSummary(experiment, source.id, result.data)
     } catch (err) {

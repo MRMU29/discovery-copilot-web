@@ -1,14 +1,7 @@
 import { useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
-import {
-  createProvider as createAiProvider,
-  estimateCostUsd,
-  estimateMessagesTokens,
-  getSessionKey,
-} from '@/ai'
-import { resolvePricing } from '@/ai/pricing'
-import { buildExperimentPrompt } from '@/ai/prompts/builders'
-import { DEFAULT_PROMPT_OPTIONS, type PromptOptions } from '@/ai/prompts/options'
+import { useOnboarding } from '@/app/hooks/useOnboarding'
+import { DEFAULT_PROMPT_OPTIONS, type PromptOptions } from '@/services/ai-gateway'
+import { createProviderForRow } from '@/services/ai-providers'
 import { AIReviewActions } from '@/components/ai/AIReviewActions'
 import { AiProviderPicker } from '@/components/ai/AiProviderPicker'
 import { BudgetNotice, ErrorLine, RouteBanner, RunStatus } from '@/components/ai/AiDialogParts'
@@ -24,11 +17,13 @@ import { ASSUMPTION_TYPE_META } from '@/lib/assumption-meta'
 import type { Assumption } from '@/schemas/entities'
 import {
   applySuggestedExperiments,
+  buildExperimentPrompt,
+  estimateExperimentRun,
   experimentSuggestionSchema,
   suggestExperiments,
   type SuggestedExperiment,
 } from '@/services/experiment-ai'
-import { getOnboarding, markOnboardingDone } from '@/services/onboarding'
+import { markOnboardingDone } from '@/services/onboarding'
 import { useT } from '@/lib/i18n'
 import { inputClass } from '@/components/ui/field'
 
@@ -73,18 +68,31 @@ export function AIExperimentDialog({
   const route = resolveAiRoute(provider.aiMode, provider.providers.length > 0)
   const selected = provider.selected
   const assumption = assumptions.find((a) => a.id === assumptionId) ?? null
-  const onboarding = useLiveQuery(() => getOnboarding(), [])
+  const onboarding = useOnboarding()
   const hintsHighlighted = onboarding !== undefined && !onboarding.fieldHints
 
   async function handleSuggest(budgetConfirmed = false) {
     if (!assumption || !selected || !provider.ensureKey()) return
     // §6.4 请求前预估（输入侧）：假设块 + 背景，按内置参考价折算。
-    const pricing = resolvePricing(selected.model)
-    const inputTokens = estimateMessagesTokens([{ content: `${assumption.statement}\n${context}` }])
+    const estimate = estimateExperimentRun(
+      {
+        projectName,
+        assumption: {
+          statement: assumption.statement,
+          type: assumption.type,
+          impact: assumption.impact,
+          risk: assumption.risk,
+          confidence: assumption.confidence,
+        },
+        context,
+      },
+      promptOptions,
+      selected.model,
+    )
     await run({
-      estimate: { inputTokens, usd: pricing ? estimateCostUsd(inputTokens, 2048, pricing) : null },
+      estimate,
       execute: (signal) =>
-        suggestExperiments(createAiProvider(selected, { getApiKey: () => getSessionKey(selected.id) }), {
+        suggestExperiments(createProviderForRow(selected), {
           projectId,
           projectName,
           assumption: {

@@ -346,3 +346,8 @@ export async function repairHealthIssue(issue: HealthIssue): Promise<void> {
       throw new DomainError('INVALID_INPUT', '未知的问题类型')
   }
 }
+
+/** Stable list key: one row can carry several broken links (different fields). */
+export function issueKey(issue: HealthIssue): string {
+  return `${issue.kind}|${issue.table}|${issue.entityId}|${issue.detail?.field ?? ''}|${issue.detail?.refId ?? ''}`
+}

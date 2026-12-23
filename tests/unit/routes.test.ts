@@ -7,7 +7,7 @@ import {
   SETTINGS_PATHS,
   projectPath,
   resolveSection,
-} from '@/app/nav'
+} from '@/lib/routes'
 
 describe('resolveSection — §3.1 section 回退', () => {
   it('keeps every valid section', () => {

@@ -13,8 +13,11 @@ vi.mock('@/services/research', () => ({
   summarizeResearchSource: vi.fn(),
   canAddSource: () => true,
 }))
-vi.mock('@/services/ai-providers', () => ({ resolveDefaultProvider: vi.fn(async () => null) }))
-vi.mock('@/ai', () => ({ createProvider: vi.fn(), getSessionKey: () => null }))
+vi.mock('@/services/ai-providers', () => ({
+  resolveDefaultProvider: vi.fn(async () => null),
+  hasProviderSessionKey: vi.fn(() => false),
+  createProviderForRow: vi.fn(),
+}))
 
 afterEach(cleanup)
 

@@ -24,11 +24,7 @@ export {
 } from './session'
 export { AIError, classifyAIError, userMessage } from './errors'
 export type { AIErrorCode } from './errors'
-export { assertWithinBudget } from './budget'
 export { resolvePricing, PRICING_VERSION } from './pricing'
-export { getMonthUsage, recordAiRequest, summarizeUsage } from './usage'
-export { runAi } from './run'
-export type { RunAiOptions } from './run'
 export type {
   AIProvider,
   BudgetGuard,

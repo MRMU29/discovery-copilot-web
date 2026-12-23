@@ -1,4 +1,4 @@
-import type { Dict } from '../index'
+import type { Dict } from '../types'
 
 /** 日本語 (ja) — 用語対応表は zh-Hans.ts のファイル先頭を参照。 */
 export const ja: Dict = {

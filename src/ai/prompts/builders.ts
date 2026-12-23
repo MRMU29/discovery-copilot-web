@@ -1,5 +1,4 @@
-import { getLocale, type Locale } from '@/lib/i18n'
-import { zhHans } from '@/lib/i18n/dictionaries/zh-Hans'
+import { getBaseDictionary, getLocale, type Locale } from '@/lib/i18n'
 import {
   DESIGN_EXPERIMENTS_PROMPT_V4,
   SUMMARIZE_SOURCE_PROMPT,
@@ -132,7 +131,7 @@ export function buildExperimentPrompt(
   const a = input.assumption
   const lines = [
     `假设陈述：${a.statement}`,
-    `风险类别：${a.type}（${(zhHans as Record<string, string>)[`assumption.type.${a.type}`] ?? a.type}）`,
+    `风险类别：${a.type}（${getBaseDictionary()[`assumption.type.${a.type}`] ?? a.type}）`,
     `影响 ${a.impact} / 风险 ${a.risk} / 信心 ${a.confidence === null ? '未评估' : `${Math.round(a.confidence * 100)}%`}`,
   ]
   const parts = []

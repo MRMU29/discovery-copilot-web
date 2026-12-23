@@ -1,5 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { zhHans } from './dictionaries/zh-Hans'
+import type { Dict } from './types'
+
+export type { Dict } from './types'
 
 /**
  * Lightweight i18n (zero-dependency decision): flat dictionaries, a module
@@ -12,8 +15,6 @@ import { zhHans } from './dictionaries/zh-Hans'
 
 export const LOCALES = ['zh-Hans', 'zh-Hant', 'en', 'ja', 'ko', 'ru', 'de', 'fr'] as const
 export type Locale = (typeof LOCALES)[number]
-
-export type Dict = typeof zhHans
 
 /** Native names — always shown in their own language, never translated. */
 export const LOCALE_LABELS: Record<Locale, string> = {
@@ -117,6 +118,16 @@ function subscribe(listener: () => void): () => void {
   return () => {
     listeners.delete(listener)
   }
+}
+
+/**
+ * Controlled read access to the base (zh-Hans) dictionary for non-UI modules
+ * that need specific label keys (prompt builder / export / batch parser)
+ * without deep-importing `dictionaries/` (arch rule: only `src/lib/i18n/**`
+ * may touch dictionary files). Read-only by convention — never mutate.
+ */
+export function getBaseDictionary(): Record<string, string> {
+  return zhHans as unknown as Record<string, string>
 }
 
 /** {name} interpolation; unknown params are left untouched. */

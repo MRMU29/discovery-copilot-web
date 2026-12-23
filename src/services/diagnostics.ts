@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { db } from '@/db/db'
-import { storageEstimate } from '@/db/quota'
+import { storageEstimate } from '@/lib/storage-quota'
+import { aiRequestsRepo } from '@/db/repositories'
 import { nowIso } from '@/lib/clock'
 import { DCOPILT_FORMAT_VERSION } from './backup'
 
@@ -50,7 +51,7 @@ const AI_REQUEST_WINDOW = 50
 
 export async function buildDiagnosticReport(): Promise<DiagnosticReport> {
   const [requests, providers, quota] = await Promise.all([
-    db.ai_requests.orderBy('createdAt').reverse().limit(AI_REQUEST_WINDOW).toArray(),
+    aiRequestsRepo.recent(AI_REQUEST_WINDOW),
     db.ai_providers.toArray(),
     storageEstimate(),
   ])

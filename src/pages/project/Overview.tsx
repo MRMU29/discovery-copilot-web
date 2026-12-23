@@ -1,34 +1,14 @@
 import { Link } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { reportsRepo } from '@/db/repositories'
+import { useProjectOverview } from '@/app/hooks/useProjectWorkspace'
 import { EmptyState, PageSkeleton } from '@/components/common/states'
 import { NextActions } from '@/components/project/NextActions'
-import { projectPath } from '@/app/nav'
+import { projectPath } from '@/lib/routes'
 import { buildNextActions } from '@/lib/next-actions'
-import { staleDays } from '@/lib/staleness'
 import { useT } from '@/lib/i18n'
-import { listAssumptionsByProject } from '@/services/assumptions'
-import { listDecisionsByProject } from '@/services/decisions'
-import { listExperimentsByProject } from '@/services/experiments'
-import { listOstNodesByProject } from '@/services/ost'
-import { discoveryHealth } from '@/lib/discovery-health'
 
 export default function Overview({ projectId }: { projectId: string }) {
   const t = useT()
-  const data = useLiveQuery(async () => {
-    const [assumptions, experiments, decisions, nodes, reports] = await Promise.all([
-      listAssumptionsByProject(projectId),
-      listExperimentsByProject(projectId),
-      listDecisionsByProject(projectId),
-      // 健康度要看机会下的方案数，所以取节点本身而不是 count。
-      listOstNodesByProject(projectId),
-      reportsRepo.countByProject(projectId),
-    ])
-    const now = new Date()
-    const staleExperimentCount = experiments.filter((e) => staleDays(e, now) !== null).length
-    const health = discoveryHealth({ assumptions, experiments, nodes, decisions })
-    return { assumptions, experiments, decisions, nodes, ost: nodes.length, reports, staleExperimentCount, health }
-  }, [projectId])
+  const data = useProjectOverview(projectId)
 
   if (data === undefined) return <PageSkeleton />
 

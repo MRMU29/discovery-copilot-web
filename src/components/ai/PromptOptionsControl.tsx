@@ -3,7 +3,7 @@ import {
   PROMPT_DETAILS,
   PROMPT_TONES,
   type PromptOptions,
-} from '@/ai/prompts/options'
+} from '@/services/ai-gateway'
 
 /**
  * The only prompt knobs the product exposes (§v0.2.4): tone and detail.

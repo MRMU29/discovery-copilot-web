@@ -15,7 +15,7 @@ import {
 } from '@/lib/report-export'
 import type { Report } from '@/schemas/entities'
 import { deleteReport, updateReport } from '@/services/reports'
-import { confirmAction } from '@/lib/confirm'
+import { confirmAction } from '@/components/ui/confirm'
 import { useT } from '@/lib/i18n'
 
 interface ReportDetailProps {

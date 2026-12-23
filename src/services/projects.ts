@@ -1,6 +1,14 @@
 import type { z } from 'zod'
 import { db } from '@/db/db'
-import { deleteProjectChildren, projectsRepo } from '@/db/repositories'
+import {
+  assumptionsRepo,
+  decisionsRepo,
+  experimentsRepo,
+  ostRepo,
+  projectsRepo,
+  reportsRepo,
+  scoreEventsRepo,
+} from '@/db/repositories'
 import { nowIso } from '@/lib/clock'
 import { DomainError } from '@/lib/errors'
 import { CAPS, RETENTION_MS } from '@/lib/limits'
@@ -85,6 +93,27 @@ export async function listActiveProjects(): Promise<Project[]> {
 export async function listDeletedProjects(): Promise<Project[]> {
   const rows = await projectsRepo.all()
   return rows.filter((r) => r.deletedAt != null).map((r) => projectSchema.parse(r))
+}
+
+/**
+ * Cascades one project's child rows. Joins the caller's rw transaction when
+ * one is open (deleteProjectCascade / import overwrite own the outer scope).
+ */
+export async function deleteProjectChildren(projectId: string): Promise<void> {
+  await db.transaction(
+    'rw',
+    [db.assumptions, db.experiments, db.ost_nodes, db.reports, db.decisions, db.score_events],
+    async () => {
+      await Promise.all([
+        assumptionsRepo.deleteByProject(projectId),
+        experimentsRepo.deleteByProject(projectId),
+        ostRepo.deleteByProject(projectId),
+        reportsRepo.deleteByProject(projectId),
+        decisionsRepo.deleteByProject(projectId),
+        scoreEventsRepo.deleteByProject(projectId),
+      ])
+    },
+  )
 }
 
 /** Hard delete with full cascade; caller decides when (purge sweep or explicit UI action). */

@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useSettings } from '@/app/hooks/useSettings'
 import type { ThemePref } from '@/lib/theme'
 import { LOCALES, LOCALE_LABELS, useT, type Locale } from '@/lib/i18n'
-import { getSettings, updateSettings } from '@/services/settings'
+import { updateSettings } from '@/services/settings'
 
 const THEME_OPTIONS: { value: ThemePref; labelKey: string; descKey: string }[] = [
   {
@@ -25,7 +25,7 @@ const THEME_OPTIONS: { value: ThemePref; labelKey: string; descKey: string }[] =
 /** 设置页「外观」：主题三选 + 界面语言八选（即改即存，随 settings.liveQuery 即时生效）。 */
 export default function Appearance() {
   const t = useT()
-  const settings = useLiveQuery(() => getSettings(), [])
+  const settings = useSettings()
   const [error, setError] = useState<string | null>(null)
 
   async function handleTheme(theme: ThemePref) {

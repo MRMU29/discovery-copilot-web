@@ -1,15 +1,13 @@
 import { useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useSearchParams } from 'react-router-dom'
+import { useAssumptions, useExperiments, useOstNodes } from '@/app/hooks/useProjectWorkspace'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { EmptyState, PageSkeleton } from '@/components/common/states'
 import type { OstNode } from '@/schemas/entities'
-import { listAssumptionsByProject } from '@/services/assumptions'
-import { listExperimentsByProject } from '@/services/experiments'
-import { deleteOstNode, listOstNodesByProject, moveOstNode } from '@/services/ost'
+import { deleteOstNode, moveOstNode } from '@/services/ost'
 import { descendantIds, ostTableRows, tidyLayout, type OstTableSort } from './ost/ost-meta'
-import { confirmAction } from '@/lib/confirm'
+import { confirmAction } from '@/components/ui/confirm'
 import { useT } from '@/lib/i18n'
 import { OstCanvas } from './ost/OstCanvas'
 import { OstNodeForm } from './ost/OstNodeForm'
@@ -18,9 +16,9 @@ type View = 'tree' | 'table'
 
 export default function Ost({ projectId }: { projectId: string }) {
   const t = useT()
-  const nodes = useLiveQuery(() => listOstNodesByProject(projectId), [projectId])
-  const assumptions = useLiveQuery(() => listAssumptionsByProject(projectId), [projectId])
-  const experiments = useLiveQuery(() => listExperimentsByProject(projectId), [projectId])
+  const nodes = useOstNodes(projectId)
+  const assumptions = useAssumptions(projectId)
+  const experiments = useExperiments(projectId)
   const [searchParams, setSearchParams] = useSearchParams()
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<OstNode | null>(null)

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useSearchParams } from 'react-router-dom'
+import { useProject } from '@/app/hooks/useProjects'
+import { useAssumptions, useExperiments } from '@/app/hooks/useProjectWorkspace'
 import { Button } from '@/components/ui/Button'
 import { LiquidButton } from '@/components/ui/LiquidButton'
 import { Dialog } from '@/components/ui/Dialog'
@@ -18,9 +19,7 @@ import {
 import { ASSUMPTION_TYPE_META } from '@/lib/assumption-meta'
 import { EVIDENCE_STRENGTH_META, EVIDENCE_TYPE_META } from './experiments/experiment-meta'
 import { strongestEvidenceByAssumption } from '@/lib/evidence-signal'
-import { getProject } from '@/services/projects'
-import { listAssumptionsByProject, updateAssumption } from '@/services/assumptions'
-import { listExperimentsByProject } from '@/services/experiments'
+import { updateAssumption } from '@/services/assumptions'
 import { AIIdentifyDialog } from './assumptions/AIIdentifyDialog'
 import { AssumptionCard } from './assumptions/AssumptionCard'
 import { AssumptionForm } from './assumptions/AssumptionForm'
@@ -33,16 +32,9 @@ type OutcomeSummary = { supported: number; refuted: number; inconclusive: number
 
 export default function Assumptions({ projectId }: { projectId: string }) {
   const t = useT()
-  const assumptions = useLiveQuery(() => listAssumptionsByProject(projectId), [projectId])
-  const experiments = useLiveQuery(() => listExperimentsByProject(projectId), [projectId])
-  const project = useLiveQuery(async () => {
-    try {
-      const p = await getProject(projectId)
-      return p ? { name: p.name, description: p.description } : null
-    } catch {
-      return null
-    }
-  }, [projectId])
+  const assumptions = useAssumptions(projectId)
+  const experiments = useExperiments(projectId)
+  const project = useProject(projectId)
   const [searchParams, setSearchParams] = useSearchParams()
   const [formOpenState, setFormOpenState] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)

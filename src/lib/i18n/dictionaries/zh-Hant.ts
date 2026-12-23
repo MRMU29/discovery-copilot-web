@@ -1,4 +1,4 @@
-import type { Dict } from '../index'
+import type { Dict } from '../types'
 
 /** 繁體中文（zh-Hant）——術語與 zh-Hans 對照表見 zh-Hans.ts 文件頭。 */
 export const zhHant: Dict = {

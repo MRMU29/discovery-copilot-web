@@ -1,8 +1,7 @@
 import { Button } from '@/components/ui/Button'
 import { formatWhen } from '@/lib/report-export'
 import { useT } from '@/lib/i18n'
-import type { HealthIssue, HealthReport } from '@/services/health'
-import { issueKey } from './issue-key'
+import { issueKey, type HealthIssue, type HealthReport } from '@/services/health'
 
 const HEALTH_KIND_KEYS: Record<HealthIssue['kind'], string> = {
   orphan: 'health.kind.orphan',

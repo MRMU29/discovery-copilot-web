@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { QUOTA_WARN_BYTES, requestPersistent, storageEstimate } from '@/db/quota'
+import { QUOTA_WARN_BYTES, requestPersistent, storageEstimate } from '@/lib/storage-quota'
 
 const MB = 1024 * 1024
 

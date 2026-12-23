@@ -1,4 +1,4 @@
-import type { Dict } from '../index'
+import type { Dict } from '../types'
 
 /** 한국어 (ko) — 용어 대조표는 zh-Hans.ts 파일 머리글을 참고. */
 export const ko: Dict = {

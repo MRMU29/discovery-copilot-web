@@ -1,16 +1,13 @@
 import { useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useSearchParams } from 'react-router-dom'
+import { useProject } from '@/app/hooks/useProjects'
+import { useAssumptions, useExperimentBoard } from '@/app/hooks/useProjectWorkspace'
 import { Button } from '@/components/ui/Button'
 import { LiquidButton } from '@/components/ui/LiquidButton'
 import { Dialog } from '@/components/ui/Dialog'
 import { EmptyState, PageSkeleton } from '@/components/common/states'
 import { useT } from '@/lib/i18n'
 import type { Experiment } from '@/schemas/entities'
-import { listAssumptionsByProject } from '@/services/assumptions'
-import { getProject } from '@/services/projects'
-import { staleDays } from '@/lib/staleness'
-import { listExperimentsByProject } from '@/services/experiments'
 import { AIExperimentDialog } from './experiments/AIExperimentDialog'
 import { ExperimentBoard } from './experiments/ExperimentBoard'
 import { ExperimentCard } from './experiments/ExperimentCard'
@@ -21,27 +18,11 @@ type View = 'board' | 'list'
 export default function Experiments({ projectId }: { projectId: string }) {
   const t = useT()
   // 停滞天数在查询里算一次（渲染期取时间会破坏 purity 规则）。
-  const board = useLiveQuery(async () => {
-    const rows = await listExperimentsByProject(projectId)
-    const now = new Date()
-    const stale = new Map<string, number>()
-    for (const row of rows) {
-      const days = staleDays(row, now)
-      if (days !== null) stale.set(row.id, days)
-    }
-    return { rows, stale }
-  }, [projectId])
+  const board = useExperimentBoard(projectId)
   const experiments = board?.rows
   const staleById = board?.stale
-  const assumptions = useLiveQuery(() => listAssumptionsByProject(projectId), [projectId])
-  const project = useLiveQuery(async () => {
-    try {
-      const p = await getProject(projectId)
-      return p ? { name: p.name } : null
-    } catch {
-      return null
-    }
-  }, [projectId])
+  const assumptions = useAssumptions(projectId)
+  const project = useProject(projectId)
   const [formOpen, setFormOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)

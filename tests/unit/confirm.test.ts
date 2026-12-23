@@ -5,7 +5,7 @@ import {
   getPendingConfirm,
   settleConfirm,
   subscribeConfirm,
-} from '@/lib/confirm'
+} from '@/components/ui/confirm'
 
 const cleanups: (() => void)[] = []
 afterEach(() => {

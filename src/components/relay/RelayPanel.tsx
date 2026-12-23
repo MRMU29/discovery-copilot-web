@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { z } from 'zod'
-import { parseRelayResult } from '@/ai/relay/parse'
+import { parseRelayResponse } from '@/services/ai-gateway'
 import { Button } from '@/components/ui/Button'
 import { BotIcon, ClipboardIcon, CopyIcon } from '@/components/ui/icons'
 import { downloadFile } from '@/lib/download'
@@ -110,7 +110,7 @@ export function RelayPanel<T>({
 
   function handleParse() {
     setError(null)
-    const result = parseRelayResult(raw, schema)
+    const result = parseRelayResponse(raw, schema)
     if (result.ok) {
       // 首次成功完成 Relay 循环 → 操作引导永不再打扰（失败不算完成）。
       void markOnboardingDone('promptRelay').catch(() => undefined)

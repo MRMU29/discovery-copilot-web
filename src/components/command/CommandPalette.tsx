@@ -1,13 +1,11 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useAllAssumptions, useActiveProjects } from '@/app/hooks/useProjects'
 import { Dialog } from '@/components/ui/Dialog'
-import { projectPath } from '@/app/nav'
+import { projectPath } from '@/lib/routes'
 import { downloadFile } from '@/lib/download'
 import { nowIso } from '@/lib/clock'
 import { useT } from '@/lib/i18n'
-import { listActiveProjects } from '@/services/projects'
-import { listAllAssumptions } from '@/services/assumptions'
 import { buildDcopilotFile, dcopilotFileName } from '@/services/backup'
 import { updateSettings } from '@/services/settings'
 import { inputBare } from '@/components/ui/field'
@@ -49,8 +47,8 @@ export function CommandPalette({
   const [mark, setMark] = useState<{ top: number; height: number; instant: boolean } | null>(null)
   const lastCount = useRef<number | null>(null)
 
-  const projectRows = useLiveQuery(() => listActiveProjects(), [])
-  const assumptionRows = useLiveQuery(() => listAllAssumptions(), [])
+  const projectRows = useActiveProjects()
+  const assumptionRows = useAllAssumptions()
   const projectId = /^\/project\/([^/]+)/.exec(location.pathname)?.[1] ?? null
 
   const items = useMemo<PaletteItem[]>(() => {

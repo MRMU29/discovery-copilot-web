@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AIError } from '@/ai'
+import { AIError } from '@/services/ai-gateway'
 import { useT } from '@/lib/i18n'
 
 export interface AiEstimate {

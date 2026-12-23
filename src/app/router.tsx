@@ -1,7 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { Navigate, RouterProvider, createBrowserRouter } from 'react-router-dom'
 import AppShell from '@/components/layout/AppShell'
-import ProjectPage from '@/components/layout/ProjectPage'
+import ProjectRoute from '@/pages/project/ProjectRoute'
 import SettingsLayout from '@/components/layout/SettingsLayout'
 
 const Dashboard = lazy(() => import('@/pages/Dashboard'))
@@ -45,7 +45,7 @@ const devRoutes = import.meta.env.DEV
 
 /**
  * §3.1 contract: /project/:projectId/<section> flat children, ≤3 segments;
- * unknown section renders overview in place (ProjectPage handles it).
+ * unknown section renders overview in place (ProjectRoute handles it).
  */
 const router = createBrowserRouter([
   ...devRoutes,
@@ -54,7 +54,7 @@ const router = createBrowserRouter([
     element: <AppShell />,
     children: [
       { index: true, element: <Dashboard /> },
-      { path: 'project/:projectId/:section?', element: <ProjectPage /> },
+      { path: 'project/:projectId/:section?', element: <ProjectRoute /> },
       {
         path: 'settings',
         element: <SettingsLayout />,

@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { PageSkeleton } from '@/components/common/states'
-import { SETTINGS_LABELS, SETTINGS_NAV, SETTINGS_PATHS } from '@/app/nav'
+import { SETTINGS_LABELS, SETTINGS_NAV, SETTINGS_PATHS } from '@/lib/routes'
 import { useT } from '@/lib/i18n'
 
 /** Settings chrome: horizontal section tabs (global navigation lives in AppShell's left rail / mobile drawer). */

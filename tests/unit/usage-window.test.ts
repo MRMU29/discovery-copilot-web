@@ -6,7 +6,7 @@ import {
   usageSinceIso,
   usageWindow,
   USAGE_CSV_COLUMNS,
-} from '@/ai/usage'
+} from '@/ai/usage-stats'
 
 function row(overrides: Partial<AiRequest> = {}): AiRequest {
   return {

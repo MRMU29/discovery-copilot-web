@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { EVIDENCE_STRENGTHS, EVIDENCE_TYPES, type Assumption, type Experiment } from '@/schemas/entities'
 import { deleteExperiment, updateExperiment } from '@/services/experiments'
-import { confirmAction } from '@/lib/confirm'
+import { confirmAction } from '@/components/ui/confirm'
 import { useT } from '@/lib/i18n'
 import {
   EVIDENCE_STRENGTH_META,

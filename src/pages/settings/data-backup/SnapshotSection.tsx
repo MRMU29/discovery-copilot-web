@@ -1,4 +1,4 @@
-import { SNAPSHOT_BUDGET_BYTES, SNAPSHOT_KEEP } from '@/db/repositories'
+import { SNAPSHOT_BUDGET_BYTES, SNAPSHOT_KEEP } from '@/services/backup/snapshot'
 import { Button } from '@/components/ui/Button'
 import { formatWhen } from '@/lib/report-export'
 import { useT } from '@/lib/i18n'

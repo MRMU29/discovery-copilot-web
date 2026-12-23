@@ -1,5 +1,6 @@
 import { db } from './db'
 import type {
+  AiRequest,
   Assumption,
   Decision,
   Experiment,
@@ -52,6 +53,9 @@ export const assumptionsRepo = {
   byProject(projectId: string) {
     return db.assumptions.where('projectId').equals(projectId).toArray()
   },
+  deleteByProject(projectId: string) {
+    return db.assumptions.where('projectId').equals(projectId).delete()
+  },
   /** Bulk unlink: experiment.assumptionId → null (referential cleanup on assumption delete). */
   unlinkAssumption(assumptionId: string) {
     return db.experiments.where('assumptionId').equals(assumptionId).modify({ assumptionId: null })
@@ -73,6 +77,9 @@ export const experimentsRepo = {
   },
   byProject(projectId: string) {
     return db.experiments.where('projectId').equals(projectId).toArray()
+  },
+  deleteByProject(projectId: string) {
+    return db.experiments.where('projectId').equals(projectId).delete()
   },
   byAssumption(assumptionId: string) {
     return db.experiments.where('assumptionId').equals(assumptionId).toArray()
@@ -101,6 +108,9 @@ export const ostRepo = {
   },
   byProject(projectId: string) {
     return db.ost_nodes.where('projectId').equals(projectId).toArray()
+  },
+  deleteByProject(projectId: string) {
+    return db.ost_nodes.where('projectId').equals(projectId).delete()
   },
   unlinkAssumption(assumptionId: string) {
     return db.ost_nodes
@@ -132,6 +142,9 @@ export const reportsRepo = {
   byProject(projectId: string) {
     return db.reports.where('projectId').equals(projectId).toArray()
   },
+  deleteByProject(projectId: string) {
+    return db.reports.where('projectId').equals(projectId).delete()
+  },
 }
 
 export const decisionsRepo = {
@@ -146,6 +159,9 @@ export const decisionsRepo = {
   },
   byProject(projectId: string) {
     return db.decisions.where('projectId').equals(projectId).toArray()
+  },
+  deleteByProject(projectId: string) {
+    return db.decisions.where('projectId').equals(projectId).delete()
   },
   countByProject(projectId: string) {
     return db.decisions.where('projectId').equals(projectId).count()
@@ -162,6 +178,28 @@ export const scoreEventsRepo = {
   deleteByAssumption(assumptionId: string) {
     return db.score_events.where('assumptionId').equals(assumptionId).delete()
   },
+  deleteByProject(projectId: string) {
+    return db.score_events.where('projectId').equals(projectId).delete()
+  },
+}
+
+/** AI usage ledger table — plain CRUD; retention/monthly policy lives in services/ai-usage. */
+export const aiRequestsRepo = {
+  add(row: Omit<AiRequest, 'id'>) {
+    return db.ai_requests.add(row)
+  },
+  byMonthPrefix(ym: string) {
+    return db.ai_requests.where('createdAt').startsWith(ym).toArray()
+  },
+  belowCreatedAt(iso: string) {
+    return db.ai_requests.where('createdAt').below(iso).delete()
+  },
+  sinceCreatedAt(iso: string) {
+    return db.ai_requests.where('createdAt').aboveOrEqual(iso).toArray()
+  },
+  recent(limit: number) {
+    return db.ai_requests.orderBy('createdAt').reverse().limit(limit).toArray()
+  },
 }
 
 export const settingsRepo = {
@@ -174,21 +212,9 @@ export const settingsRepo = {
 }
 
 /**
- * §7.6 local snapshots (pre-overwrite-import safety net).
- *
- * Count *and* size are capped: 3 × the 20 MB import ceiling would be 60 MB,
- * above the 50 MB quota warning line. The newest snapshot is always kept, then
- * older ones are kept while both the count and the byte budget allow.
+ * §7.6 local snapshots — table-level CRUD only. Retention policy (count/byte
+ * budget, newest-always-kept) lives in `services/backup/snapshot.ts`.
  */
-export const SNAPSHOT_KEEP = 3
-export const SNAPSHOT_BUDGET_BYTES = 24 * 1024 * 1024
-
-/** UTF-8 bytes of a payload — matches the "≤20 MB" import wording. */
-function payloadBytes(payload: string): number {
-  return new TextEncoder().encode(payload).byteLength
-}
-
-/** §7.6 local snapshots (pre-overwrite-import safety net, latest 3 kept). */
 export const snapshotsRepo = {
   put(row: Snapshot) {
     return db.snapshots.put(row)
@@ -196,34 +222,13 @@ export const snapshotsRepo = {
   list(limit = 10) {
     return db.snapshots.orderBy('createdAt').reverse().limit(limit).toArray()
   },
+  allNewestFirst() {
+    return db.snapshots.orderBy('createdAt').reverse().toArray()
+  },
   delete(id: string) {
     return db.snapshots.delete(id)
   },
-  /** Returns the ids it deleted, so callers can tell the user what was pruned. */
-  async prune(keep = SNAPSHOT_KEEP, maxBytes = SNAPSHOT_BUDGET_BYTES): Promise<string[]> {
-    const rows = await db.snapshots.orderBy('createdAt').reverse().toArray()
-    const doomed: string[] = []
-    let keptBytes = 0
-    rows.forEach((row, index) => {
-      const size = payloadBytes(row.payload)
-      // The newest row is always kept; older rows must fit both budgets.
-      const fits = index === 0 || (index < keep && keptBytes + size <= maxBytes)
-      if (fits) keptBytes += size
-      else doomed.push(row.id)
-    })
-    if (doomed.length > 0) await db.snapshots.bulkDelete(doomed)
-    return doomed
+  bulkDelete(ids: string[]) {
+    return db.snapshots.bulkDelete(ids)
   },
-}
-
-/** Cascades one project's child rows. Caller owns the transaction. */
-export async function deleteProjectChildren(projectId: string): Promise<void> {
-  await Promise.all([
-    db.assumptions.where('projectId').equals(projectId).delete(),
-    db.experiments.where('projectId').equals(projectId).delete(),
-    db.ost_nodes.where('projectId').equals(projectId).delete(),
-    db.reports.where('projectId').equals(projectId).delete(),
-    db.decisions.where('projectId').equals(projectId).delete(),
-    db.score_events.where('projectId').equals(projectId).delete(),
-  ])
 }

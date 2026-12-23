@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { getMonthUsage, listUsageSince, summarizeUsage } from '@/ai/usage'
+import { summarizeUsage } from '@/ai/usage-stats'
+import { getMonthUsage, listUsageSince } from '@/services/ai-usage'
 import { db, resetDb } from '@/db/db'
 import type { AiRequest } from '@/schemas/entities'
 

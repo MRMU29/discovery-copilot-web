@@ -1,9 +1,10 @@
 import { z } from 'zod'
-import type { ExperimentPromptAssumption } from '@/ai/prompts/builders'
+import type { ExperimentPromptAssumption, ExperimentPromptInput } from '@/ai/prompts/builders'
 import { buildExperimentPrompt } from '@/ai/prompts/builders'
 import type { PromptOptions } from '@/ai/prompts/options'
 import { resolvePricing } from '@/ai/pricing'
-import { runAi } from '@/ai/run'
+import { estimateCostUsd, estimateMessagesTokens } from '@/ai/tokens'
+import { runAiWithLedger, type AiRunEstimate } from '@/services/ai-gateway'
 import type { AIProvider, GenerateJSONResult } from '@/ai/types'
 import { experimentsRepo } from '@/db/repositories'
 import { CAPS } from '@/lib/limits'
@@ -45,6 +46,22 @@ export interface SuggestExperimentsOptions {
   budgetConfirmed?: boolean
 }
 
+/** UI-facing: prompt bundle for the Relay panel (same bundle as the BYOK call). */
+export { buildExperimentPrompt }
+
+/** Pre-request estimate for the experiment dialog: hypothesis + context, maxTokens 2048. */
+export function estimateExperimentRun(
+  input: ExperimentPromptInput,
+  _promptOptions: PromptOptions,
+  model: string,
+): AiRunEstimate {
+  const pricing = resolvePricing(model)
+  const inputTokens = estimateMessagesTokens([
+    { content: `${input.assumption.statement}\n${input.context ?? ''}` },
+  ])
+  return { inputTokens, usd: pricing ? estimateCostUsd(inputTokens, 2048, pricing) : null }
+}
+
 export async function suggestExperiments(
   provider: AIProvider,
   options: SuggestExperimentsOptions,
@@ -57,7 +74,7 @@ export async function suggestExperiments(
     },
     options.promptOptions,
   )
-  const result = await runAi(provider, {
+  const result = await runAiWithLedger(provider, {
     kind: 'json',
     schema: experimentSuggestionSchema,
     systemPrompt: bundle.instruction,

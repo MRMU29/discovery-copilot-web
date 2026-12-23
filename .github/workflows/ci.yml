@@ -29,6 +29,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Lint
         run: pnpm lint
+      - name: Architecture gate
+        run: pnpm arch:check
       - name: Typecheck
         run: pnpm typecheck
       - name: Unit + integration tests

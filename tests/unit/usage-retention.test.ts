@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, resetDb } from '@/db/db'
-import { AI_USAGE_RETENTION_MONTHS, getMonthUsage, pruneOldAiRequests } from '@/ai/usage'
+import { AI_USAGE_RETENTION_MONTHS, getMonthUsage, pruneOldAiRequests } from '@/services/ai-usage'
 
 function row(createdAt: string, estimatedUsd = 0.01) {
   return {

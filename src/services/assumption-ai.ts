@@ -1,8 +1,9 @@
 import { z } from 'zod'
-import { buildIdentifyPrompt } from '@/ai/prompts/builders'
+import { buildIdentifyPrompt, type IdentifyPromptInput } from '@/ai/prompts/builders'
 import type { PromptOptions } from '@/ai/prompts/options'
 import { resolvePricing } from '@/ai/pricing'
-import { runAi } from '@/ai/run'
+import { estimateCostUsd, estimateMessagesTokens } from '@/ai/tokens'
+import { runAiWithLedger, type AiRunEstimate } from '@/services/ai-gateway'
 import type { AIProvider, GenerateJSONResult } from '@/ai/types'
 import { db } from '@/db/db'
 import { assumptionsRepo } from '@/db/repositories'
@@ -43,6 +44,23 @@ export interface IdentifyOptions {
   budgetConfirmed?: boolean
 }
 
+/** UI-facing: prompt bundle for the Relay panel (same bundle as the BYOK call). */
+export { buildIdentifyPrompt }
+
+/** Pre-request estimate for the identify dialog: instruction + raw context, maxTokens 2048. */
+export function estimateIdentifyRun(
+  input: IdentifyPromptInput,
+  promptOptions: PromptOptions,
+  model: string,
+): AiRunEstimate {
+  const pricing = resolvePricing(model)
+  const inputTokens = estimateMessagesTokens([
+    { content: buildIdentifyPrompt(input, promptOptions).instruction },
+    { content: input.context },
+  ])
+  return { inputTokens, usd: pricing ? estimateCostUsd(inputTokens, 2048, pricing) : null }
+}
+
 export async function identifyAssumptions(
   provider: AIProvider,
   options: IdentifyOptions,
@@ -56,7 +74,7 @@ export async function identifyAssumptions(
   // Relay 路径由 UI 用同一 bundle 的 relayText 走复制-粘贴。
   const bundle = buildIdentifyPrompt({ projectName: options.projectName, context }, options.promptOptions)
 
-  const result = await runAi(provider, {
+  const result = await runAiWithLedger(provider, {
     kind: 'json',
     schema: identifyResultSchema,
     systemPrompt: bundle.instruction,

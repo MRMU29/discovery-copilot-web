@@ -1,16 +1,14 @@
 import { useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useSearchParams } from 'react-router-dom'
+import { useDecisionBoard } from '@/app/hooks/useProjectWorkspace'
 import { Button } from '@/components/ui/Button'
 import { EmptyState, ErrorState, PageSkeleton } from '@/components/common/states'
-import { confirmAction } from '@/lib/confirm'
+import { confirmAction } from '@/components/ui/confirm'
 import { useT } from '@/lib/i18n'
 import { ASSUMPTION_TYPES, type Decision } from '@/schemas/entities'
 import { ASSUMPTION_TYPE_META } from '@/lib/assumption-meta'
 import { filterDecisions, hasActiveFilter, parseDecisionFilter } from '@/lib/decision-filter'
-import { listAssumptionsByProject } from '@/services/assumptions'
-import { listDecisionsByProject, supersedeDecision } from '@/services/decisions'
-import { listExperimentsByProject } from '@/services/experiments'
+import { supersedeDecision } from '@/services/decisions'
 import { NewDecisionDialog } from './decisions/NewDecisionDialog'
 import { selectInlineClass } from '@/components/ui/field'
 
@@ -35,15 +33,7 @@ export default function Decisions({ projectId }: { projectId: string }) {
     setSearchParams(next, { replace: true })
   }
 
-  const data = useLiveQuery(async () => {
-    const [decisions, assumptions, experiments] = await Promise.all([
-      listDecisionsByProject(projectId),
-      listAssumptionsByProject(projectId),
-      listExperimentsByProject(projectId),
-    ])
-    // 时间筛选要跟「现在」比：放在查询里取，渲染阶段保持纯函数。
-    return { decisions, assumptions, experiments, now: Date.now() }
-  }, [projectId])
+  const data = useDecisionBoard(projectId)
 
   if (data === undefined) return <PageSkeleton />
 

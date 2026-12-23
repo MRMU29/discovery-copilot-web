@@ -1,41 +1,28 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useDashboardSummary, usePendingSummary } from '@/app/hooks/useProjects'
+import { useStorageQuota } from '@/app/hooks/useStorageQuota'
 import {
   createProject,
   deleteProjectCascade,
-  listActiveProjects,
-  listDeletedProjects,
   renameProject,
   restoreProject,
   setProjectArchived,
   softDeleteProject,
 } from '@/services/projects'
 import { SAMPLE_PROJECT_NAMES, loadSampleProject } from '@/services/sample-project'
-import { listAllAssumptions } from '@/services/assumptions'
-import { listAllDecisions } from '@/services/decisions'
-import { listAllExperiments } from '@/services/experiments'
 import { markOnboardingDone } from '@/services/onboarding'
-import { getSettings } from '@/services/settings'
-import { storageEstimate, type QuotaReport } from '@/db/quota'
-import { RETENTION_MS } from '@/lib/limits'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { ErrorState, PageSkeleton } from '@/components/common/states'
-import { projectPath } from '@/app/nav'
-import { confirmAction } from '@/lib/confirm'
-import {
-  NEXT_ACTION_CTA_KEY,
-  nextActionHref,
-  summarizePending,
-  type PendingSummary,
-} from '@/lib/next-actions'
+import { projectPath } from '@/lib/routes'
+import { confirmAction } from '@/components/ui/confirm'
+import { NEXT_ACTION_CTA_KEY, nextActionHref } from '@/lib/next-actions'
 import { useT } from '@/lib/i18n'
 import { usePointerGlow } from '@/lib/pointer-glow'
 import type { Project } from '@/schemas/entities'
 import { inputClass } from '@/components/ui/field'
 
-const DAY_MS = 24 * 60 * 60 * 1000
 /** Nudge when the only copy has not been exported for this long. */
 const BACKUP_REMINDER_DAYS = 30
 
@@ -141,65 +128,16 @@ export default function Dashboard() {
   const [creating, setCreating] = useState(false)
   const [loadingSample, setLoadingSample] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [quota, setQuota] = useState<QuotaReport | null>(null)
+  const quota = useStorageQuota()
   const [renameTarget, setRenameTarget] = useState<Project | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [renaming, setRenaming] = useState(false)
   const [query, setQuery] = useState('')
   const descRef = useRef<HTMLTextAreaElement>(null)
 
-  const data = useLiveQuery(async () => {
-    const [projects, deleted, settings] = await Promise.all([
-      listActiveProjects(),
-      listDeletedProjects(),
-      getSettings(),
-    ])
-    const now = Date.now() // impure call kept out of render (react-hooks/purity)
-    return {
-      // Archived projects are a reversible filter, so they are split here and
-      // never removed from the DB (all their assumptions/OST stay queryable).
-      active: projects.filter((p) => p.status !== 'archived'),
-      archived: projects.filter((p) => p.status === 'archived'),
-      deleted: deleted.map((p) => ({
-        ...p,
-        daysLeft: Math.max(0, Math.ceil((Date.parse(p.deletedAt!) + RETENTION_MS - now) / DAY_MS)),
-      })),
-      // Age is derived here (not in render) so the reminder stays pure.
-      backupAgeDays: settings.lastBackupAt
-        ? Math.floor((now - Date.parse(settings.lastBackupAt)) / DAY_MS)
-        : null,
-    }
-  }, [])
-
+  const data = useDashboardSummary()
   // 跨项目待办（v0.2.5）：与项目内「下一步」同一套判定，只是在所有项目上跑一遍。
-  const pending = useLiveQuery<PendingSummary | undefined>(async () => {
-    const [projects, assumptions, experiments, decisions] = await Promise.all([
-      listActiveProjects(),
-      listAllAssumptions(),
-      listAllExperiments(),
-      listAllDecisions(),
-    ])
-    return summarizePending(
-      projects
-        .filter((p) => p.status !== 'archived')
-        .map((p) => ({ id: p.id, name: p.name })),
-      assumptions,
-      experiments,
-      decisions,
-    )
-  }, [])
-
-  useEffect(() => {
-    let alive = true
-    storageEstimate()
-      .then((q) => {
-        if (alive) setQuota(q)
-      })
-      .catch(() => undefined)
-    return () => {
-      alive = false
-    }
-  }, [])
+  const pending = usePendingSummary()
 
   async function handleCreate(event: React.FormEvent) {
     event.preventDefault()

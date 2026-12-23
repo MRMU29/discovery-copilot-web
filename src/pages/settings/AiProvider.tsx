@@ -1,16 +1,25 @@
 import { useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { AIError, createProvider as createAiProvider, clearSessionKeys, getSessionKey, setSessionKey } from '@/ai'
-import { getMonthUsage, listUsageSince, usageSinceIso } from '@/ai/usage'
+import { useActiveProjects } from '@/app/hooks/useProjects'
+import { useProviders } from '@/app/hooks/useProviders'
+import { useSettings } from '@/app/hooks/useSettings'
+import { useMonthUsage, useUsageRows } from '@/app/hooks/useUsage'
 import { Button } from '@/components/ui/Button'
 import type { AiMode } from '@/lib/ai-mode'
 import type { ProviderConfigRow } from '@/schemas/entities'
-import { listActiveProjects } from '@/services/projects'
-import { createProvider, deleteProvider, listProviders, setDefaultProvider } from '@/services/ai-providers'
-import { getSettings, updateSettings } from '@/services/settings'
-import { confirmAction } from '@/lib/confirm'
+import {
+  clearProviderSessionKeys,
+  createProvider,
+  deleteProvider,
+  getProviderSessionKey,
+  setDefaultProvider,
+  setProviderSessionKey,
+  testProviderConnection,
+} from '@/services/ai-providers'
+import { AIError } from '@/services/ai-gateway'
+import { updateSettings } from '@/services/settings'
+import { confirmAction } from '@/components/ui/confirm'
 import { useT } from '@/lib/i18n'
-import { requestCustomEndpointConfirm } from '@/lib/endpoint-guard'
+import { requestCustomEndpointConfirm } from '@/components/ai/endpoint-guard'
 import { ModeSection } from './ai-provider/ModeSection'
 import { BudgetSection, type BudgetField } from './ai-provider/BudgetSection'
 import { AddProviderForm } from './ai-provider/AddProviderForm'
@@ -29,8 +38,8 @@ const BUDGET_SETTING_FIELDS: Record<BudgetField, 'perRequestBudgetUsd' | 'monthl
  */
 export default function AiProvider() {
   const t = useT()
-  const settings = useLiveQuery(() => getSettings(), [])
-  const providers = useLiveQuery(() => listProviders(), [])
+  const settings = useSettings()
+  const providers = useProviders()
   const [showAdd, setShowAdd] = useState(false)
   const [label, setLabel] = useState('')
   const [kind, setKind] = useState<ProviderKind>('openai-compatible')
@@ -48,9 +57,9 @@ export default function AiProvider() {
   const perRequestValue = budgetDrafts.perRequest ?? (settings?.perRequestBudgetUsd != null ? String(settings.perRequestBudgetUsd) : '')
   const monthlyValue = budgetDrafts.monthly ?? (settings?.monthlyBudgetUsd != null ? String(settings.monthlyBudgetUsd) : '')
 
-  const usageRows = useLiveQuery(() => listUsageSince(usageSinceIso()), [])
-  const monthUsage = useLiveQuery(() => getMonthUsage(), [])
-  const projects = useLiveQuery(() => listActiveProjects(), [])
+  const usageRows = useUsageRows()
+  const monthUsage = useMonthUsage()
+  const projects = useActiveProjects()
 
   async function handleMode(mode: AiMode) {
     setError(null)
@@ -84,7 +93,7 @@ export default function AiProvider() {
 
   async function handleClearSessionKeys() {
     if (!(await confirmAction({ title: t('confirm.confirmTitle'), body: t('settings.aiProvider.clearSessionKeysConfirm') }))) return
-    clearSessionKeys()
+    clearProviderSessionKeys()
     setKeyDrafts({})
     setKeySaved({})
     setKeyTesting({})
@@ -100,7 +109,7 @@ export default function AiProvider() {
       if (!providers || providers.length === 0) await setDefaultProvider(row.id)
       const key = newKey.trim()
       if (key) {
-        setSessionKey(row.id, key)
+        setProviderSessionKey(row.id, key)
         setKeySaved((prev) => ({ ...prev, [row.id]: true }))
       }
       setShowAdd(false)
@@ -130,13 +139,13 @@ export default function AiProvider() {
       return
     }
     setError(null)
-    setSessionKey(id, value)
+    setProviderSessionKey(id, value)
     setKeySaved((prev) => ({ ...prev, [id]: true }))
     setKeyDrafts((prev) => ({ ...prev, [id]: '' }))
   }
 
   async function handleTestKey(row: ProviderConfigRow) {
-    const key = (keyDrafts[row.id] ?? '').trim() || getSessionKey(row.id)
+    const key = (keyDrafts[row.id] ?? '').trim() || getProviderSessionKey(row.id)
     if (!key) {
       setError(t('settings.aiProvider.keyTestNeedError'))
       return
@@ -145,8 +154,7 @@ export default function AiProvider() {
     setError(null)
     setKeyTesting((prev) => ({ ...prev, [row.id]: 'busy' }))
     try {
-      const adapter = createAiProvider(row, { getApiKey: () => key })
-      await adapter.testConnection()
+      await testProviderConnection(row, key)
       setKeyTesting((prev) => ({ ...prev, [row.id]: 'ok' }))
     } catch (err) {
       setKeyTesting((prev) => ({ ...prev, [row.id]: 'fail' }))

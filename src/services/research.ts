@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { buildSourceSummaryPrompt, SUMMARY_EXCERPT_LIMIT } from '@/ai/prompts/builders'
 import { resolvePricing } from '@/ai/pricing'
-import { runAi } from '@/ai/run'
+import { runAiWithLedger } from '@/services/ai-gateway'
 import type { AIProvider, GenerateJSONResult } from '@/ai/types'
 import { nowIso } from '@/lib/clock'
 import {
@@ -100,7 +100,7 @@ export async function summarizeResearchSource(
     url: source.url,
     excerpt: source.excerpt,
   })
-  return runAi(provider, {
+  return runAiWithLedger(provider, {
     kind: 'json',
     schema: researchSummarySchema,
     systemPrompt: bundle.instruction,

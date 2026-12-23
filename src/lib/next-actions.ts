@@ -1,4 +1,4 @@
-import { projectPath } from '@/app/nav'
+import { projectPath } from '@/lib/routes'
 import type { Assumption, Decision, Experiment } from '@/schemas/entities'
 
 /**

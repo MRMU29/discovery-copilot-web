@@ -1,5 +1,5 @@
 import { translate } from '@/lib/i18n'
-import { confirmAction } from '@/lib/confirm'
+import { confirmAction } from '@/components/ui/confirm'
 
 /**
  * Shared guard for BYOK endpoints. Unknown hosts are still allowed — the app

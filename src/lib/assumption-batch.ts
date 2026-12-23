@@ -1,6 +1,6 @@
 import { ASSUMPTION_TYPE_META } from '@/lib/assumption-meta'
 import { ASSUMPTION_TYPES, type Assumption } from '@/schemas/entities'
-import { zhHans } from '@/lib/i18n/dictionaries/zh-Hans'
+import { getBaseDictionary } from '@/lib/i18n'
 
 /**
  * Bulk-paste parser (§roadmap 4.3). One assumption per line, `|` (or the
@@ -40,7 +40,7 @@ export interface BatchError {
 const TYPE_ALIASES = new Map<string, AssumptionType>()
 for (const type of ASSUMPTION_TYPES) {
   TYPE_ALIASES.set(type.toLowerCase(), type)
-  const label = (zhHans as Record<string, string>)[ASSUMPTION_TYPE_META[type].labelKey]
+  const label = getBaseDictionary()[ASSUMPTION_TYPE_META[type].labelKey]
   if (label) TYPE_ALIASES.set(label.trim().toLowerCase(), type)
 }
 

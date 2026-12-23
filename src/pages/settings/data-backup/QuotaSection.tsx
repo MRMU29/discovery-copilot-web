@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/Button'
 import { useT } from '@/lib/i18n'
-import type { QuotaReport } from '@/db/quota'
+import type { QuotaReport } from '@/lib/storage-quota'
 
 function formatBytes(bytes: number | null): string {
   return bytes != null ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : '—'

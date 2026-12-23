@@ -55,6 +55,11 @@ export async function listReportsByProject(projectId: string): Promise<Report[]>
   return rows.map(normalize).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 
+/** Read-only count for project overview stats. */
+export async function countReportsByProject(projectId: string): Promise<number> {
+  return reportsRepo.countByProject(projectId)
+}
+
 export async function deleteReport(id: string): Promise<void> {
   await db.transaction('rw', [db.reports], async () => {
     const raw = await reportsRepo.get(id)

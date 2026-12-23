@@ -1,5 +1,5 @@
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { SETTINGS_PATHS, projectPath } from '@/app/nav'
+import { SETTINGS_PATHS, projectPath } from '@/lib/routes'
 import { GridIcon, SettingsIcon } from '@/components/ui/icons'
 import { useT } from '@/lib/i18n'
 

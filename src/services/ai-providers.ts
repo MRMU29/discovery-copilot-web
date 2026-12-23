@@ -1,5 +1,12 @@
 import type { z } from 'zod'
-import { deleteSessionKey } from '@/ai/session'
+import { createProvider as createAiAdapter } from '@/ai'
+import {
+  clearSessionKeys,
+  deleteSessionKey,
+  getSessionKey,
+  hasSessionKey,
+  setSessionKey,
+} from '@/ai/session'
 import { db } from '@/db/db'
 import { nowIso } from '@/lib/clock'
 import { DomainError } from '@/lib/errors'
@@ -68,4 +75,35 @@ export async function resolveDefaultProvider(): Promise<ProviderConfigRow | null
   if (!defaultProviderId) return null
   const row = await db.ai_providers.get(defaultProviderId)
   return row ? normalize(row) : null
+}
+
+/* ------------------------------------------------------------------ */
+/* UI-facing session-key + adapter facades (session memory only; keys  */
+/* never touch disk, logs or URLs).                                    */
+/* ------------------------------------------------------------------ */
+
+export function getProviderSessionKey(id: string): string | null {
+  return getSessionKey(id)
+}
+
+export function setProviderSessionKey(id: string, key: string): void {
+  setSessionKey(id, key)
+}
+
+export function clearProviderSessionKeys(): void {
+  clearSessionKeys()
+}
+
+export function hasProviderSessionKey(id: string): boolean {
+  return hasSessionKey(id)
+}
+
+/** Builds an adapter for a persisted provider row; falls back to the session key. */
+export function createProviderForRow(row: ProviderConfigRow, apiKey?: string) {
+  return createAiAdapter(row, { getApiKey: () => apiKey ?? getSessionKey(row.id) })
+}
+
+/** Adapter connection probe; errors propagate unchanged. */
+export async function testProviderConnection(row: ProviderConfigRow, apiKey?: string): Promise<void> {
+  await createProviderForRow(row, apiKey).testConnection()
 }

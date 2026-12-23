@@ -2,7 +2,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis } f
 import { Button } from '@/components/ui/Button'
 import { downloadFile } from '@/lib/download'
 import { useT } from '@/lib/i18n'
-import { groupUsageByPrompt, summarizeUsage, usageCsv, usageWindow } from '@/ai/usage'
+import { groupUsageByPrompt, summarizeUsage, usageCsv, usageWindow } from '@/services/ai-usage'
 import type { AiRequest } from '@/schemas/entities'
 import { PROMPT_LABEL_KEYS, fmtUsd } from './shared'
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from './Button'
 import { Dialog } from './Dialog'
 import { useT } from '@/lib/i18n'
-import { getPendingConfirm, settleConfirm, subscribeConfirm, type PendingConfirm } from '@/lib/confirm'
+import { getPendingConfirm, settleConfirm, subscribeConfirm, type PendingConfirm } from '@/components/ui/confirm'
 
 /**
  * 全应用唯一的确认框挂载点。`confirmAction()` 把待确认项放进模块级 store，

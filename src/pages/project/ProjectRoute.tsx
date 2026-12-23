@@ -1,9 +1,8 @@
 import { Suspense, lazy, useState } from 'react'
 import { Link, NavLink, useParams } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { projectsRepo } from '@/db/repositories'
+import { useProject } from '@/app/hooks/useProjects'
 import { ErrorState, PageSkeleton, Skeleton } from '@/components/common/states'
-import { PROJECT_SECTIONS, SECTION_LABELS, projectPath, resolveSection, type ProjectSection } from '@/app/nav'
+import { PROJECT_SECTIONS, SECTION_LABELS, projectPath, resolveSection, type ProjectSection } from '@/lib/routes'
 import { useT } from '@/lib/i18n'
 import { Button } from '@/components/ui/Button'
 import { ProjectPackageDialog } from '@/components/project/ProjectPackageDialog'
@@ -41,16 +40,13 @@ const tabClass = ({ isActive }: { isActive: boolean }) =>
  * rail; mobile renders a fixed bottom tab bar with safe-area padding. An
  * unknown :section falls back to overview content in place — no redirect.
  */
-export default function ProjectPage() {
+export default function ProjectRoute() {
   const t = useT()
   const { projectId, section } = useParams()
   const [packageOpen, setPackageOpen] = useState(false)
-  const data = useLiveQuery(async () => {
-    const project = projectId ? await projectsRepo.get(projectId) : undefined
-    return { project: project ?? null }
-  }, [projectId])
+  const project = useProject(projectId)
 
-  if (data === undefined) {
+  if (project === undefined) {
     return (
       <div>
         <Skeleton className="h-8 w-64" />
@@ -60,7 +56,7 @@ export default function ProjectPage() {
       </div>
     )
   }
-  if (!data.project || !projectId) {
+  if (!project || !projectId) {
     return (
       <div className="space-y-4">
         <ErrorState title={t('shell.projectNotFound')} message={t('shell.projectNotFoundDesc')} />
@@ -85,7 +81,7 @@ export default function ProjectPage() {
           >
             ←
           </Link>
-          <h1 className="min-w-0 text-subhead text-ink sm:text-headline">{data.project.name}</h1>
+          <h1 className="min-w-0 text-subhead text-ink sm:text-headline">{project.name}</h1>
         </div>
         {projectId && (
           <Button variant="secondary" onClick={() => setPackageOpen(true)}>

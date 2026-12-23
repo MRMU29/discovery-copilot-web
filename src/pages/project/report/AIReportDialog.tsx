@@ -1,14 +1,7 @@
 import { useMemo, useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
-import {
-  createProvider as createAiProvider,
-  estimateCostUsd,
-  estimateMessagesTokens,
-  getSessionKey,
-} from '@/ai'
-import { resolvePricing } from '@/ai/pricing'
-import { buildReportPrompt } from '@/ai/prompts/builders'
-import { DEFAULT_PROMPT_OPTIONS, type PromptOptions } from '@/ai/prompts/options'
+import { useReportDialogStats } from '@/app/hooks/useProjectWorkspace'
+import { DEFAULT_PROMPT_OPTIONS, type PromptOptions } from '@/services/ai-gateway'
+import { createProviderForRow } from '@/services/ai-providers'
 import { AIReviewActions } from '@/components/ai/AIReviewActions'
 import { AiProviderPicker } from '@/components/ai/AiProviderPicker'
 import { BudgetNotice, ErrorLine, RouteBanner, RunStatus } from '@/components/ai/AiDialogParts'
@@ -22,17 +15,16 @@ import { resolveAiRoute } from '@/lib/ai-mode'
 import { diffLines, mergeSections, splitSections } from '@/lib/diff'
 import { renderMarkdown } from '@/lib/markdown'
 import type { Report } from '@/schemas/entities'
-import { listAssumptionsByProject } from '@/services/assumptions'
 import {
   applyReportDraft,
   buildReportContext,
+  buildReportPrompt,
   deriveSections,
+  estimateReportRun,
   generateReport,
   reportResultSchema,
   type ReportDraft,
 } from '@/services/report-ai'
-import { listExperimentsByProject } from '@/services/experiments'
-import { listOstNodesByProject } from '@/services/ost'
 import { useT } from '@/lib/i18n'
 import { inputClass } from '@/components/ui/field'
 
@@ -79,14 +71,7 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
   } = useAiRunFlow()
   const provider = useAiProviderSetup({ onError: setError })
 
-  const stats = useLiveQuery(async () => {
-    const [assumptions, experiments, nodes] = await Promise.all([
-      listAssumptionsByProject(projectId),
-      listExperimentsByProject(projectId),
-      listOstNodesByProject(projectId),
-    ])
-    return { assumptions: assumptions.length, experiments: experiments.length, nodes: nodes.length }
-  }, [projectId])
+  const stats = useReportDialogStats(projectId)
 
   const selected = provider.selected
   const route = resolveAiRoute(provider.aiMode, provider.providers.length > 0)
@@ -114,16 +99,11 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
     const previous = draft
     setOrigin('byok')
     // §6.4 请求前预估（输入侧）：报告输出较长，按 maxTokens 4096 计。
-    const pricing = resolvePricing(selected.model)
-    const bundle = buildReportPrompt({ projectName, context: ctx }, promptOptions)
-    const inputTokens = estimateMessagesTokens([
-      { content: bundle.instruction },
-      { content: bundle.inputBlock },
-    ])
+    const estimate = estimateReportRun({ projectName, context: ctx }, promptOptions, selected.model)
     await run({
-      estimate: { inputTokens, usd: pricing ? estimateCostUsd(inputTokens, 4096, pricing) : null },
+      estimate,
       execute: (signal) =>
-        generateReport(createAiProvider(selected, { getApiKey: () => getSessionKey(selected.id) }), {
+        generateReport(createProviderForRow(selected), {
           projectId,
           projectName,
           context: ctx,

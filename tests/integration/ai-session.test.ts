@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import 'fake-indexeddb/auto'
-import { createProvider, runAi } from '@/ai'
+import { createProvider } from '@/ai'
+import { runAiWithLedger } from '@/services/ai-gateway'
 import { AIError } from '@/ai/errors'
 import { clearSessionKeys, setSessionKey } from '@/ai/session'
 import type { TokenPricing } from '@/ai/types'
@@ -103,7 +104,7 @@ describe('runAi — usage ledger + repair retry (§6.4)', () => {
   it('records a successful text request with tokens and estimated cost', async () => {
     const { fetchImpl, calls } = mockFetch([okChat('你好', { prompt_tokens: 10, completion_tokens: 5 })])
     const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'sk-ok' })
-    const result = await runAi(provider, {
+    const result = await runAiWithLedger(provider, {
       kind: 'text',
       messages: [{ role: 'user', content: '打个招呼' }],
       pricing,
@@ -135,7 +136,7 @@ describe('runAi — usage ledger + repair retry (§6.4)', () => {
       okChat('{"answer": 42}', { prompt_tokens: 20, completion_tokens: 8 }),
     ])
     const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'sk-ok' })
-    const result = await runAi(provider, {
+    const result = await runAiWithLedger(provider, {
       kind: 'json',
       schema,
       messages: [{ role: 'user', content: '给一个答案' }],
@@ -155,7 +156,7 @@ describe('runAi — usage ledger + repair retry (§6.4)', () => {
     const { fetchImpl, calls } = mockFetch([okChat('not json at all'), okChat('still not json')])
     const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'sk-ok' })
     await expect(
-      runAi(provider, { kind: 'json', schema, messages: [{ role: 'user', content: 'x' }] }),
+      runAiWithLedger(provider, { kind: 'json', schema, messages: [{ role: 'user', content: 'x' }] }),
     ).rejects.toMatchObject({ code: 'PARSE' })
     expect(calls).toHaveLength(2)
     const rows = await db.ai_requests.toArray()
@@ -169,7 +170,7 @@ describe('runAi — usage ledger + repair retry (§6.4)', () => {
     const controller = new AbortController()
     controller.abort()
     await expect(
-      runAi(provider, {
+      runAiWithLedger(provider, {
         kind: 'text',
         messages: [{ role: 'user', content: 'x' }],
         signal: controller.signal,
@@ -186,12 +187,12 @@ describe('budget circuit breaker (§6.4)', () => {
     const { fetchImpl } = mockFetch([okChat('hi', { prompt_tokens: 10, completion_tokens: 5 })])
     const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'sk-ok' })
     await expect(
-      runAi(provider, { kind: 'text', messages: [{ role: 'user', content: 'x' }], pricing }),
+      runAiWithLedger(provider, { kind: 'text', messages: [{ role: 'user', content: 'x' }], pricing }),
     ).rejects.toMatchObject({ code: 'BUDGET' })
     expect(await db.ai_requests.count()).toBe(before) // 熔断发生在请求前，无记录
 
     await expect(
-      runAi(provider, {
+      runAiWithLedger(provider, {
         kind: 'text',
         messages: [{ role: 'user', content: 'x' }],
         pricing,
@@ -221,7 +222,7 @@ describe('budget circuit breaker (§6.4)', () => {
     const { fetchImpl } = mockFetch([okChat('hi')])
     const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'sk-ok' })
     await expect(
-      runAi(provider, { kind: 'text', messages: [{ role: 'user', content: 'x' }], pricing }),
+      runAiWithLedger(provider, { kind: 'text', messages: [{ role: 'user', content: 'x' }], pricing }),
     ).rejects.toMatchObject({ code: 'BUDGET' })
     await updateSettings({ monthlyBudgetUsd: null })
   })
@@ -246,7 +247,7 @@ describe('gemini adapter', () => {
       },
     ])
     const provider = createProvider(geminiConfig, { fetchImpl, getApiKey: () => 'g-key' })
-    const result = await runAi(provider, {
+    const result = await runAiWithLedger(provider, {
       kind: 'json',
       schema: z.object({ answer: z.number() }),
       messages: [{ role: 'user', content: 'x' }],

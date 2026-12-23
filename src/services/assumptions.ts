@@ -5,7 +5,7 @@ import { nowIso } from '@/lib/clock'
 import { DomainError } from '@/lib/errors'
 import { CAPS } from '@/lib/limits'
 import { computePriorityScore } from '@/lib/priority'
-import { assumptionSchema, type Assumption } from '@/schemas/entities'
+import { assumptionSchema, type Assumption, type ScoreEvent } from '@/schemas/entities'
 
 export type AssumptionInput = Omit<
   z.input<typeof assumptionSchema>,
@@ -155,6 +155,11 @@ export async function listAssumptionsByProject(projectId: string): Promise<Assum
 export async function listAllAssumptions(): Promise<Assumption[]> {
   const rows = await db.assumptions.toArray()
   return rows.map(normalize)
+}
+
+/** §5.2 audit trail rows for one assumption (ordering is a view concern). */
+export async function listScoreEventsByAssumption(assumptionId: string): Promise<ScoreEvent[]> {
+  return scoreEventsRepo.byAssumption(assumptionId)
 }
 
 /** Deletes an assumption plus its audit trail, and unlinks dependents (experiments, OST). */

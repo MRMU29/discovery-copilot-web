@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useProject } from '@/app/hooks/useProjects'
+import { useReports } from '@/app/hooks/useProjectWorkspace'
 import { Button } from '@/components/ui/Button'
 import { LiquidButton } from '@/components/ui/LiquidButton'
 import { Dialog } from '@/components/ui/Dialog'
 import { EmptyState, PageSkeleton } from '@/components/common/states'
 import { reportMetaLine } from '@/lib/report-export'
 import type { Report } from '@/schemas/entities'
-import { getProject } from '@/services/projects'
-import { createReport, deleteReport, listReportsByProject } from '@/services/reports'
-import { confirmAction } from '@/lib/confirm'
+import { createReport, deleteReport } from '@/services/reports'
+import { confirmAction } from '@/components/ui/confirm'
 import { useT } from '@/lib/i18n'
 import { AIReportDialog } from './report/AIReportDialog'
 import { ReportDetail } from './report/ReportDetail'
@@ -16,15 +16,8 @@ import { inputClass, textareaMonoClass } from '@/components/ui/field'
 
 export default function Report({ projectId }: { projectId: string }) {
   const t = useT()
-  const reports = useLiveQuery(() => listReportsByProject(projectId), [projectId])
-  const project = useLiveQuery(async () => {
-    try {
-      const p = await getProject(projectId)
-      return p ? { name: p.name } : null
-    } catch {
-      return null
-    }
-  }, [projectId])
+  const reports = useReports(projectId)
+  const project = useProject(projectId)
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [aiOpen, setAiOpen] = useState(false)

@@ -1,10 +1,11 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { listActiveProjects, purgeExpiredProjects } from '@/services/projects'
-import { getSettings, updateSettings } from '@/services/settings'
-import { getOnboarding } from '@/services/onboarding'
-import { pruneOldAiRequests } from '@/ai/usage'
+import { useOnboarding } from '@/app/hooks/useOnboarding'
+import { useProjects } from '@/app/hooks/useProjects'
+import { useSettings } from '@/app/hooks/useSettings'
+import { purgeExpiredProjects } from '@/services/projects'
+import { updateSettings } from '@/services/settings'
+import { pruneOldAiRequests } from '@/services/ai-usage'
 import { PageSkeleton } from '@/components/common/states'
 import { WelcomeDialog } from '@/components/onboarding/WelcomeDialog'
 import { CommandPalette } from '@/components/command/CommandPalette'
@@ -12,7 +13,7 @@ import { ConfirmHost } from '@/components/ui/ConfirmHost'
 import { ShortcutsDialog } from '@/components/ui/ShortcutsDialog'
 import { ThemeSwitch } from '@/components/layout/ThemeSwitch'
 import { SidebarNav } from '@/components/layout/SidebarNav'
-import { SETTINGS_PATHS } from '@/app/nav'
+import { SETTINGS_PATHS } from '@/lib/routes'
 import { applyThemePreference, useResolvedTheme } from '@/lib/theme'
 import { CloseIcon, CompassIcon, MenuIcon, SettingsIcon } from '@/components/ui/icons'
 import { setLocale, useT } from '@/lib/i18n'
@@ -28,16 +29,14 @@ import { BrandMark } from '@/components/layout/BrandMark'
  */
 export default function AppShell() {
   const t = useT()
-  const onboarding = useLiveQuery(() => getOnboarding(), [])
-  const settings = useLiveQuery(() => getSettings(), [])
+  const onboarding = useOnboarding()
+  const settings = useSettings()
   // 侧栏的项目列表：只列未归档、按更新时间倒序（与工作台同一口径）。
-  const projects = useLiveQuery(async () => {
-    const rows = await listActiveProjects()
-    return rows
-      .filter((row) => row.status !== 'archived')
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .map((row) => ({ id: row.id, name: row.name }))
-  }, [])
+  const projectRows = useProjects()
+  const sidebarProjects = (projectRows?.active ?? [])
+    .filter((row) => row.status !== 'archived')
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .map((row) => ({ id: row.id, name: row.name }))
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -155,7 +154,6 @@ export default function AppShell() {
   // 项目内 section / 设置分区由各自的容器负责,避免上层组件被整棵重挂。
   const topSegment = location.pathname.split('/')[1]
   const themeLabel = resolvedTheme === 'light' ? t('shell.toggleToDark') : t('shell.toggleToLight')
-  const sidebarProjects = projects ?? []
 
   return (
     <div className="dc-app-enter flex min-h-full">

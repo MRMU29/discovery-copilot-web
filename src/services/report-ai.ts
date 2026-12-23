@@ -1,11 +1,12 @@
 import { z } from 'zod'
-import { buildReportPrompt } from '@/ai/prompts/builders'
+import { buildReportPrompt, type ReportPromptInput } from '@/ai/prompts/builders'
 import type { PromptOptions } from '@/ai/prompts/options'
 import { resolvePricing } from '@/ai/pricing'
-import { runAi } from '@/ai/run'
+import { estimateCostUsd, estimateMessagesTokens } from '@/ai/tokens'
+import { runAiWithLedger, type AiRunEstimate } from '@/services/ai-gateway'
 import type { AIProvider, GenerateJSONResult } from '@/ai/types'
 import { assumptionsRepo, decisionsRepo, experimentsRepo, ostRepo, projectsRepo } from '@/db/repositories'
-import { zhHans } from '@/lib/i18n/dictionaries/zh-Hans'
+import { getBaseDictionary } from '@/lib/i18n'
 import { nowIso } from '@/lib/clock'
 import { DomainError } from '@/lib/errors'
 import type { OstNode } from '@/schemas/entities'
@@ -93,10 +94,8 @@ export async function buildReportContext(projectId: string): Promise<string> {
       .sort((a, b) => b.priorityScore - a.priorityScore)
       .map((a) => {
         const confidence = a.confidence === null ? '未评估' : `${Math.round(a.confidence * 100)}%`
-        const type =
-          (zhHans as Record<string, string>)[`assumption.type.${a.type}`] ?? a.type
-        const status =
-          (zhHans as Record<string, string>)[`assumption.status.${a.status}`] ?? a.status
+        const type = getBaseDictionary()[`assumption.type.${a.type}`] ?? a.type
+        const status = getBaseDictionary()[`assumption.status.${a.status}`] ?? a.status
         return `- [${type}] ${a.statement}（影响 ${a.impact} / 风险 ${a.risk} / 信心 ${confidence} / 优先分 ${a.priorityScore.toFixed(2)} / 状态：${status}）`
       })
     blocks.push(`### 关键假设（按优先分降序）\n${lines.join('\n')}`)
@@ -181,6 +180,24 @@ export interface ReportGenerateOptions {
   budgetConfirmed?: boolean
 }
 
+/** UI-facing: prompt bundle for the Relay panel (same bundle as the BYOK call). */
+export { buildReportPrompt }
+
+/** Pre-request estimate for the report dialog: instruction + input block, maxTokens 4096. */
+export function estimateReportRun(
+  input: ReportPromptInput,
+  promptOptions: PromptOptions,
+  model: string,
+): AiRunEstimate {
+  const pricing = resolvePricing(model)
+  const bundle = buildReportPrompt(input, promptOptions)
+  const inputTokens = estimateMessagesTokens([
+    { content: bundle.instruction },
+    { content: bundle.inputBlock },
+  ])
+  return { inputTokens, usd: pricing ? estimateCostUsd(inputTokens, 4096, pricing) : null }
+}
+
 export async function generateReport(
   provider: AIProvider,
   options: ReportGenerateOptions,
@@ -195,7 +212,7 @@ export async function generateReport(
     options.promptOptions,
   )
 
-  const result = await runAi(provider, {
+  const result = await runAiWithLedger(provider, {
     kind: 'json',
     schema: reportResultSchema,
     systemPrompt: bundle.instruction,

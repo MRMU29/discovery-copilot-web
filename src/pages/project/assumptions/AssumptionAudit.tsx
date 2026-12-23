@@ -1,5 +1,4 @@
-import { useLiveQuery } from 'dexie-react-hooks'
-import { scoreEventsRepo } from '@/db/repositories'
+import { useAudit } from '@/app/hooks/useProjectWorkspace'
 import { useT } from '@/lib/i18n'
 
 function formatSnapshot(t: (key: string, params?: Record<string, string | number>) => string, s: { impact: number; risk: number; confidence: number | null; priorityScore: number }) {
@@ -14,7 +13,7 @@ function formatSnapshot(t: (key: string, params?: Record<string, string | number
 /** §5.2 audit trail: changedBy / changedAt / before→after, newest first. */
 export function AssumptionAudit({ assumptionId }: { assumptionId: string }) {
   const t = useT()
-  const events = useLiveQuery(() => scoreEventsRepo.byAssumption(assumptionId), [assumptionId])
+  const events = useAudit(assumptionId)
 
   if (!events) return <p className="text-caption text-ink-faint">{t('audit.loading')}</p>
   if (events.length === 0) return <p className="text-caption text-ink-faint">{t('audit.empty')}</p>

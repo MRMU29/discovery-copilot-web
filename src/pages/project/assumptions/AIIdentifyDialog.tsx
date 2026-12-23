@@ -1,14 +1,7 @@
 import { useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
-import {
-  createProvider as createAiProvider,
-  estimateCostUsd,
-  estimateMessagesTokens,
-  getSessionKey,
-} from '@/ai'
-import { resolvePricing } from '@/ai/pricing'
-import { buildIdentifyPrompt } from '@/ai/prompts/builders'
-import { DEFAULT_PROMPT_OPTIONS, type PromptOptions } from '@/ai/prompts/options'
+import { useOnboarding } from '@/app/hooks/useOnboarding'
+import { DEFAULT_PROMPT_OPTIONS, type PromptOptions } from '@/services/ai-gateway'
+import { createProviderForRow } from '@/services/ai-providers'
 import { AiProviderPicker } from '@/components/ai/AiProviderPicker'
 import { AIReviewActions } from '@/components/ai/AIReviewActions'
 import { BudgetNotice, ErrorLine, RouteBanner, RunStatus } from '@/components/ai/AiDialogParts'
@@ -25,11 +18,13 @@ import { ASSUMPTION_TYPE_META, type AssumptionType } from '@/lib/assumption-meta
 import { ASSUMPTION_TYPES } from '@/schemas/entities'
 import {
   applyIdentifiedAssumptions,
+  buildIdentifyPrompt,
+  estimateIdentifyRun,
   identifyAssumptions,
   identifyResultSchema,
   type IdentifiedAssumption,
 } from '@/services/assumption-ai'
-import { getOnboarding, markOnboardingDone } from '@/services/onboarding'
+import { markOnboardingDone } from '@/services/onboarding'
 import { useT } from '@/lib/i18n'
 import { inputClass, selectInlineClass } from '@/components/ui/field'
 
@@ -76,21 +71,17 @@ export function AIIdentifyDialog({
   const selected = provider.selected
   const route = resolveAiRoute(provider.aiMode, provider.providers.length > 0)
   const quality = analyzeInputQuality(context)
-  const onboarding = useLiveQuery(() => getOnboarding(), [])
+  const onboarding = useOnboarding()
   const hintsHighlighted = onboarding !== undefined && !onboarding.fieldHints
 
   async function handleIdentify(budgetConfirmed = false) {
     if (!selected || !provider.ensureKey()) return
     // §6.4 请求前预估（输入侧）：上下文 + 系统指令，按内置参考价折算。
-    const pricing = resolvePricing(selected.model)
-    const inputTokens = estimateMessagesTokens([
-      { content: buildIdentifyPrompt({ projectName, context }, promptOptions).instruction },
-      { content: context },
-    ])
+    const estimate = estimateIdentifyRun({ projectName, context }, promptOptions, selected.model)
     await run({
-      estimate: { inputTokens, usd: pricing ? estimateCostUsd(inputTokens, 2048, pricing) : null },
+      estimate,
       execute: (signal) =>
-        identifyAssumptions(createAiProvider(selected, { getApiKey: () => getSessionKey(selected.id) }), {
+        identifyAssumptions(createProviderForRow(selected), {
           projectId,
           projectName,
           context,

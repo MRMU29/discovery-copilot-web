@@ -1,4 +1,4 @@
-import type { Dict } from '../index'
+import type { Dict } from '../types'
 
 /** Français (fr) — table des termes : voir l'en-tête de zh-Hans.ts. */
 export const fr: Dict = {

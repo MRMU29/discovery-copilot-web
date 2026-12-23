@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
-import { createProvider as createAiAdapter, getSessionKey, setSessionKey } from '@/ai'
 import type { AiMode } from '@/lib/ai-mode'
-import { requestCustomEndpointConfirm } from '@/lib/endpoint-guard'
+import { requestCustomEndpointConfirm } from '@/components/ai/endpoint-guard'
 import { useT } from '@/lib/i18n'
 import type { ProviderConfigRow } from '@/schemas/entities'
 import {
   createProvider,
+  getProviderSessionKey,
   listProviders,
   resolveDefaultProvider,
   setDefaultProvider,
+  setProviderSessionKey,
+  testProviderConnection,
 } from '@/services/ai-providers'
 import { getSettings } from '@/services/settings'
 
@@ -89,12 +91,12 @@ export function useAiProviderSetup({ onError }: { onError: (message: string | nu
   }
 
   function ensureKey(): string | null {
-    const key = apiKey.trim() || (selected ? getSessionKey(selected.id) : '')
+    const key = apiKey.trim() || (selected ? getProviderSessionKey(selected.id) : '')
     if (!key) {
       onError(t('ai.dialog.keyRequired'))
       return null
     }
-    if (selected) setSessionKey(selected.id, key)
+    if (selected) setProviderSessionKey(selected.id, key)
     return key
   }
 
@@ -104,7 +106,7 @@ export function useAiProviderSetup({ onError }: { onError: (message: string | nu
     onError(null)
     setTestState('idle')
     try {
-      await createAiAdapter(selected, { getApiKey: () => getSessionKey(selected.id) }).testConnection()
+      await testProviderConnection(selected)
       setTestState('ok')
     } catch (err) {
       setTestState('fail')
