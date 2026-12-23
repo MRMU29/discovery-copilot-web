@@ -62,6 +62,16 @@ export async function runAi(
   deps: RunAiDeps,
 ): Promise<GenerateTextResult | GenerateJSONResult<unknown>> {
   const started = Date.now()
+  // 成功/失败两条账本共用的字段；只有 token、耗时、状态与错误码不同。
+  const usageBase = {
+    providerId: provider.config.id,
+    projectId: options.projectId ?? null,
+    model: provider.config.model,
+    kind: options.kind,
+    promptId: options.promptId ?? (options.kind === 'json' ? 'chat-json' : 'chat'),
+    promptVersion: options.promptVersion ?? '1.0.0',
+    promptOptions: options.promptOptions,
+  }
   if (options.pricing && !options.budgetConfirmed && deps.budget) {
     const estimated = await deps.budget.estimateCostUsd(
       estimateMessagesTokens(options.messages),
@@ -78,13 +88,7 @@ export async function runAi(
     const cost = options.pricing ? computeCost(result.usage, options.pricing) : null
     try {
       await deps.onUsage?.({
-        providerId: provider.config.id,
-        projectId: options.projectId ?? null,
-        model: provider.config.model,
-        kind: options.kind,
-        promptId: options.promptId ?? (options.kind === 'json' ? 'chat-json' : 'chat'),
-        promptVersion: options.promptVersion ?? '1.0.0',
-        promptOptions: options.promptOptions,
+        ...usageBase,
         inputTokens: result.usage.inputTokens,
         outputTokens: result.usage.outputTokens,
         estimatedUsd: cost?.totalUsd ?? null,
@@ -101,13 +105,7 @@ export async function runAi(
     const aiError = classifyAIError(err)
     try {
       await deps.onUsage?.({
-        providerId: provider.config.id,
-        projectId: options.projectId ?? null,
-        model: provider.config.model,
-        kind: options.kind,
-        promptId: options.promptId ?? (options.kind === 'json' ? 'chat-json' : 'chat'),
-        promptVersion: options.promptVersion ?? '1.0.0',
-        promptOptions: options.promptOptions,
+        ...usageBase,
         // Failed calls may still have consumed tokens (JSON repair attempts);
         // record them so the monthly cost view is not silently optimistic.
         inputTokens: aiError.usage?.inputTokens ?? 0,

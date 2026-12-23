@@ -134,75 +134,88 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
     return { ...input, content: enhanced.content, title: enhanced.title }
   }
 
-  async function handleExportHtml() {
-    setBusyExport('html')
+  /** 四种导出共用的忙态/提示/错误收口：成功后关闭导出对话框。 */
+  async function runExport(
+    format: NonNullable<typeof busyExport>,
+    task: () => Promise<void>,
+    describeError?: (err: unknown) => string,
+  ) {
+    setBusyExport(format)
     setError(null)
     setNotice(null)
     try {
+      await task()
+      setExportOpen(false)
+    } catch (err) {
+      setError(describeError ? describeError(err) : err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusyExport(null)
+    }
+  }
+
+  async function handleExportHtml() {
+    await runExport('html', async () => {
       const logo = await loadBrandLogoDataUrl()
       const input = await hookedExportInput('html')
       const html = buildReportHtmlDocument(input, logo, { watermark })
       downloadFile(reportFileName(input.title, 'html'), html, 'text/html;charset=utf-8')
-      setExportOpen(false)
       setNotice(t('report.exportedHtml'))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusyExport(null)
-    }
+    })
   }
 
   async function handleExportMarkdown() {
-    setBusyExport('md')
-    setError(null)
-    setNotice(null)
-    try {
+    await runExport('md', async () => {
       const input = await hookedExportInput('md')
-      const md = buildReportMarkdown(input)
-      downloadFile(reportFileName(input.title, 'md'), md, 'text/markdown;charset=utf-8')
-      setExportOpen(false)
+      downloadFile(reportFileName(input.title, 'md'), buildReportMarkdown(input), 'text/markdown;charset=utf-8')
       setNotice(t('report.exportedMarkdown'))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusyExport(null)
-    }
+    })
   }
 
   async function handleExportJson() {
-    setBusyExport('json')
-    setError(null)
-    setNotice(null)
-    try {
+    await runExport('json', async () => {
       const input = await hookedExportInput('json')
-      const json = buildReportJson(input)
-      downloadFile(reportFileName(input.title, 'json'), json, 'application/json;charset=utf-8')
-      setExportOpen(false)
+      downloadFile(reportFileName(input.title, 'json'), buildReportJson(input), 'application/json;charset=utf-8')
       setNotice(t('report.exportedJson'))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusyExport(null)
-    }
+    })
   }
 
   async function handleExportPng() {
     const node = docRef.current
     if (!node) return
-    setBusyExport('png')
-    setError(null)
-    setNotice(null)
-    try {
-      const dataUrl = await toPng(node, { pixelRatio: 2, cacheBust: true })
-      downloadDataUrl(reportFileName(report.title, 'png'), dataUrl)
-      setExportOpen(false)
-      setNotice(t('report.exportedPng'))
-    } catch (err) {
-      setError(t('report.exportPngFailed') + (err instanceof Error ? err.message : String(err)))
-    } finally {
-      setBusyExport(null)
-    }
+    await runExport(
+      'png',
+      async () => {
+        const dataUrl = await toPng(node, { pixelRatio: 2, cacheBust: true })
+        downloadDataUrl(reportFileName(report.title, 'png'), dataUrl)
+        setNotice(t('report.exportedPng'))
+      },
+      (err) => t('report.exportPngFailed') + (err instanceof Error ? err.message : String(err)),
+    )
   }
+
+  const exportSwitches = [
+    {
+      key: 'watermark',
+      checked: watermark,
+      onChange: setWatermark,
+      labelKey: 'report.export.watermarkToggle',
+      hintKey: 'report.export.watermarkHint',
+    },
+    {
+      key: 'redact',
+      checked: redact,
+      onChange: setRedact,
+      labelKey: 'report.export.redactToggle',
+      hintKey: 'report.export.redactHint',
+    },
+    {
+      key: 'toc',
+      checked: toc,
+      onChange: setToc,
+      labelKey: 'report.export.tocToggle',
+      hintKey: 'report.export.tocHint',
+    },
+  ] as const
 
   return (
     <div className="space-y-4">
@@ -324,48 +337,20 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
       >
         <div className="space-y-4">
           <p className="text-body-sm text-ink-muted">{t('report.exportDialogIntro')}</p>
-          <label className="flex items-start gap-2 text-body-sm text-ink-secondary">
-            <input
-              type="checkbox"
-              checked={watermark}
-              onChange={(event) => setWatermark(event.target.checked)}
-              className="mt-1 size-4 accent-accent"
-            />
-            <span>
-              {t('report.export.watermarkToggle')}
-              <span className="mt-0.5 block text-caption text-ink-faint">
-                {t('report.export.watermarkHint')}
+          {exportSwitches.map((item) => (
+            <label key={item.key} className="flex items-start gap-2 text-body-sm text-ink-secondary">
+              <input
+                type="checkbox"
+                checked={item.checked}
+                onChange={(event) => item.onChange(event.target.checked)}
+                className="mt-1 size-4 accent-accent"
+              />
+              <span>
+                {t(item.labelKey)}
+                <span className="mt-0.5 block text-caption text-ink-faint">{t(item.hintKey)}</span>
               </span>
-            </span>
-          </label>
-          <label className="flex items-start gap-2 text-body-sm text-ink-secondary">
-            <input
-              type="checkbox"
-              checked={redact}
-              onChange={(event) => setRedact(event.target.checked)}
-              className="mt-1 size-4 accent-accent"
-            />
-            <span>
-              {t('report.export.redactToggle')}
-              <span className="mt-0.5 block text-caption text-ink-faint">
-                {t('report.export.redactHint')}
-              </span>
-            </span>
-          </label>
-          <label className="flex items-start gap-2 text-body-sm text-ink-secondary">
-            <input
-              type="checkbox"
-              checked={toc}
-              onChange={(event) => setToc(event.target.checked)}
-              className="mt-1 size-4 accent-accent"
-            />
-            <span>
-              {t('report.export.tocToggle')}
-              <span className="mt-0.5 block text-caption text-ink-faint">
-                {t('report.export.tocHint')}
-              </span>
-            </span>
-          </label>
+            </label>
+          ))}
           <div className="grid gap-2 sm:grid-cols-2">
             <Button variant="secondary" onClick={() => void handleExportHtml()} disabled={busyExport !== null}>
               {busyExport === 'html' ? t('report.exporting') : t('report.exportHtml')}

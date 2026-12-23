@@ -6,6 +6,7 @@ import { PluginImportDialog, type PluginImportDone } from '@/components/plugins/
 import { PluginProblemList } from '@/components/plugins/PluginProblemList'
 import { Button } from '@/components/ui/Button'
 import { confirmAction } from '@/components/ui/confirm'
+import { downloadFile } from '@/lib/download'
 import { getLocale, useT } from '@/lib/i18n'
 import { resolvePluginText } from '@/plugins/text'
 import type { PluginRuntimeInfo } from '@/schemas/plugin'
@@ -21,17 +22,22 @@ export default function Plugins() {
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
-  async function handleToggle(plugin: PluginRuntimeInfo, enabled: boolean) {
-    setBusyId(plugin.id)
+  /** 启停/卸载共用的忙态与错误收口。 */
+  async function runBusy(pluginId: string, task: () => Promise<void>) {
+    setBusyId(pluginId)
     setError(null)
     setNotice(null)
     try {
-      await setPluginEnabled(plugin.id, enabled)
+      await task()
     } catch (err) {
       setError(t('plugins.operationFailed', { message: err instanceof Error ? err.message : String(err) }))
     } finally {
       setBusyId(null)
     }
+  }
+
+  async function handleToggle(plugin: PluginRuntimeInfo, enabled: boolean) {
+    await runBusy(plugin.id, () => setPluginEnabled(plugin.id, enabled))
   }
 
   async function handleUninstall(plugin: PluginRuntimeInfo) {
@@ -43,31 +49,15 @@ export default function Plugins() {
       tone: 'danger',
     })
     if (!confirmed) return
-    setBusyId(plugin.id)
-    setError(null)
-    setNotice(null)
-    try {
+    await runBusy(plugin.id, async () => {
       await uninstallPlugin(plugin.id)
       setNotice(t('plugins.uninstalled', { name }))
-    } catch (err) {
-      setError(t('plugins.operationFailed', { message: err instanceof Error ? err.message : String(err) }))
-    } finally {
-      setBusyId(null)
-    }
+    })
   }
 
-  async function handleExport(plugin: PluginRuntimeInfo) {
+  function handleExport(plugin: PluginRuntimeInfo) {
     const text = exportPluginPackage(plugin.id)
-    if (!text) return
-    const blob = new Blob([text], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `${plugin.id}-${plugin.version}.dcplugin`
-    document.body.append(link)
-    link.click()
-    link.remove()
-    URL.revokeObjectURL(url)
+    if (text) downloadFile(`${plugin.id}-${plugin.version}.dcplugin`, text, 'application/json')
   }
 
   function handleDone(done: PluginImportDone) {

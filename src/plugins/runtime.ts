@@ -39,15 +39,17 @@ export function definePlugin(def: DefinedPlugin): DefinedPlugin {
   return def
 }
 
+export type PluginContributionErrorCode =
+  | 'capability-missing'
+  | 'inject-missing'
+  | 'storage-quota'
+  | 'invalid-storage-key'
+
 export class PluginContributionError extends Error {
-  readonly code: 'capability-missing' | 'inject-missing' | 'storage-quota' | 'invalid-storage-key'
+  readonly code: PluginContributionErrorCode
   readonly pluginId: string
 
-  constructor(
-    pluginId: string,
-    code: 'capability-missing' | 'inject-missing' | 'storage-quota' | 'invalid-storage-key',
-    message: string,
-  ) {
+  constructor(pluginId: string, code: PluginContributionErrorCode, message: string) {
     super(message)
     this.name = 'PluginContributionError'
     this.code = code
@@ -119,13 +121,15 @@ export interface RuntimeSyncInput {
   incompatible?: Record<string, boolean>
 }
 
+export type RuntimePluginStatus = 'active' | 'disabled' | 'failed'
+
 export interface RuntimeSyncResult {
-  status: Record<string, 'active' | 'disabled' | 'failed'>
+  status: Record<string, RuntimePluginStatus>
   problems: PluginProblem[]
 }
 
 interface RuntimeState {
-  status: 'active' | 'disabled' | 'failed'
+  status: RuntimePluginStatus
   fingerprint: string
   disposers: (() => void)[]
   /** 最近一次 `apply-failed` 问题：同指纹重复 sync 时仍要回报，不能只在失败那一轮返回。 */
@@ -301,7 +305,7 @@ export class PluginRuntime {
   }
 
   sync(defs: readonly DefinedPlugin[], input: RuntimeSyncInput = {}): RuntimeSyncResult {
-    const status: Record<string, 'active' | 'disabled' | 'failed'> = {}
+    const status: Record<string, RuntimePluginStatus> = {}
     const problems: PluginProblem[] = []
     const seen = new Set<string>()
     for (const def of defs) {
@@ -366,7 +370,7 @@ export class PluginRuntime {
     return { status, problems }
   }
 
-  statusOf(pluginId: string): 'active' | 'disabled' | 'failed' | undefined {
+  statusOf(pluginId: string): RuntimePluginStatus | undefined {
     return this.states.get(pluginId)?.status
   }
 

@@ -24,6 +24,11 @@ interface PluginImportDialogProps {
 
 type PreviewResult = Awaited<ReturnType<typeof previewPluginPackage>>
 
+const MODE_TABS = [
+  { mode: 'file', labelKey: 'plugins.modeFile' },
+  { mode: 'paste', labelKey: 'plugins.modePaste' },
+] as const
+
 /**
  * 插件导入对话框：文件（仅 .dcplugin，可拖拽）或粘贴 JSON → 校验预览 →
  * 安装 / 升级。校验走服务层（`previewPluginPackage`），失败时不写库。
@@ -41,21 +46,22 @@ export function PluginImportDialog({ open, onClose, onDone }: PluginImportDialog
   const inputRef = useRef<HTMLInputElement>(null)
 
   const locale = getLocale()
-  const installed =
-    preview?.manifest
-      ? snapshot.plugins.find((plugin) => plugin.id === preview.manifest!.id && plugin.tier === 'declarative')
-      : undefined
-  const previewName = preview?.manifest
+  const previewManifest = preview?.manifest
+  const installed = previewManifest
+    ? snapshot.plugins.find((plugin) => plugin.id === previewManifest.id && plugin.tier === 'declarative')
+    : undefined
+  const previewName = previewManifest
     ? resolvePluginText(
-        preview.manifest.id,
-        preview.manifest.name,
-        preview.manifest.contributes.i18n,
+        previewManifest.id,
+        previewManifest.name,
+        previewManifest.contributes.i18n,
         locale,
       )
     : ''
+  const previewCounts = previewManifest ? manifestCounts(previewManifest) : null
   const newCapabilities =
-    installed && preview?.manifest
-      ? preview.manifest.capabilities.filter((cap) => !installed.manifest.capabilities.includes(cap))
+    installed && previewManifest
+      ? previewManifest.capabilities.filter((cap) => !installed.manifest.capabilities.includes(cap))
       : []
   const needsAgreement = Boolean(installed) && newCapabilities.length > 0 && !agreeNewCapabilities
 
@@ -131,28 +137,20 @@ export function PluginImportDialog({ open, onClose, onDone }: PluginImportDialog
     <Dialog open={open} title={t('plugins.importTitle')} onClose={onClose} size="lg">
       <div className="space-y-4">
         <div className="flex gap-2" role="tablist" aria-label={t('plugins.importTitle')}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'file'}
-            onClick={() => setMode('file')}
-            className={`min-h-11 rounded-btn px-3 text-body-sm ${
-              mode === 'file' ? 'bg-accent-soft font-semibold text-accent-ink' : 'text-ink-muted hover:bg-surface-2'
-            }`}
-          >
-            {t('plugins.modeFile')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'paste'}
-            onClick={() => setMode('paste')}
-            className={`min-h-11 rounded-btn px-3 text-body-sm ${
-              mode === 'paste' ? 'bg-accent-soft font-semibold text-accent-ink' : 'text-ink-muted hover:bg-surface-2'
-            }`}
-          >
-            {t('plugins.modePaste')}
-          </button>
+          {MODE_TABS.map((tab) => (
+            <button
+              key={tab.mode}
+              type="button"
+              role="tab"
+              aria-selected={mode === tab.mode}
+              onClick={() => setMode(tab.mode)}
+              className={`min-h-11 rounded-btn px-3 text-body-sm ${
+                mode === tab.mode ? 'bg-accent-soft font-semibold text-accent-ink' : 'text-ink-muted hover:bg-surface-2'
+              }`}
+            >
+              {t(tab.labelKey)}
+            </button>
+          ))}
         </div>
 
         {mode === 'file' ? (
@@ -200,9 +198,9 @@ export function PluginImportDialog({ open, onClose, onDone }: PluginImportDialog
           </div>
         )}
 
-        {preview?.manifest && (
+        {previewManifest && (
           <section
-            aria-label={t('plugins.previewHeading', { name: previewName, version: preview.manifest.version })}
+            aria-label={t('plugins.previewHeading', { name: previewName, version: previewManifest.version })}
             className="space-y-3 rounded-lg border border-hairline bg-surface-2 p-3"
           >
             <div>
@@ -210,23 +208,20 @@ export function PluginImportDialog({ open, onClose, onDone }: PluginImportDialog
                 {installed
                   ? t('plugins.previewHeadingUpgrade', {
                       name: previewName,
-                      version: preview.manifest.version,
+                      version: previewManifest.version,
                     })
                   : t('plugins.previewHeading', {
                       name: previewName,
-                      version: preview.manifest.version,
+                      version: previewManifest.version,
                     })}
               </h3>
               <p className="mt-1 font-mono text-[11px] text-ink-faint">
-                {preview.manifest.id} · v{preview.manifest.version} · apiVersion {preview.manifest.apiVersion}
+                {previewManifest.id} · v{previewManifest.version} · apiVersion {previewManifest.apiVersion}
               </p>
             </div>
-            <p className="text-caption text-ink-secondary">
-              {(() => {
-                const counts = manifestCounts(preview.manifest)
-                return t('plugins.contributionCounts', counts)
-              })()}
-            </p>
+            {previewCounts && (
+              <p className="text-caption text-ink-secondary">{t('plugins.contributionCounts', previewCounts)}</p>
+            )}
             {installed && (
               <div className="space-y-2 rounded-lg border border-hairline bg-surface-1 p-3">
                 <h4 className="text-caption font-semibold text-ink-secondary">{t('plugins.capabilities')}</h4>

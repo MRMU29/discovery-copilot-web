@@ -23,8 +23,7 @@ export function buildReportToc(content: string, heading: string): string {
     const marks = headingMatch[1] ?? ''
     const rawText = (headingMatch[2] ?? '').replace(/[ \t]+#+[ \t]*$/, '').trim()
     if (!rawText || /^#+$/.test(rawText)) continue
-    const text = rawText
-    entries.push({ level: marks.length === 2 ? 1 : 2, text })
+    entries.push({ level: marks.length === 2 ? 1 : 2, text: rawText })
   }
 
   if (entries.length === 0) return content

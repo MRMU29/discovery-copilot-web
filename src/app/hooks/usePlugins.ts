@@ -17,15 +17,8 @@ export function usePlugins(): PluginRegistrySnapshot {
   const registry = getPluginRegistry()
   const snapshot = useSyncExternalStore(registry.subscribe, registry.getSnapshot, registry.getSnapshot)
   useEffect(() => {
-    let cancelled = false
-    void ensurePluginsReady().catch(() => {
-      if (!cancelled) {
-        // 水合失败时保留 initialized=false，页面呈现空态；下一次操作会重试。
-      }
-    })
-    return () => {
-      cancelled = true
-    }
+    // 水合失败时保留 initialized=false，页面呈现空态；下一次操作会重试。
+    void ensurePluginsReady().catch(() => undefined)
   }, [])
   return snapshot
 }
@@ -51,6 +44,15 @@ export function usePluginCommands(runtime: PluginCommandRuntime): PluginPaletteC
   const { projectId, projectName, projectDescription, today, navigate, runBuiltin, copy } = runtime
   return useMemo(() => {
     const out: PluginPaletteCommand[] = []
+    const env: PluginCommandEnv = {
+      projectId,
+      projectName,
+      projectDescription,
+      today,
+      navigate,
+      runBuiltin,
+      copy,
+    }
     for (const plugin of snapshot.plugins) {
       if (plugin.status !== 'active') continue
       const dict = plugin.manifest.contributes.i18n
@@ -59,15 +61,6 @@ export function usePluginCommands(runtime: PluginCommandRuntime): PluginPaletteC
         const disabled = command.when === 'project' && !projectId
         const title = resolvePluginText(plugin.id, command.title, dict, locale)
         const description = resolvePluginText(plugin.id, command.description, dict, locale)
-        const env: PluginCommandEnv = {
-          projectId,
-          projectName,
-          projectDescription,
-          today,
-          navigate,
-          runBuiltin,
-          copy,
-        }
         out.push({
           id: `plugin-${plugin.id}-${command.id}`,
           label: title,

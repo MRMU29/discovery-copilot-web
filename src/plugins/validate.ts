@@ -39,8 +39,8 @@ export interface ValidatePluginResult {
   problems: PluginProblem[]
 }
 
-/** 声明式包在 `installed` 里同 id 的版本必须严格更高，否则 version-not-newer。 */
-function buildProblem(
+/** 构造一条校验问题（pluginId 可为空串，等清单解析成功后再回填）；registry 也复用它。 */
+export function buildProblem(
   pluginId: string,
   code: PluginProblemCode,
   message: string,
@@ -393,6 +393,30 @@ const PROJECT_TARGET_RE = new RegExp(
   `^/project/\\{\\{projectId\\}\\}/(${PROJECT_SECTIONS.join('|')})$`,
 )
 
+/** 同一插件内同类贡献的 id 去重：重复时追加 `duplicate-id` 并返回检查器，供各列表在循环开头调用。 */
+function duplicateIdFlagger(
+  pluginId: string,
+  label: string,
+  section: string,
+  problems: PluginProblem[],
+): (item: { id: string }, index: number) => void {
+  const seen = new Set<string>()
+  return (item, index) => {
+    if (seen.has(item.id)) {
+      problems.push(
+        buildProblem(
+          pluginId,
+          'duplicate-id',
+          `${label} id 重复：${item.id}`,
+          'error',
+          `contributes.${section}[${index}].id`,
+        ),
+      )
+    }
+    seen.add(item.id)
+  }
+}
+
 function isValidNavigateTarget(to: string): boolean {
   return SETTINGS_TARGET_RE.test(to) || PROJECT_TARGET_RE.test(to)
 }
@@ -520,20 +544,9 @@ function semanticLint(
   requireCapability(i18nLocaleKeys.length > 0, 'i18n', 'capabilities')
 
   // 贡献 id 重复（同一插件内）
-  const seenPromptIds = new Set<string>()
+  const flagPromptDuplicate = duplicateIdFlagger(pluginId, '提示词模板', 'prompts', problems)
   prompts.forEach((prompt, index) => {
-    if (seenPromptIds.has(prompt.id)) {
-      problems.push(
-        buildProblem(
-          pluginId,
-          'duplicate-id',
-          `提示词模板 id 重复：${prompt.id}`,
-          'error',
-          `contributes.prompts[${index}].id`,
-        ),
-      )
-    }
-    seenPromptIds.add(prompt.id)
+    flagPromptDuplicate(prompt, index)
     for (const placeholder of extractPlaceholders(prompt.instruction)) {
       const name = placeholder.name.trim()
       if (!(PROMPT_PLACEHOLDERS as readonly string[]).includes(name)) {
@@ -550,20 +563,9 @@ function semanticLint(
     }
   })
 
-  const seenCommandIds = new Set<string>()
+  const flagCommandDuplicate = duplicateIdFlagger(pluginId, '命令', 'commands', problems)
   commands.forEach((command, index) => {
-    if (seenCommandIds.has(command.id)) {
-      problems.push(
-        buildProblem(
-          pluginId,
-          'duplicate-id',
-          `命令 id 重复：${command.id}`,
-          'error',
-          `contributes.commands[${index}].id`,
-        ),
-      )
-    }
-    seenCommandIds.add(command.id)
+    flagCommandDuplicate(command, index)
     if (command.action.kind === 'navigate' && !isValidNavigateTarget(command.action.to)) {
       problems.push(
         buildProblem(
@@ -592,36 +594,11 @@ function semanticLint(
     }
   })
 
-  const seenReportIds = new Set<string>()
-  reportTemplates.forEach((template, index) => {
-    if (seenReportIds.has(template.id)) {
-      problems.push(
-        buildProblem(
-          pluginId,
-          'duplicate-id',
-          `报告模板 id 重复：${template.id}`,
-          'error',
-          `contributes.reportTemplates[${index}].id`,
-        ),
-      )
-    }
-    seenReportIds.add(template.id)
-  })
+  reportTemplates.forEach(duplicateIdFlagger(pluginId, '报告模板', 'reportTemplates', problems))
 
-  const seenWidgetIds = new Set<string>()
+  const flagWidgetDuplicate = duplicateIdFlagger(pluginId, '小组件', 'panelWidgets', problems)
   panelWidgets.forEach((widget, index) => {
-    if (seenWidgetIds.has(widget.id)) {
-      problems.push(
-        buildProblem(
-          pluginId,
-          'duplicate-id',
-          `小组件 id 重复：${widget.id}`,
-          'error',
-          `contributes.panelWidgets[${index}].id`,
-        ),
-      )
-    }
-    seenWidgetIds.add(widget.id)
+    flagWidgetDuplicate(widget, index)
     validateWidgetView(pluginId, index, widget, problems)
   })
 
@@ -670,15 +647,8 @@ export function validatePluginPackage(text: string, ctx: ValidatePluginContext):
       raw = raw.slice(1)
       problems.push(buildProblem('', 'bom-stripped', '已忽略文件开头的 UTF-8 BOM', 'warning'))
     }
-    if (raw.length > PLUGIN_MAX_BYTES) {
-      const id = peekPluginId(raw)
-      problems.push(
-        buildProblem(id, 'limit-exceeded', `插件包超过大小上限（${PLUGIN_MAX_BYTES} 字节）`, 'error'),
-      )
-      return { ok: false, problems }
-    }
-    const byteLength = new TextEncoder().encode(raw).length
-    if (byteLength > PLUGIN_MAX_BYTES) {
+    // 字符数先短路，避免为明显超限的文本编码；字节数再判一次覆盖多字节字符。
+    if (raw.length > PLUGIN_MAX_BYTES || new TextEncoder().encode(raw).length > PLUGIN_MAX_BYTES) {
       const id = peekPluginId(raw)
       problems.push(
         buildProblem(id, 'limit-exceeded', `插件包超过大小上限（${PLUGIN_MAX_BYTES} 字节）`, 'error'),

@@ -53,11 +53,7 @@ export interface SuggestExperimentsOptions {
 export { buildExperimentPrompt }
 
 /** Pre-request estimate for the experiment dialog: hypothesis + context, maxTokens 2048. */
-export function estimateExperimentRun(
-  input: ExperimentPromptInput,
-  _promptOptions: PromptOptions,
-  model: string,
-): AiRunEstimate {
+export function estimateExperimentRun(input: ExperimentPromptInput, model: string): AiRunEstimate {
   const pricing = resolvePricing(model)
   const inputTokens = estimateMessagesTokens([
     { content: `${input.assumption.statement}\n${input.context ?? ''}` },

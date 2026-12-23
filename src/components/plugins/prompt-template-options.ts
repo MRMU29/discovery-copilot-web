@@ -34,12 +34,13 @@ export function promptTemplateOptions(
     for (const prompt of plugin.manifest.contributes.prompts ?? []) {
       if (prompt.task !== task) continue
       const title = resolvePluginText(plugin.id, prompt.title, dict, locale)
+      const description = resolvePluginText(plugin.id, prompt.description, dict, locale)
       out.push({
         ref: promptTemplateRef(plugin.id, prompt.id),
         title,
         pluginId: plugin.id,
         pluginName,
-        description: resolvePluginText(plugin.id, prompt.description, dict, locale),
+        description,
         instruction: prompt.instruction,
         template: {
           pluginId: plugin.id,
@@ -47,7 +48,7 @@ export function promptTemplateOptions(
           version: prompt.version,
           task: prompt.task,
           title,
-          description: resolvePluginText(plugin.id, prompt.description, dict, locale),
+          description,
           instruction: prompt.instruction,
         },
       })
@@ -65,11 +66,9 @@ export function resolvePluginPromptTitle(
   const match = /^plugin:([^:]+):([^:]+)$/.exec(promptId)
   if (!match) return null
   const [, pluginId, tplId] = match
-  {
-    const plugin = snapshot.plugins.find((item) => item.id === pluginId)
-    if (!plugin) return null
-    const prompt = (plugin.manifest.contributes.prompts ?? []).find((item) => item.id === tplId)
-    if (!prompt) return null
-    return resolvePluginText(pluginId, prompt.title, plugin.manifest.contributes.i18n, locale)
-  }
+  const plugin = snapshot.plugins.find((item) => item.id === pluginId)
+  if (!plugin) return null
+  const prompt = (plugin.manifest.contributes.prompts ?? []).find((item) => item.id === tplId)
+  if (!prompt) return null
+  return resolvePluginText(pluginId, prompt.title, plugin.manifest.contributes.i18n, locale)
 }

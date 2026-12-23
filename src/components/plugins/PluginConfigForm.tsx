@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { getPluginConfig, setPluginConfig } from '@/services/plugins'
 import { useT } from '@/lib/i18n'
 import { resolvePluginText } from '@/plugins/text'
-import type { PluginConfigField, PluginConfigValues, PluginLocale, PluginRuntimeInfo } from '@/schemas/plugin'
+import type { PluginConfigValues, PluginLocale, PluginRuntimeInfo } from '@/schemas/plugin'
 import { Button } from '@/components/ui/Button'
 import { inputClass } from '@/components/ui/field'
 
@@ -96,10 +96,6 @@ export function PluginConfigForm({ plugin, locale, disabled, onSaved }: PluginCo
     }
   }
 
-  function fieldLabel(field: PluginConfigField): string {
-    return resolvePluginText(plugin.id, field.label, dict, locale)
-  }
-
   return (
     <section
       aria-label={t('plugins.config.title')}
@@ -107,7 +103,7 @@ export function PluginConfigForm({ plugin, locale, disabled, onSaved }: PluginCo
     >
       {fields.map(([key, field]) => {
         const id = `plugin-config-${plugin.id}-${key}`
-        const label = fieldLabel(field)
+        const label = resolvePluginText(plugin.id, field.label, dict, locale)
         const description = field.description
           ? resolvePluginText(plugin.id, field.description, dict, locale)
           : ''

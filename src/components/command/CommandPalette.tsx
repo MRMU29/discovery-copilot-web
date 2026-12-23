@@ -59,27 +59,30 @@ export function CommandPalette({
 
   /** 三个内置动作的唯一实现：面板内置条目与插件 `builtin` 命令共用。 */
   const runBuiltinAction = useCallback(
-    (name: CommandBuiltin): void | Promise<void> => {
+    async (name: CommandBuiltin): Promise<void> => {
       switch (name) {
         case 'new-assumption':
-          if (!projectId) return
-          navigate(`${projectPath(projectId, 'assumptions')}?new=assumption`)
+          if (projectId) navigate(`${projectPath(projectId, 'assumptions')}?new=assumption`)
           return
-        case 'export-backup':
-          return (async () => {
-            const file = await buildDcopilotFile('all')
-            downloadFile(dcopilotFileName(t('dashboard.title')), JSON.stringify(file, null, 2), 'application/json')
-            await updateSettings({ lastBackupAt: nowIso() }).catch(() => undefined)
-          })()
-        case 'toggle-theme':
-          return (async () => {
-            const dark = document.documentElement.dataset.theme === 'dark'
-            await updateSettings({ theme: dark ? 'light' : 'dark' })
-          })()
+        case 'export-backup': {
+          const file = await buildDcopilotFile('all')
+          downloadFile(dcopilotFileName(t('dashboard.title')), JSON.stringify(file, null, 2), 'application/json')
+          await updateSettings({ lastBackupAt: nowIso() }).catch(() => undefined)
+          return
+        }
+        case 'toggle-theme': {
+          const dark = document.documentElement.dataset.theme === 'dark'
+          await updateSettings({ theme: dark ? 'light' : 'dark' })
+          return
+        }
       }
     },
     [navigate, projectId, t],
   )
+
+  const copyText = useCallback(async (text: string) => {
+    await navigator.clipboard.writeText(text)
+  }, [])
 
   const pluginCommands = usePluginCommands({
     projectId,
@@ -88,11 +91,10 @@ export function CommandPalette({
     today: nowIso().slice(0, 10),
     navigate,
     runBuiltin: runBuiltinAction,
-    copy: async (text) => {
-      await navigator.clipboard.writeText(text)
-    },
+    copy: copyText,
   })
 
+  const q = query.trim().toLowerCase()
   const items = useMemo<PaletteItem[]>(() => {
     const actions: PaletteItem[] = [
       {
@@ -156,7 +158,6 @@ export function CommandPalette({
         run: () => navigate(projectPath(project.id)),
       }))
 
-    const q = query.trim().toLowerCase()
     // 空查询不列假设：几百条会淹掉动作和项目。输入后才搜，最多 5 条。
     const projectNameById = new Map((projectRows ?? []).map((p) => [p.id, p.name] as const))
     const assumptionItems: PaletteItem[] = q
@@ -180,7 +181,7 @@ export function CommandPalette({
     projectId,
     projectRows,
     assumptionRows,
-    query,
+    q,
     t,
     onShowShortcuts,
     runBuiltinAction,
@@ -192,7 +193,6 @@ export function CommandPalette({
     () => [...items, ...pluginCommands],
     [items, pluginCommands],
   )
-  const q = query.trim().toLowerCase()
   const visibleItems = useMemo(
     () =>
       !q

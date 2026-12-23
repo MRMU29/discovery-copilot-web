@@ -91,12 +91,13 @@ export async function buildReportContext(projectId: string): Promise<string> {
   )
 
   if (assumptions.length > 0) {
+    const base = getBaseDictionary()
     const lines = [...assumptions]
       .sort((a, b) => b.priorityScore - a.priorityScore)
       .map((a) => {
         const confidence = a.confidence === null ? '未评估' : `${Math.round(a.confidence * 100)}%`
-        const type = getBaseDictionary()[`assumption.type.${a.type}`] ?? a.type
-        const status = getBaseDictionary()[`assumption.status.${a.status}`] ?? a.status
+        const type = base[`assumption.type.${a.type}`] ?? a.type
+        const status = base[`assumption.status.${a.status}`] ?? a.status
         return `- [${type}] ${a.statement}（影响 ${a.impact} / 风险 ${a.risk} / 信心 ${confidence} / 优先分 ${a.priorityScore.toFixed(2)} / 状态：${status}）`
       })
     blocks.push(`### 关键假设（按优先分降序）\n${lines.join('\n')}`)

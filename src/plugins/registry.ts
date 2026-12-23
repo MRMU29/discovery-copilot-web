@@ -24,7 +24,13 @@ import {
   type WidgetSlot,
 } from '@/schemas/plugin'
 import { createPluginHost, type BundledPlugin, type PluginHost, type PluginHostSink } from '@/plugins/host'
-import { PluginRuntime, type DefinedPlugin, type PluginStoragePort, type RuntimeSink } from '@/plugins/runtime'
+import {
+  PluginRuntime,
+  type DefinedPlugin,
+  type PluginStoragePort,
+  type RuntimePluginStatus,
+  type RuntimeSink,
+} from '@/plugins/runtime'
 import {
   PluginHookBus,
   runHookChain,
@@ -34,7 +40,7 @@ import {
 import type { PluginStorePort } from '@/plugins/ports'
 import { satisfiesMinApp } from '@/plugins/semver'
 import { canonicalJson, resolvePluginText } from '@/plugins/text'
-import { validatePluginPackage, type ValidatePluginResult } from '@/plugins/validate'
+import { buildProblem, validatePluginPackage, type ValidatePluginResult } from '@/plugins/validate'
 
 export type {
   PluginContributionCounts,
@@ -116,16 +122,23 @@ async function sha256Hex(text: string): Promise<string> {
   return `sha256:${hex}`
 }
 
-function makeProblem(
-  pluginId: string,
-  code: PluginProblem['code'],
-  message: string,
-  severity: PluginProblem['severity'] = 'error',
-  path?: string,
-): PluginProblem {
-  return path === undefined
-    ? { pluginId, code, message, severity }
-    : { pluginId, code, message, severity, path }
+/** 两个来源（内置 / 已安装）共用的清单摘要字段。 */
+function manifestSummary(manifest: PluginManifest) {
+  return {
+    id: manifest.id,
+    version: manifest.version,
+    name: manifest.name,
+    description: manifest.description,
+    author: manifest.author,
+    license: manifest.license,
+    ...(manifest.homepage ? { homepage: manifest.homepage } : {}),
+    manifest,
+  }
+}
+
+function runtimeStatus(enabled: boolean, compatible: boolean, failed = false): PluginRuntimeStatus {
+  if (!compatible) return 'incompatible'
+  return enabled && !failed ? 'active' : 'disabled'
 }
 
 function validateConfigValue(
@@ -175,7 +188,7 @@ export class PluginRegistry {
   private bundledManifests = new Map<string, PluginManifest>()
   private codeContribs = new Map<string, Contributions>()
   private runtime: PluginRuntime | null = null
-  private runtimeStates = new Map<string, 'active' | 'disabled' | 'failed'>()
+  private runtimeStates = new Map<string, RuntimePluginStatus>()
   private runtimeProblems: PluginProblem[] = []
   private installs = new Map<string, PluginInstallRow>()
   private prefs = new Map<string, PluginPrefRow>()
@@ -315,13 +328,13 @@ export class PluginRegistry {
       },
       write: async (pluginId, next) => {
         const rows = await data.byPlugin(pluginId)
-        const previousKeys = new Set(rows.map((row) => row.key))
+        const previous = new Map(rows.map((row) => [row.key, row.value]))
         for (const row of rows) {
           if (!(row.key in next)) await data.deleteKey(pluginId, row.key)
         }
         const now = new Date().toISOString()
         for (const [key, value] of Object.entries(next)) {
-          if (!previousKeys.has(key) || JSON.stringify(rows.find((row) => row.key === key)?.value) !== JSON.stringify(value)) {
+          if (!previous.has(key) || JSON.stringify(previous.get(key)) !== JSON.stringify(value)) {
             await data.put({ pluginId, key, value, updatedAt: now })
           }
         }
@@ -427,18 +440,11 @@ export class PluginRegistry {
       const failed = this.runtimeStates.get(id) === 'failed'
       const contributions = failed ? emptyContributions() : this.contributionsOf(manifest, 'builtin')
       out.push({
-        id,
-        version: manifest.version,
-        name: manifest.name,
-        description: manifest.description,
-        author: manifest.author,
-        license: manifest.license,
-        ...(manifest.homepage ? { homepage: manifest.homepage } : {}),
+        ...manifestSummary(manifest),
         tier: 'builtin',
         enabled,
         compatible,
-        status: compatible ? (enabled && !failed ? 'active' : 'disabled') : 'incompatible',
-        manifest,
+        status: runtimeStatus(enabled, compatible, failed),
         integrity: 'builtin',
         ...(pref?.updatedAt ? { updatedAt: pref.updatedAt } : {}),
         contributionCounts: this.countContributions(contributions, manifest),
@@ -451,18 +457,11 @@ export class PluginRegistry {
       const compatible = this.isCompatible(manifest)
       const contributions = this.contributionsOf(manifest, 'declarative')
       out.push({
-        id,
-        version: manifest.version,
-        name: manifest.name,
-        description: manifest.description,
-        author: manifest.author,
-        license: manifest.license,
-        ...(manifest.homepage ? { homepage: manifest.homepage } : {}),
+        ...manifestSummary(manifest),
         tier: 'declarative',
         enabled,
         compatible,
-        status: compatible ? (enabled ? 'active' : 'disabled') : 'incompatible',
-        manifest,
+        status: runtimeStatus(enabled, compatible),
         integrity: row.integrity,
         ...(row.sourceFileName ? { sourceFileName: row.sourceFileName } : {}),
         installedAt: row.installedAt,
@@ -522,7 +521,7 @@ export class PluginRegistry {
     const problems = [...result.problems]
     if (!this.installs.has(manifest.id) && this.installs.size >= PLUGIN_LIMITS.installedPluginsMax) {
       problems.push(
-        makeProblem(
+        buildProblem(
           manifest.id,
           'limit-exceeded',
           `最多安装 ${PLUGIN_LIMITS.installedPluginsMax} 个外部插件`,
@@ -565,7 +564,7 @@ export class PluginRegistry {
     if (!parsed || !this.installs.has(parsed)) {
       return {
         ok: false,
-        problems: [makeProblem(parsed, 'manifest-invalid', `未安装插件 ${parsed || '(unknown)'}，无法升级`, 'error')],
+        problems: [buildProblem(parsed, 'manifest-invalid', `未安装插件 ${parsed || '(unknown)'}，无法升级`, 'error')],
       }
     }
     return this.install(text, { ...opts, source: opts.source ?? 'upgrade' })
@@ -636,20 +635,23 @@ export class PluginRegistry {
 
   // ---- 贡献解析（只返回 active 插件的贡献）----
 
+  private toPromptTemplate(pluginId: string, prompt: PluginPromptContribution): PluginPromptTemplate {
+    return {
+      pluginId,
+      tplId: prompt.id,
+      version: prompt.version,
+      task: prompt.task,
+      title: this.pluginText(pluginId, prompt.title),
+      description: this.pluginText(pluginId, prompt.description),
+      instruction: prompt.instruction,
+    }
+  }
+
   resolvePrompt(task: PromptTask): PluginPromptTemplate[] {
     const out: PluginPromptTemplate[] = []
     for (const entry of this.activeEntries()) {
       for (const prompt of entry.contributions.prompts) {
-        if (prompt.task !== task) continue
-        out.push({
-          pluginId: entry.manifest.id,
-          tplId: prompt.id,
-          version: prompt.version,
-          task: prompt.task,
-          title: this.pluginText(entry.manifest.id, prompt.title),
-          description: this.pluginText(entry.manifest.id, prompt.description),
-          instruction: prompt.instruction,
-        })
+        if (prompt.task === task) out.push(this.toPromptTemplate(entry.manifest.id, prompt))
       }
     }
     return out
@@ -661,16 +663,7 @@ export class PluginRegistry {
     for (const entry of this.activeEntries()) {
       if (entry.manifest.id !== parsed.pluginId) continue
       const prompt = entry.contributions.prompts.find((item) => item.id === parsed.itemId)
-      if (!prompt) continue
-      return {
-        pluginId: entry.manifest.id,
-        tplId: prompt.id,
-        version: prompt.version,
-        task: prompt.task,
-        title: this.pluginText(entry.manifest.id, prompt.title),
-        description: this.pluginText(entry.manifest.id, prompt.description),
-        instruction: prompt.instruction,
-      }
+      if (prompt) return this.toPromptTemplate(entry.manifest.id, prompt)
     }
     return undefined
   }

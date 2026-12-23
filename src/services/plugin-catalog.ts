@@ -74,11 +74,6 @@ export async function verifyIntegrity(
   return false
 }
 
-/** 按 UTF-8 字节长度截断判断（不依赖 Blob）。 */
-export function utf8ByteLength(text: string): number {
-  return new TextEncoder().encode(text).length
-}
-
 function isCatalog(value: unknown): value is PluginCatalog {
   if (!value || typeof value !== 'object') return false
   const record = value as Record<string, unknown>

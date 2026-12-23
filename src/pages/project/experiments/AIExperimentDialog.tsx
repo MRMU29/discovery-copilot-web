@@ -89,7 +89,6 @@ export function AIExperimentDialog({
         },
         context,
       },
-      promptOptions,
       selected.model,
     )
     await run({
