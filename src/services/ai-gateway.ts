@@ -1,11 +1,15 @@
 import type { z } from 'zod'
 import { AIError } from '@/ai/errors'
+import { hostOutputContract } from '@/ai/prompts/output-contract'
+import { PROMPT_DETAILS, PROMPT_TONES } from '@/ai/prompts/options'
 import { runAi, type RunAiOptions } from '@/ai/run'
 import { estimateCostUsd } from '@/ai/tokens'
 import type { AIProvider, BudgetGuard, GenerateJSONResult, GenerateTextResult } from '@/ai/types'
 import { translate } from '@/lib/i18n'
+import type { PromptTask } from '@/schemas/plugin'
 import { getMonthUsage, recordAiRequest } from './ai-usage'
 import { getSettings } from './settings'
+import { runPluginHook } from './plugins'
 
 /** UI-facing error class (same runtime identity as `ai/errors` for `instanceof`). */
 export { AIError } from '@/ai/errors'
@@ -51,29 +55,74 @@ export async function assertWithinBudget(
   }
 }
 
+export type PluginRunAiOptions = RunAiOptions & {
+  /** 插件事件 `ai:before-run` 需要知道当前任务；内置路径可不传。 */
+  promptTask?: PromptTask
+}
+
+/**
+ * Tier A `ai:before-run` waterfall：在预算估算/调用之前执行，只允许改写 instruction
+ * 与合法 tone/detail 枚举；插件模板路径的宿主输出契约在事件之后强制校验并补回，
+ * 监听器无法移除或改写；inputBlock 不在事件载荷内，天然不可改。
+ * 无监听者时零开销（runPluginHook 直接返回）。
+ */
+async function applyBeforeRunHook(options: PluginRunAiOptions): Promise<PluginRunAiOptions> {
+  if (!options.promptTask) return options
+  const originalOptions = options.promptOptions
+  const payload = await runPluginHook('ai:before-run', {
+    task: options.promptTask,
+    instruction: options.systemPrompt ?? '',
+    ...(originalOptions ? { options: { tone: originalOptions.tone, detail: originalOptions.detail } } : {}),
+  })
+  let instruction = payload.instruction
+  const pluginPath = (options.promptId ?? '').startsWith('plugin:')
+  if (pluginPath) {
+    const contract = hostOutputContract(options.promptTask)
+    if (!instruction.endsWith(contract)) instruction = `${instruction}\n\n${contract}`
+  }
+  let promptOptions = originalOptions
+  if (originalOptions && payload.options) {
+    const tone = (PROMPT_TONES as readonly string[]).includes(payload.options.tone ?? '')
+      ? (payload.options.tone as (typeof PROMPT_TONES)[number])
+      : originalOptions.tone
+    const detail = (PROMPT_DETAILS as readonly string[]).includes(payload.options.detail ?? '')
+      ? (payload.options.detail as (typeof PROMPT_DETAILS)[number])
+      : originalOptions.detail
+    promptOptions = { ...originalOptions, tone, detail }
+  }
+  return {
+    ...options,
+    systemPrompt: instruction,
+    ...(promptOptions ? { promptOptions } : {}),
+  }
+}
+
 /**
  * The service-layer AI entry: injects the budget guard (settings + monthly
  * ledger) and the usage ledger into the IO-free `ai/run` orchestrator.
  */
 export async function runAiWithLedger<T>(
   provider: AIProvider,
-  options: RunAiOptions & { kind: 'json'; schema: z.ZodType<T> },
+  options: PluginRunAiOptions & { kind: 'json'; schema: z.ZodType<T> },
 ): Promise<GenerateJSONResult<T>>
 export async function runAiWithLedger(
   provider: AIProvider,
-  options: RunAiOptions & { kind: 'text' },
+  options: PluginRunAiOptions & { kind: 'text' },
 ): Promise<GenerateTextResult>
 export async function runAiWithLedger(
   provider: AIProvider,
-  options: RunAiOptions,
+  rawOptions: PluginRunAiOptions,
 ): Promise<GenerateTextResult | GenerateJSONResult<unknown>> {
+  const options = (await applyBeforeRunHook(rawOptions)) as PluginRunAiOptions
+  const { promptTask: _task, ...runOptions } = options
+  void _task
   const budget: BudgetGuard = {
     estimateCostUsd: async (estimateInputTokens, maxOutputTokens) =>
-      options.pricing ? estimateCostUsd(estimateInputTokens, maxOutputTokens, options.pricing) : 0,
+      runOptions.pricing ? estimateCostUsd(estimateInputTokens, maxOutputTokens, runOptions.pricing) : 0,
     assertWithinBudget: (estimatedUsd) =>
-      assertWithinBudget(estimatedUsd, { confirmed: options.budgetConfirmed }),
+      assertWithinBudget(estimatedUsd, { confirmed: runOptions.budgetConfirmed }),
   }
-  return runAi(provider, options as RunAiOptions & { kind: 'text' }, {
+  return runAi(provider, runOptions as RunAiOptions & { kind: 'text' }, {
     budget,
     onUsage: recordAiRequest,
   })

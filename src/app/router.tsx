@@ -8,6 +8,7 @@ const Dashboard = lazy(() => import('@/pages/Dashboard'))
 const AiProvider = lazy(() => import('@/pages/settings/AiProvider'))
 const Appearance = lazy(() => import('@/pages/settings/Appearance'))
 const DataBackup = lazy(() => import('@/pages/settings/DataBackup'))
+const Plugins = lazy(() => import('@/pages/settings/Plugins'))
 const Privacy = lazy(() => import('@/pages/settings/Privacy'))
 const About = lazy(() => import('@/pages/settings/About'))
 const Product = lazy(() => import('@/pages/settings/Product'))
@@ -63,6 +64,7 @@ const router = createBrowserRouter([
           { path: 'ai-provider', element: <AiProvider /> },
           { path: 'appearance', element: <Appearance /> },
           { path: 'data-backup', element: <DataBackup /> },
+          { path: 'plugins', element: <Plugins /> },
           { path: 'privacy', element: <Privacy /> },
           { path: 'about', element: <About /> },
           { path: 'product', element: <Product /> },

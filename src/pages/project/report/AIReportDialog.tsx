@@ -8,6 +8,8 @@ import { BudgetNotice, ErrorLine, RouteBanner, RunStatus } from '@/components/ai
 import { useAiProviderSetup } from '@/components/ai/useAiProviderSetup'
 import { useAiRunFlow } from '@/components/ai/useAiRunFlow'
 import { PromptOptionsControl } from '@/components/ai/PromptOptionsControl'
+import { PromptTemplatePicker } from '@/components/plugins/PromptTemplatePicker'
+import type { PluginPromptTemplate } from '@/schemas/plugin'
 import { RelayPanel } from '@/components/relay/RelayPanel'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
@@ -55,6 +57,7 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
   const [previousDraft, setPreviousDraft] = useState<ReportDraft | null>(null)
   const [pendingDraft, setPendingDraft] = useState<ReportDraft | null>(null)
   const [promptOptions, setPromptOptions] = useState<PromptOptions>(DEFAULT_PROMPT_OPTIONS)
+  const [promptTemplate, setPromptTemplate] = useState<PluginPromptTemplate | null>(null)
   const [mergeMode, setMergeMode] = useState(false)
   const [mergePicks, setMergePicks] = useState<boolean[]>([])
   const [origin, setOrigin] = useState<DraftOrigin>('byok')
@@ -99,7 +102,12 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
     const previous = draft
     setOrigin('byok')
     // §6.4 请求前预估（输入侧）：报告输出较长，按 maxTokens 4096 计。
-    const estimate = estimateReportRun({ projectName, context: ctx }, promptOptions, selected.model)
+    const estimate = estimateReportRun(
+      { projectName, context: ctx },
+      promptOptions,
+      selected.model,
+      promptTemplate ?? undefined,
+    )
     await run({
       estimate,
       execute: (signal) =>
@@ -110,6 +118,7 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
           signal,
           budgetConfirmed,
           promptOptions,
+          promptTemplate: promptTemplate ?? undefined,
         }),
       onSuccess: (result) => {
         if (previous) {
@@ -260,6 +269,14 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
             disabled={running || provider.testBusy}
           />
 
+          <PromptTemplatePicker
+            task="generate-report"
+            idPrefix="report"
+            value={promptTemplate}
+            onChange={setPromptTemplate}
+            disabled={running || provider.testBusy}
+          />
+
           {route === 'byok' && (
             <AiProviderPicker
               idPrefix="report"
@@ -314,7 +331,7 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
       {stage === 'relay' && context && (
         <RelayPanel
           key={`${promptOptions.tone}-${promptOptions.detail}`}
-          promptText={buildReportPrompt({ projectName, context }, promptOptions).relayText}
+          promptText={buildReportPrompt({ projectName, context }, promptOptions, promptTemplate ?? undefined).relayText}
           schema={reportResultSchema}
           schemaDescription='{"title":"报告标题","sections":["背景","假设优先级","结论与下一步"],"content":"## 背景\\n……\\n## 结论与下一步\\n……"}（content 为完整 Markdown 正文，2–6 个「## 」节）'
           taskType="generate-report"

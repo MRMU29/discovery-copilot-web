@@ -12,6 +12,7 @@ import type {
   SettingsRow,
   Snapshot,
 } from '@/schemas/entities'
+import type { PluginDataRow, PluginInstallRow, PluginPrefRow } from '@/schemas/plugin'
 
 /**
  * Local-first single source of truth (plan §4.3). Writes go through the service
@@ -37,6 +38,9 @@ export class DiscoveryDb extends Dexie {
   ai_requests!: Table<AiRequest, number>
   ai_providers!: Table<ProviderConfigRow, string>
   snapshots!: Table<Snapshot, string>
+  plugin_installs!: Table<PluginInstallRow, string>
+  plugin_prefs!: Table<PluginPrefRow, string>
+  plugin_data!: Table<PluginDataRow, [string, string]>
 
   constructor() {
     super('discovery-copilot')
@@ -64,6 +68,13 @@ export class DiscoveryDb extends Dexie {
     // v0.2.3: decision log — append-only rows that reference assumptions/experiments.
     this.version(5).stores({
       decisions: 'id, projectId, status, [projectId+status]',
+    })
+    // Plugin framework: installed declarative packages, enable/config prefs, plugin KV data.
+    // Never exported in .dcopilot (plugin_installs stores the full manifest, not user data).
+    this.version(6).stores({
+      plugin_installs: 'id',
+      plugin_prefs: 'pluginId',
+      plugin_data: '[pluginId+key], pluginId',
     })
   }
 }

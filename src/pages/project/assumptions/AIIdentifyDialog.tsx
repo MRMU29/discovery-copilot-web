@@ -8,6 +8,8 @@ import { BudgetNotice, ErrorLine, RouteBanner, RunStatus } from '@/components/ai
 import { useAiProviderSetup } from '@/components/ai/useAiProviderSetup'
 import { useAiRunFlow } from '@/components/ai/useAiRunFlow'
 import { PromptOptionsControl } from '@/components/ai/PromptOptionsControl'
+import { PromptTemplatePicker } from '@/components/plugins/PromptTemplatePicker'
+import type { PluginPromptTemplate } from '@/schemas/plugin'
 import { RelayPanel } from '@/components/relay/RelayPanel'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
@@ -53,6 +55,7 @@ export function AIIdentifyDialog({
   const t = useT()
   const [stage, setStage] = useState<Stage>('config')
   const [promptOptions, setPromptOptions] = useState<PromptOptions>(DEFAULT_PROMPT_OPTIONS)
+  const [promptTemplate, setPromptTemplate] = useState<PluginPromptTemplate | null>(null)
   const [context, setContext] = useState(projectDescription ?? '')
   const [applying, setApplying] = useState(false)
   const [picks, setPicks] = useState<IdentifiedAssumption[]>([])
@@ -77,7 +80,12 @@ export function AIIdentifyDialog({
   async function handleIdentify(budgetConfirmed = false) {
     if (!selected || !provider.ensureKey()) return
     // §6.4 请求前预估（输入侧）：上下文 + 系统指令，按内置参考价折算。
-    const estimate = estimateIdentifyRun({ projectName, context }, promptOptions, selected.model)
+    const estimate = estimateIdentifyRun(
+      { projectName, context },
+      promptOptions,
+      selected.model,
+      promptTemplate ?? undefined,
+    )
     await run({
       estimate,
       execute: (signal) =>
@@ -88,6 +96,7 @@ export function AIIdentifyDialog({
           signal,
           budgetConfirmed,
           promptOptions,
+          promptTemplate: promptTemplate ?? undefined,
         }),
       onSuccess: (result) => {
         setPicks(result.data)
@@ -137,6 +146,14 @@ export function AIIdentifyDialog({
           <PromptOptionsControl
             value={promptOptions}
             onChange={setPromptOptions}
+            disabled={running || provider.testBusy}
+          />
+
+          <PromptTemplatePicker
+            task="identify-assumptions"
+            idPrefix="identify"
+            value={promptTemplate}
+            onChange={setPromptTemplate}
             disabled={running || provider.testBusy}
           />
 
@@ -224,7 +241,9 @@ export function AIIdentifyDialog({
 
       {stage === 'relay' && (
         <RelayPanel
-          promptText={buildIdentifyPrompt({ projectName, context }, promptOptions).relayText}
+          promptText={
+            buildIdentifyPrompt({ projectName, context }, promptOptions, promptTemplate ?? undefined).relayText
+          }
           schema={identifyResultSchema}
           schemaDescription='{"assumptions":[{"statement":"一句话可证伪假设","type":"value|usability|feasibility|viability|go-to-market|strategy|team|legal","rationale":"判断错误为何损失重大","suggestedImpact":1-5,"suggestedRisk":1-5}]}，5–12 条'
           taskType="identify-assumptions"

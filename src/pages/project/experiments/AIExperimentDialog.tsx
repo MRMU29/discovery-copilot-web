@@ -8,6 +8,8 @@ import { BudgetNotice, ErrorLine, RouteBanner, RunStatus } from '@/components/ai
 import { useAiProviderSetup } from '@/components/ai/useAiProviderSetup'
 import { useAiRunFlow } from '@/components/ai/useAiRunFlow'
 import { PromptOptionsControl } from '@/components/ai/PromptOptionsControl'
+import { PromptTemplatePicker } from '@/components/plugins/PromptTemplatePicker'
+import type { PluginPromptTemplate } from '@/schemas/plugin'
 import { RelayPanel } from '@/components/relay/RelayPanel'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
@@ -55,6 +57,7 @@ export function AIExperimentDialog({
   const t = useT()
   const [stage, setStage] = useState<Stage>('config')
   const [promptOptions, setPromptOptions] = useState<PromptOptions>(DEFAULT_PROMPT_OPTIONS)
+  const [promptTemplate, setPromptTemplate] = useState<PluginPromptTemplate | null>(null)
   const [assumptionId, setAssumptionId] = useState(
     assumptions.find((a) => a.id === initialAssumptionId)?.id ?? assumptions[0]?.id ?? '',
   )
@@ -106,6 +109,7 @@ export function AIExperimentDialog({
           signal,
           budgetConfirmed,
           promptOptions,
+          promptTemplate: promptTemplate ?? undefined,
         }),
       onSuccess: (result) => {
         setPicks(result.data)
@@ -167,6 +171,14 @@ export function AIExperimentDialog({
           <RouteBanner route={route} />
 
           <PromptOptionsControl value={promptOptions} onChange={setPromptOptions} />
+
+          <PromptTemplatePicker
+            task="design-experiments"
+            idPrefix="experiment"
+            value={promptTemplate}
+            onChange={setPromptTemplate}
+            disabled={busy}
+          />
 
           <div>
             <label htmlFor="ai-exp-assumption" className="text-caption text-ink-muted">
@@ -275,6 +287,7 @@ export function AIExperimentDialog({
                 context,
               },
               promptOptions,
+              promptTemplate ?? undefined,
             ).relayText
           }
           schema={experimentSuggestionSchema}

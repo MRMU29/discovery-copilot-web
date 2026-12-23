@@ -37,12 +37,13 @@ describe('route contract', () => {
     expect(SETTINGS_PATHS.aiProvider).toBe('/settings/ai-provider')
     expect(SETTINGS_PATHS.appearance).toBe('/settings/appearance')
     expect(SETTINGS_PATHS.dataBackup).toBe('/settings/data-backup')
+    expect(SETTINGS_PATHS.plugins).toBe('/settings/plugins')
     expect(SETTINGS_PATHS.privacy).toBe('/settings/privacy')
     expect(SETTINGS_PATHS.about).toBe('/settings/about')
   })
 
   it('side rail excludes the privacy policy (reached via About → 产品与文档)', () => {
-    expect(SETTINGS_NAV).toEqual(['aiProvider', 'appearance', 'dataBackup', 'about'])
+    expect(SETTINGS_NAV).toEqual(['aiProvider', 'appearance', 'dataBackup', 'plugins', 'about'])
     expect(SETTINGS_NAV).not.toContain('privacy')
     // 每个侧栏键都有路由与 i18n 键
     for (const key of SETTINGS_NAV) {

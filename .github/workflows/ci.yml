@@ -35,6 +35,8 @@ jobs:
         run: pnpm typecheck
       - name: Unit + integration tests
         run: pnpm test
+      - name: Plugin package check
+        run: pnpm plugin:check
       - name: Build (catches bundling/asset errors typecheck misses)
         run: pnpm build
       - name: Security gate (keys, sensitive paths, internal docs)

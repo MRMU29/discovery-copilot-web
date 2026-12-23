@@ -1,0 +1,83 @@
+{
+  "$schema": "dc-plugin/1",
+  "id": "ux-research-pack",
+  "name": "UX 研究扩展包",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "minAppVersion": "0.2.8",
+  "enabledByDefault": true,
+  "description": "面向产品发现流程的 UX 研究模板包：2 条 AI 提示词模板、2 个命令面板命令、1 个报告骨架。",
+  "author": "discovery-copilot 社区示例",
+  "license": "MIT",
+  "capabilities": ["ai.prompt", "ui.palette", "report.template", "i18n"],
+  "contributes": {
+    "prompts": [
+      {
+        "task": "design-experiments",
+        "id": "cheapest-first",
+        "version": "1.0.0",
+        "title": "$prompt.cheapest.title",
+        "description": "优先设计成本最低、一周内能拿到行为数据的小实验。",
+        "instruction": "你是精益产品发现教练。请针对给定假设，从「最便宜、最快拿到行为证据」的原则出发设计实验：优先行为型实验（访谈、落地页、礼宾服务、可用性测试），而不是问卷或纯桌面研究；每条实验写清可观察的成功标准与预演决策。使用 {{language}} 输出，语气 {{tone}}，详略 {{detail}}。"
+      },
+      {
+        "task": "generate-report",
+        "id": "risk-sections",
+        "version": "1.0.0",
+        "title": "$prompt.riskSections.title",
+        "description": "按八类风险分节组织产品发现报告。",
+        "instruction": "你是资深产品发现教练。请基于给定项目数据撰写产品发现报告，并按八类风险（价值、可用性、可行性、可存续性、进入市场、战略、团队、法律）分节组织：每节先给结论、再列支撑假设与证据、最后写仍不确定的部分。未覆盖的类别要明确写「暂无假设」，不要编造数据。使用 {{language}} 输出，语气 {{tone}}，详略 {{detail}}。"
+      }
+    ],
+    "commands": [
+      {
+        "id": "copy-project-brief",
+        "title": "$cmd.copyBrief.title",
+        "description": "复制一段项目上下文摘要到你自己的 AI 对话里。",
+        "when": "project",
+        "action": {
+          "kind": "copy",
+          "text": "项目：{{project.name}}（{{project.id}}，{{today}}）\n简介：{{project.description}}\n请基于以上上下文，帮我挑出最值得先验证的 3 条假设。"
+        }
+      },
+      {
+        "id": "open-report",
+        "title": "$cmd.openReport.title",
+        "description": "打开当前项目的报告页。",
+        "when": "project",
+        "action": { "kind": "navigate", "to": "/project/{{projectId}}/report" }
+      }
+    ],
+    "reportTemplates": [
+      {
+        "id": "discovery-review",
+        "title": "$report.discoveryReview.title",
+        "description": "一次产品发现评审的标准六段式骨架。",
+        "sections": [
+          { "heading": "背景与目标", "hint": "为什么做这次发现、要回答哪几个问题" },
+          { "heading": "关键假设与证据", "hint": "按优先级列出假设，附证据类型与强度" },
+          { "heading": "实验与结论", "hint": "做了哪些实验、支持/推翻/不确定" },
+          { "heading": "已记录决策", "hint": "选了什么、依据哪条假设或实验" },
+          { "heading": "下一步计划", "hint": "接下来最该验证什么" },
+          { "heading": "风险与未决问题", "hint": "仍然不确定或需要注意的事" }
+        ]
+      }
+    ],
+    "i18n": {
+      "zh-Hans": {
+        "prompt.cheapest.title": "最便宜先验证",
+        "prompt.riskSections.title": "按八类风险分节",
+        "cmd.copyBrief.title": "复制项目简报",
+        "cmd.openReport.title": "打开当前项目报告",
+        "report.discoveryReview.title": "产品发现评审（六段式）"
+      },
+      "en": {
+        "prompt.cheapest.title": "Cheapest-first experiments",
+        "prompt.riskSections.title": "Report by risk categories",
+        "cmd.copyBrief.title": "Copy project brief",
+        "cmd.openReport.title": "Open project report",
+        "report.discoveryReview.title": "Discovery review (6 sections)"
+      }
+    }
+  }
+}

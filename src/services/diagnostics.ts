@@ -4,6 +4,7 @@ import { storageEstimate } from '@/lib/storage-quota'
 import { aiRequestsRepo } from '@/db/repositories'
 import { nowIso } from '@/lib/clock'
 import { DCOPILT_FORMAT_VERSION } from './backup'
+import { ensurePluginsReady, getPluginRegistry } from './plugins'
 
 /**
  * §6.4 本地诊断包（可观测性）：无服务端日志，用户可导出一份脱敏元数据
@@ -30,6 +31,20 @@ const diagnosticAiRequestSchema = z.object({
   createdAt: z.string(),
 })
 
+const diagnosticPluginSchema = z.object({
+  id: z.string(),
+  version: z.string(),
+  status: z.enum(['active', 'disabled', 'incompatible']),
+  integrity: z.string(),
+  contributions: z.object({
+    prompts: z.number().int().nonnegative(),
+    commands: z.number().int().nonnegative(),
+    reportTemplates: z.number().int().nonnegative(),
+    panelWidgets: z.number().int().nonnegative(),
+    i18nKeys: z.number().int().nonnegative(),
+  }),
+})
+
 export const diagnosticReportSchema = z.object({
   kind: z.literal('discovery-copilot-diagnostics'),
   appVersion: z.string(),
@@ -43,6 +58,7 @@ export const diagnosticReportSchema = z.object({
   }),
   providerHosts: z.array(z.string()),
   aiRequests: z.array(diagnosticAiRequestSchema),
+  plugins: z.array(diagnosticPluginSchema),
 })
 
 export type DiagnosticReport = z.infer<typeof diagnosticReportSchema>
@@ -50,11 +66,21 @@ export type DiagnosticReport = z.infer<typeof diagnosticReportSchema>
 const AI_REQUEST_WINDOW = 50
 
 export async function buildDiagnosticReport(): Promise<DiagnosticReport> {
+  await ensurePluginsReady()
   const [requests, providers, quota] = await Promise.all([
     aiRequestsRepo.recent(AI_REQUEST_WINDOW),
     db.ai_providers.toArray(),
     storageEstimate(),
   ])
+  const plugins = getPluginRegistry()
+    .getSnapshot()
+    .plugins.map((plugin) => ({
+      id: plugin.id,
+      version: plugin.version,
+      status: plugin.status,
+      integrity: plugin.integrity,
+      contributions: plugin.contributionCounts,
+    }))
   // 只取 hostname：不暴露路径、query 或 Key；损坏的配置行不会阻断诊断包导出。
   const providerHosts = [
     ...new Set(
@@ -80,6 +106,7 @@ export async function buildDiagnosticReport(): Promise<DiagnosticReport> {
     },
     providerHosts,
     aiRequests: requests,
+    plugins,
   })
 }
 

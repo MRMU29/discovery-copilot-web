@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useProjectOverview } from '@/app/hooks/useProjectWorkspace'
 import { EmptyState, PageSkeleton } from '@/components/common/states'
 import { NextActions } from '@/components/project/NextActions'
+import { PluginWidgets } from '@/components/plugins/PluginWidgets'
 import { projectPath } from '@/lib/routes'
 import { buildNextActions } from '@/lib/next-actions'
 import { useT } from '@/lib/i18n'
@@ -139,6 +140,8 @@ export default function Overview({ projectId }: { projectId: string }) {
           </Link>
         </section>
       )}
+
+      <PluginWidgets slot="project.overview" projectId={projectId} />
     </div>
   )
 }

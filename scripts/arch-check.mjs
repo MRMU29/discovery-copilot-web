@@ -26,19 +26,24 @@ const VERBOSE = FLAGS.has('--verbose')
 const WRITE_BASELINE = FLAGS.has('--write-baseline')
 const PRUNE_BASELINE = FLAGS.has('--prune-baseline')
 
-const LAYERS = ['schemas', 'lib', 'domain', 'db', 'ai', 'services', 'app', 'ui', 'dev']
+const LAYERS = ['schemas', 'lib', 'domain', 'plugins', 'db', 'ai', 'services', 'app', 'ui', 'dev']
 const ALLOWED = {
   schemas: ['schemas'],
   lib: ['schemas', 'lib'],
   domain: ['schemas', 'lib', 'domain'],
+  // 插件内核只依赖契约/纯库（与 domain 并列，不访问 db/ai/react/dexie）。
+  plugins: ['schemas', 'lib', 'domain', 'plugins'],
   db: ['schemas', 'lib', 'db'],
   ai: ['schemas', 'lib', 'ai'],
-  services: ['schemas', 'lib', 'domain', 'db', 'ai', 'services'],
-  app: ['schemas', 'lib', 'domain', 'db', 'services', 'app', 'ui', 'dev'],
+  services: ['schemas', 'lib', 'domain', 'plugins', 'db', 'ai', 'services'],
+  app: ['schemas', 'lib', 'domain', 'plugins', 'db', 'services', 'app', 'ui', 'dev'],
+  // ui → plugins 仅开放到 src/plugins/text.ts（硬规则见下）。
   ui: ['schemas', 'lib', 'domain', 'services', 'ui'],
   dev: ['schemas', 'lib', 'domain', 'services', 'ui', 'dev'],
 }
 const EXTERNAL_CHECKS = new Set(['dexie', 'dexie-react-hooks', 'react', 'react-dom'])
+/** 插件内核唯一允许的外部包（L0 契约也是 zod）。 */
+const PLUGIN_EXTERNAL_ALLOW = new Set(['zod'])
 /** Registered exceptions that never enter the baseline and must not move. */
 const REACT_EXCEPTIONS = new Set(['src/lib/i18n/index.ts', 'src/lib/theme.ts', 'src/lib/pointer-glow.ts'])
 
@@ -161,7 +166,13 @@ for (const fromRel of files) {
         // Dexie live queries (the only dexie-react-hooks location outside db).
         // UI/dev may import hooks; every other `src/app/**` stays app-only.
         const hooksBridge = toRel.startsWith('src/app/hooks/') && (fromLayer === 'ui' || fromLayer === 'dev')
-        if (!ALLOWED[fromLayer].includes(toLayer) && !hooksBridge) rules.push(`matrix(${fromLayer}→${toLayer})`)
+        const pluginTextBridge = toLayer === 'plugins' && fromLayer === 'ui' && toRel === 'src/plugins/text.ts'
+        if (!ALLOWED[fromLayer].includes(toLayer) && !hooksBridge && !pluginTextBridge) {
+          rules.push(`matrix(${fromLayer}→${toLayer})`)
+        }
+        if (toLayer === 'plugins' && fromLayer === 'ui' && toRel !== 'src/plugins/text.ts') {
+          rules.push('hard:ui-plugin-text-only')
+        }
         if (toRel.startsWith('src/app/') && !fromRel.startsWith('src/app/') && !hooksBridge) rules.push('hard:app-only-self')
         if (toRel.startsWith('src/lib/i18n/dictionaries/') && !fromRel.startsWith('src/lib/i18n/')) {
           rules.push('hard:i18n-dictionary')
@@ -174,7 +185,15 @@ for (const fromRel of files) {
         const bucket = `${fromLayer}→${toLayer}`
         layerMatrix.set(bucket, (layerMatrix.get(bucket) ?? 0) + 1)
       }
-    } else if (EXTERNAL_CHECKS.has(spec)) {
+    } else {
+      if (fromRel.startsWith('src/plugins/') && !PLUGIN_EXTERNAL_ALLOW.has(spec)) {
+        externalViolations.set(`${fromRel} -> ${spec}`, {
+          from: fromRel,
+          spec,
+          rule: 'hard:plugins-external',
+        })
+      }
+      if (!EXTERNAL_CHECKS.has(spec)) continue
       let rule = null
       if (spec === 'dexie' || spec === 'dexie-react-hooks') {
         if (!fromRel.startsWith('src/db/') && !fromRel.startsWith('src/app/hooks/')) rule = 'hard:dexie-location'

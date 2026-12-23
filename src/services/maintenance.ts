@@ -1,5 +1,6 @@
 import { clearSessionKeys } from '@/ai/session'
 import { db } from '@/db/db'
+import { refreshPluginRegistryAfterClear } from './plugins'
 
 /**
  * 维护操作（命令 7 用户体验修复）：与「删除单个项目」不同的整机清理。
@@ -20,6 +21,9 @@ const PRODUCT_TABLES = [
   db.reports,
   db.decisions,
   db.score_events,
+  // plugin_data（插件私有 KV）视为项目数据，随产品数据清除；
+  // 插件安装项与启停/配置属于设备本地扩展状态，clearProductData 保留、resetApp 才清。
+  db.plugin_data,
 ] as const
 
 export async function clearProductData(): Promise<void> {
@@ -31,17 +35,31 @@ export async function clearProductData(): Promise<void> {
     }
     await db.snapshots.clear()
   })
+  await refreshPluginRegistryAfterClear()
 }
 
 export async function resetApp(): Promise<void> {
-  await db.transaction('rw', [...PRODUCT_TABLES, db.settings, db.ai_providers, db.ai_requests], async () => {
-    for (const table of PRODUCT_TABLES) {
-      await table.clear()
-    }
-    await db.settings.clear()
-    await db.ai_providers.clear()
-    await db.ai_requests.clear()
-  })
+  await db.transaction(
+    'rw',
+    [
+      ...PRODUCT_TABLES,
+      db.plugin_installs,
+      db.plugin_prefs,
+      db.settings,
+      db.ai_providers,
+      db.ai_requests,
+    ],
+    async () => {
+      for (const table of PRODUCT_TABLES) {
+        await table.clear()
+      }
+      await db.plugin_installs.clear()
+      await db.plugin_prefs.clear()
+      await db.settings.clear()
+      await db.ai_providers.clear()
+      await db.ai_requests.clear()
+    },
+  )
   clearSessionKeys()
   // 初始化 = 回到首次打开状态：除清表外还要归还存储配额——只 clear() 表时
   // 浏览器（尤其 Chrome）不一定立刻回收磁盘空间，且 localStorage 里的报告

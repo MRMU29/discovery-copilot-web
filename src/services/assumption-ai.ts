@@ -9,6 +9,7 @@ import { db } from '@/db/db'
 import { assumptionsRepo } from '@/db/repositories'
 import { CAPS } from '@/lib/limits'
 import { ASSUMPTION_TYPES } from '@/schemas/entities'
+import type { PluginPromptTemplate } from '@/schemas/plugin'
 import { createAssumption } from './assumptions'
 
 /**
@@ -39,6 +40,8 @@ export interface IdentifyOptions {
   context: string
   /** 语气/详略由调用方选择；缺省与 1.1.0 行为一致。 */
   promptOptions?: PromptOptions
+  /** 生效的插件模板（纯数据对象）；缺省走内置模板。 */
+  promptTemplate?: PluginPromptTemplate
   signal?: AbortSignal
   /** §6.4 熔断确认后的单次绕过（UI「本次继续」）。 */
   budgetConfirmed?: boolean
@@ -52,10 +55,11 @@ export function estimateIdentifyRun(
   input: IdentifyPromptInput,
   promptOptions: PromptOptions,
   model: string,
+  promptTemplate?: PluginPromptTemplate,
 ): AiRunEstimate {
   const pricing = resolvePricing(model)
   const inputTokens = estimateMessagesTokens([
-    { content: buildIdentifyPrompt(input, promptOptions).instruction },
+    { content: buildIdentifyPrompt(input, promptOptions, promptTemplate).instruction },
     { content: input.context },
   ])
   return { inputTokens, usd: pricing ? estimateCostUsd(inputTokens, 2048, pricing) : null }
@@ -72,14 +76,19 @@ export async function identifyAssumptions(
 
   // Prompt Relay「模板三共享」：BYOK system=instruction、user=inputBlock，
   // Relay 路径由 UI 用同一 bundle 的 relayText 走复制-粘贴。
-  const bundle = buildIdentifyPrompt({ projectName: options.projectName, context }, options.promptOptions)
+  const bundle = buildIdentifyPrompt(
+    { projectName: options.projectName, context },
+    options.promptOptions,
+    options.promptTemplate,
+  )
 
   const result = await runAiWithLedger(provider, {
     kind: 'json',
     schema: identifyResultSchema,
     systemPrompt: bundle.instruction,
-    promptId: 'identify-assumptions',
+    promptId: bundle.id,
     promptVersion: bundle.version,
+    promptTask: 'identify-assumptions',
     promptOptions: bundle.options,
     messages: [{ role: 'user', content: bundle.inputBlock }],
     temperature: 0.7,

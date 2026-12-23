@@ -70,12 +70,13 @@ export default defineConfig({
       // §7.5 / v0.3 §8: services are the highest-risk layer (import pipeline,
       // transactions), so they join the coverage gate. Per-glob thresholds keep the
       // original stricter bar where it already holds.
-      include: ['src/schemas/**', 'src/db/**', 'src/ai/**', 'src/services/**'],
+      include: ['src/schemas/**', 'src/db/**', 'src/ai/**', 'src/services/**', 'src/plugins/**'],
       thresholds: {
         lines: 70,
         'src/schemas/**': { lines: 80 },
         'src/db/**': { lines: 80 },
         'src/ai/**': { lines: 80 },
+        'src/plugins/**': { lines: 80 },
       },
     },
   },

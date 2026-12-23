@@ -19,6 +19,7 @@ import { projectPath } from '@/lib/routes'
 import { confirmAction } from '@/components/ui/confirm'
 import { NEXT_ACTION_CTA_KEY, nextActionHref } from '@/lib/next-actions'
 import { useT } from '@/lib/i18n'
+import { PluginWidgets } from '@/components/plugins/PluginWidgets'
 import { usePointerGlow } from '@/lib/pointer-glow'
 import type { Project } from '@/schemas/entities'
 import { inputClass } from '@/components/ui/field'
@@ -498,6 +499,8 @@ export default function Dashboard() {
           </ul>
         </section>
       )}
+
+      <PluginWidgets slot="dashboard" />
 
       <Dialog
         open={renameTarget !== null}

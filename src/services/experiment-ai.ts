@@ -8,6 +8,7 @@ import { runAiWithLedger, type AiRunEstimate } from '@/services/ai-gateway'
 import type { AIProvider, GenerateJSONResult } from '@/ai/types'
 import { experimentsRepo } from '@/db/repositories'
 import { CAPS } from '@/lib/limits'
+import type { PluginPromptTemplate } from '@/schemas/plugin'
 import { createExperiment } from './experiments'
 
 /**
@@ -41,6 +42,8 @@ export interface SuggestExperimentsOptions {
   context?: string
   /** 语气/详略由调用方选择；缺省与 1.1.0 行为一致。 */
   promptOptions?: PromptOptions
+  /** 生效的插件模板（纯数据对象）；缺省走内置模板。 */
+  promptTemplate?: PluginPromptTemplate
   signal?: AbortSignal
   /** §6.4 熔断确认后的单次绕过（UI「本次继续」）。 */
   budgetConfirmed?: boolean
@@ -73,13 +76,15 @@ export async function suggestExperiments(
       context: options.context,
     },
     options.promptOptions,
+    options.promptTemplate,
   )
   const result = await runAiWithLedger(provider, {
     kind: 'json',
     schema: experimentSuggestionSchema,
     systemPrompt: bundle.instruction,
-    promptId: 'design-experiments',
+    promptId: bundle.id,
     promptVersion: bundle.version,
+    promptTask: 'design-experiments',
     promptOptions: bundle.options,
     messages: [{ role: 'user', content: bundle.inputBlock }],
     temperature: 0.7,

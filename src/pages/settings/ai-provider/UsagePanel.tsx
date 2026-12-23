@@ -1,9 +1,12 @@
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
+import { usePlugins } from '@/app/hooks/usePlugins'
 import { Button } from '@/components/ui/Button'
+import { resolvePluginPromptTitle } from '@/components/plugins/prompt-template-options'
 import { downloadFile } from '@/lib/download'
-import { useT } from '@/lib/i18n'
+import { getLocale, useT } from '@/lib/i18n'
 import { groupUsageByPrompt, summarizeUsage, usageCsv, usageWindow } from '@/services/ai-usage'
 import type { AiRequest } from '@/schemas/entities'
+import type { PluginLocale } from '@/schemas/plugin'
 import { PROMPT_LABEL_KEYS, fmtUsd } from './shared'
 
 export interface UsagePanelProps {
@@ -19,6 +22,11 @@ export interface UsagePanelProps {
  */
 export function UsagePanel({ rows, projects, monthUsage, monthlyBudgetUsd }: UsagePanelProps) {
   const t = useT()
+  const pluginSnapshot = usePlugins()
+  const locale = getLocale() as PluginLocale
+  function promptLabel(promptId: string): string {
+    return resolvePluginPromptTitle(pluginSnapshot, promptId, locale) ?? t(PROMPT_LABEL_KEYS[promptId] ?? promptId)
+  }
   const summary = summarizeUsage(rows)
   const days = usageWindow(rows)
   const tasks = groupUsageByPrompt(rows)
@@ -89,7 +97,7 @@ export function UsagePanel({ rows, projects, monthUsage, monthlyBudgetUsd }: Usa
           <ul className="mt-2 space-y-1 text-caption text-ink-secondary">
             {tasks.map((task) => (
               <li key={task.promptId} className="flex items-center justify-between gap-2">
-                <span className="min-w-0 truncate">{t(PROMPT_LABEL_KEYS[task.promptId] ?? task.promptId)}</span>
+                <span className="min-w-0 truncate">{promptLabel(task.promptId)}</span>
                 <span className="shrink-0 text-ink-faint">
                   {t('settings.aiProvider.usageTaskLine', { count: task.count, usd: fmtUsd(task.estimatedUsd) })}
                 </span>
@@ -154,7 +162,7 @@ export function UsagePanel({ rows, projects, monthUsage, monthlyBudgetUsd }: Usa
               <span className="text-ink-faint">{row.createdAt.slice(5, 16).replace('T', ' ')}</span>
               <span className="text-ink">{projectNameById.get(row.projectId ?? '') ?? '—'}</span>
               <span>{row.model}</span>
-              <span>{t(PROMPT_LABEL_KEYS[row.promptId] ?? row.promptId)}</span>
+              <span>{promptLabel(row.promptId)}</span>
               <span className={row.status === 'ok' ? 'text-success' : 'text-danger'}>
                 {row.status === 'ok' ? t('settings.aiProvider.usageOk') : (row.errorCode ?? t('settings.aiProvider.usageFailed'))}
               </span>

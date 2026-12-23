@@ -13,6 +13,8 @@ import {
   type PromptOptions,
   type PromptOptionValues,
 } from './options'
+import { hostOutputContract } from './output-contract'
+import type { PluginPromptTemplate, PromptTask } from '@/schemas/plugin'
 
 /**
  * Prompt builder（Prompt Relay 需求「模板三共享」）：BYOK 与 Relay 共用同一
@@ -78,6 +80,36 @@ function composeRelayText(instruction: string, inputBlock: string, example: stri
   ].join('\n')
 }
 
+interface ResolvedInstruction {
+  id: string
+  version: string
+  instruction: string
+}
+
+/**
+ * 模板三共享 + 插件模板：插件模板路径的最终 instruction = localize(模板) + 宿主输出契约；
+ * 模板无法改写/移除契约（网关在 ai:before-run 之后还会强制校验）。内置路径与现状逐字节一致。
+ */
+function resolveInstruction(
+  task: PromptTask,
+  builtin: { id: string; version: string; template: string },
+  options: PromptOptions,
+  template?: PluginPromptTemplate,
+): ResolvedInstruction {
+  if (!template) {
+    return {
+      id: builtin.id,
+      version: builtin.version,
+      instruction: localize(builtin.template, options),
+    }
+  }
+  return {
+    id: `plugin:${template.pluginId}:${template.tplId}`,
+    version: template.version,
+    instruction: `${localize(template.instruction, options)}\n\n${hostOutputContract(task)}`,
+  }
+}
+
 export interface IdentifyPromptInput {
   projectName?: string
   context: string
@@ -86,15 +118,22 @@ export interface IdentifyPromptInput {
 export function buildIdentifyPrompt(
   input: IdentifyPromptInput,
   options: PromptOptions = DEFAULT_PROMPT_OPTIONS,
+  template?: PluginPromptTemplate,
 ): PromptBundle {
-  const instruction = localize(IDENTIFY_ASSUMPTIONS_PROMPT.template, options)
+  const resolved = resolveInstruction(
+    'identify-assumptions',
+    IDENTIFY_ASSUMPTIONS_PROMPT,
+    options,
+    template,
+  )
+  const instruction = resolved.instruction
   const parts: string[] = []
   if (input.projectName) parts.push(`项目名称：${input.projectName}`)
   parts.push(`项目背景与想法：\n${input.context.trim().slice(0, 8000)}`)
   const inputBlock = parts.join('\n\n')
   return {
-    id: IDENTIFY_ASSUMPTIONS_PROMPT.id,
-    version: IDENTIFY_ASSUMPTIONS_PROMPT.version,
+    id: resolved.id,
+    version: resolved.version,
     instruction,
     inputBlock,
     relayText: composeRelayText(
@@ -123,11 +162,15 @@ export interface ExperimentPromptInput {
 export function buildExperimentPrompt(
   input: ExperimentPromptInput,
   options: PromptOptions = DEFAULT_PROMPT_OPTIONS,
+  template?: PluginPromptTemplate,
 ): PromptBundle {
-  const instruction = localize(
-    getPrompt(DESIGN_EXPERIMENTS_PROMPT_V4.id, DESIGN_EXPERIMENTS_PROMPT_V4.version).template,
+  const resolved = resolveInstruction(
+    'design-experiments',
+    getPrompt(DESIGN_EXPERIMENTS_PROMPT_V4.id, DESIGN_EXPERIMENTS_PROMPT_V4.version),
     options,
+    template,
   )
+  const instruction = resolved.instruction
   const a = input.assumption
   const lines = [
     `假设陈述：${a.statement}`,
@@ -140,8 +183,8 @@ export function buildExperimentPrompt(
   if (input.context?.trim()) parts.push(`## 补充背景\n${input.context.trim().slice(0, 4000)}`)
   const inputBlock = parts.join('\n\n')
   return {
-    id: DESIGN_EXPERIMENTS_PROMPT_V4.id,
-    version: DESIGN_EXPERIMENTS_PROMPT_V4.version,
+    id: resolved.id,
+    version: resolved.version,
     instruction,
     inputBlock,
     relayText: composeRelayText(
@@ -162,18 +205,22 @@ export interface ReportPromptInput {
 export function buildReportPrompt(
   input: ReportPromptInput,
   options: PromptOptions = DEFAULT_PROMPT_OPTIONS,
+  template?: PluginPromptTemplate,
 ): PromptBundle {
-  const instruction = localize(
-    getPrompt(GENERATE_REPORT_PROMPT.id, GENERATE_REPORT_PROMPT.version).template,
+  const resolved = resolveInstruction(
+    'generate-report',
+    getPrompt(GENERATE_REPORT_PROMPT.id, GENERATE_REPORT_PROMPT.version),
     options,
+    template,
   )
+  const instruction = resolved.instruction
   const parts: string[] = []
   if (input.projectName) parts.push(`项目名称：${input.projectName}`)
   parts.push(`## 项目发现数据\n${input.context.trim().slice(0, 8000)}`)
   const inputBlock = parts.join('\n\n')
   return {
-    id: GENERATE_REPORT_PROMPT.id,
-    version: GENERATE_REPORT_PROMPT.version,
+    id: resolved.id,
+    version: resolved.version,
     instruction,
     inputBlock,
     relayText: composeRelayText(
@@ -194,17 +241,21 @@ export const SUMMARY_EXCERPT_LIMIT = 12000
 export function buildSourceSummaryPrompt(
   input: { title: string; url?: string; excerpt: string },
   options: PromptOptions = DEFAULT_PROMPT_OPTIONS,
+  template?: PluginPromptTemplate,
 ): PromptBundle {
-  const instruction = localize(
-    getPrompt(SUMMARIZE_SOURCE_PROMPT.id, SUMMARIZE_SOURCE_PROMPT.version).template,
+  const resolved = resolveInstruction(
+    'summarize-source',
+    getPrompt(SUMMARIZE_SOURCE_PROMPT.id, SUMMARIZE_SOURCE_PROMPT.version),
     options,
+    template,
   )
+  const instruction = resolved.instruction
   const parts = [`## 资料标题\n${input.title}`]
   if (input.url?.trim()) parts.push(`## 出处\n${input.url.trim()}`)
   parts.push(`## 原文\n${input.excerpt.slice(0, SUMMARY_EXCERPT_LIMIT)}`)
   return {
-    id: SUMMARIZE_SOURCE_PROMPT.id,
-    version: SUMMARIZE_SOURCE_PROMPT.version,
+    id: resolved.id,
+    version: resolved.version,
     instruction,
     inputBlock: parts.join('\n\n'),
     relayText: composeRelayText(

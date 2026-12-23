@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { usePlugins } from '@/app/hooks/usePlugins'
 import { useProject } from '@/app/hooks/useProjects'
+import { buildReportTemplateContent, reportTemplateOptions } from '@/components/plugins/report-template-options'
 import { useReports } from '@/app/hooks/useProjectWorkspace'
 import { Button } from '@/components/ui/Button'
 import { LiquidButton } from '@/components/ui/LiquidButton'
@@ -9,7 +11,8 @@ import { reportMetaLine } from '@/lib/report-export'
 import type { Report } from '@/schemas/entities'
 import { createReport, deleteReport } from '@/services/reports'
 import { confirmAction } from '@/components/ui/confirm'
-import { useT } from '@/lib/i18n'
+import { getLocale, useT } from '@/lib/i18n'
+import type { PluginLocale } from '@/schemas/plugin'
 import { AIReportDialog } from './report/AIReportDialog'
 import { ReportDetail } from './report/ReportDetail'
 import { inputClass, textareaMonoClass } from '@/components/ui/field'
@@ -18,6 +21,9 @@ export default function Report({ projectId }: { projectId: string }) {
   const t = useT()
   const reports = useReports(projectId)
   const project = useProject(projectId)
+  const pluginSnapshot = usePlugins()
+  const locale = getLocale() as PluginLocale
+  const templates = useMemo(() => reportTemplateOptions(pluginSnapshot, locale), [pluginSnapshot, locale])
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
@@ -25,6 +31,8 @@ export default function Report({ projectId }: { projectId: string }) {
   const [newOpen, setNewOpen] = useState(false)
   const [newTitle, setNewTitle] = useState('')
   const [newContent, setNewContent] = useState('')
+  const [newTemplateRef, setNewTemplateRef] = useState('')
+  const selectedTemplate = templates.find((template) => template.ref === newTemplateRef) ?? null
   const [creating, setCreating] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -66,6 +74,7 @@ export default function Report({ projectId }: { projectId: string }) {
       setNewOpen(false)
       setNewTitle('')
       setNewContent('')
+      setNewTemplateRef('')
       setNotice(t('report.createdNotice'))
     } catch (err) {
       setFormError(err instanceof Error ? err.message : String(err))
@@ -195,6 +204,44 @@ export default function Report({ projectId }: { projectId: string }) {
 
       <Dialog open={newOpen} title={t('report.newTitle')} onClose={() => setNewOpen(false)}>
         <div className="space-y-3">
+          {templates.length > 0 && (
+            <div className="space-y-2">
+              <label htmlFor="new-report-template" className="text-caption text-ink-muted">
+                {t('plugins.reportTemplate.label')}
+              </label>
+              <select
+                id="new-report-template"
+                value={newTemplateRef}
+                onChange={(event) => {
+                  const ref = event.target.value
+                  setNewTemplateRef(ref)
+                  const template = templates.find((item) => item.ref === ref)
+                  setNewContent(template ? buildReportTemplateContent(template) : '')
+                }}
+                className={`${inputClass} min-h-11`}
+              >
+                <option value="">{t('plugins.reportTemplate.blank')}</option>
+                {templates.map((template) => (
+                  <option key={template.ref} value={template.ref}>
+                    {template.title} · {template.pluginName}
+                  </option>
+                ))}
+              </select>
+              {selectedTemplate && (
+                <div className="rounded-lg border border-hairline bg-surface-2 px-3 py-2 text-caption">
+                  <p className="text-ink-muted">{t('plugins.reportTemplate.sectionsPreview')}</p>
+                  <ul className="mt-1 space-y-0.5 text-ink-secondary">
+                    {selectedTemplate.sections.map((section, index) => (
+                      <li key={index}>
+                        <span className="font-medium">{section.heading}</span>
+                        {section.hint ? ` — ${section.hint}` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
           <div>
             <label htmlFor="new-report-title" className="text-caption text-ink-muted">
               {t('report.titleLabel')}

@@ -10,6 +10,7 @@ import { getBaseDictionary } from '@/lib/i18n'
 import { nowIso } from '@/lib/clock'
 import { DomainError } from '@/lib/errors'
 import type { OstNode } from '@/schemas/entities'
+import type { PluginPromptTemplate } from '@/schemas/plugin'
 import { createReport, getReport, updateReport } from './reports'
 import type { Report } from '@/schemas/entities'
 
@@ -175,6 +176,8 @@ export interface ReportGenerateOptions {
   context: string
   /** 语气/详略由调用方选择；缺省与 1.1.0 行为一致。 */
   promptOptions?: PromptOptions
+  /** 生效的插件模板（纯数据对象）；缺省走内置模板。 */
+  promptTemplate?: PluginPromptTemplate
   signal?: AbortSignal
   /** §6.4 熔断确认后的单次绕过（UI「本次继续」）。 */
   budgetConfirmed?: boolean
@@ -188,9 +191,10 @@ export function estimateReportRun(
   input: ReportPromptInput,
   promptOptions: PromptOptions,
   model: string,
+  promptTemplate?: PluginPromptTemplate,
 ): AiRunEstimate {
   const pricing = resolvePricing(model)
-  const bundle = buildReportPrompt(input, promptOptions)
+  const bundle = buildReportPrompt(input, promptOptions, promptTemplate)
   const inputTokens = estimateMessagesTokens([
     { content: bundle.instruction },
     { content: bundle.inputBlock },
@@ -210,14 +214,16 @@ export async function generateReport(
   const bundle = buildReportPrompt(
     { projectName: options.projectName, context },
     options.promptOptions,
+    options.promptTemplate,
   )
 
   const result = await runAiWithLedger(provider, {
     kind: 'json',
     schema: reportResultSchema,
     systemPrompt: bundle.instruction,
-    promptId: 'generate-report',
+    promptId: bundle.id,
     promptVersion: bundle.version,
+    promptTask: 'generate-report',
     promptOptions: bundle.options,
     messages: [{ role: 'user', content: bundle.inputBlock }],
     temperature: 0.5,

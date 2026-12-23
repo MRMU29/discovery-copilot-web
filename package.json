@@ -19,9 +19,11 @@
     "preview": "vite preview",
     "security:check": "node scripts/security-check.mjs",
     "arch:check": "node scripts/arch-check.mjs",
+    "plugin:check": "vitest run tests/plugins",
     "probe:provider-cors": "node scripts/probe/provider-cors.mjs",
     "test:stress": "vitest run tests/integration/import-stress.test.ts --testTimeout=600000",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "plugin:catalog": "node scripts/build-plugin-catalog.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

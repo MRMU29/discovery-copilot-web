@@ -11,6 +11,7 @@ import type {
   SettingsRow,
   Snapshot,
 } from '@/schemas/entities'
+import type { PluginDataRow, PluginInstallRow, PluginPrefRow } from '@/schemas/plugin'
 
 /**
  * Pure per-table data access — no business rules here (plan §4.3 layering:
@@ -230,5 +231,63 @@ export const snapshotsRepo = {
   },
   bulkDelete(ids: string[]) {
     return db.snapshots.bulkDelete(ids)
+  },
+}
+
+/** Plugin framework tables — plain CRUD; registry/validation policy lives in services/plugins. */
+export const pluginInstallsRepo = {
+  all() {
+    return db.plugin_installs.toArray()
+  },
+  get(id: string) {
+    return db.plugin_installs.get(id)
+  },
+  put(row: PluginInstallRow) {
+    return db.plugin_installs.put(row)
+  },
+  delete(id: string) {
+    return db.plugin_installs.delete(id)
+  },
+  count() {
+    return db.plugin_installs.count()
+  },
+}
+
+export const pluginPrefsRepo = {
+  all() {
+    return db.plugin_prefs.toArray()
+  },
+  get(pluginId: string) {
+    return db.plugin_prefs.get(pluginId)
+  },
+  put(row: PluginPrefRow) {
+    return db.plugin_prefs.put(row)
+  },
+  delete(pluginId: string) {
+    return db.plugin_prefs.delete(pluginId)
+  },
+}
+
+export const pluginDataRepo = {
+  all() {
+    return db.plugin_data.toArray()
+  },
+  byPlugin(pluginId: string) {
+    return db.plugin_data.where('pluginId').equals(pluginId).toArray()
+  },
+  get(pluginId: string, key: string) {
+    return db.plugin_data.where('[pluginId+key]').equals([pluginId, key]).first()
+  },
+  put(row: PluginDataRow) {
+    return db.plugin_data.put(row)
+  },
+  deleteKey(pluginId: string, key: string) {
+    return db.plugin_data.where('[pluginId+key]').equals([pluginId, key]).delete()
+  },
+  deleteByPlugin(pluginId: string) {
+    return db.plugin_data.where('pluginId').equals(pluginId).delete()
+  },
+  clearAll() {
+    return db.plugin_data.clear()
   },
 }

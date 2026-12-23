@@ -9,6 +9,7 @@ import {
   type Experiment,
   type ResearchSource,
 } from '@/schemas/entities'
+import type { PluginPromptTemplate } from '@/schemas/plugin'
 import { updateExperiment } from './experiments'
 
 /**
@@ -93,19 +94,29 @@ export async function applyResearchSummary(
 export async function summarizeResearchSource(
   provider: AIProvider,
   source: Pick<ResearchSource, 'title' | 'url' | 'excerpt'>,
-  options: { projectId?: string; signal?: AbortSignal; budgetConfirmed?: boolean } = {},
+  options: {
+    projectId?: string
+    signal?: AbortSignal
+    budgetConfirmed?: boolean
+    promptTemplate?: PluginPromptTemplate
+  } = {},
 ): Promise<GenerateJSONResult<ResearchSummary>> {
-  const bundle = buildSourceSummaryPrompt({
-    title: source.title,
-    url: source.url,
-    excerpt: source.excerpt,
-  })
+  const bundle = buildSourceSummaryPrompt(
+    {
+      title: source.title,
+      url: source.url,
+      excerpt: source.excerpt,
+    },
+    undefined,
+    options.promptTemplate,
+  )
   return runAiWithLedger(provider, {
     kind: 'json',
     schema: researchSummarySchema,
     systemPrompt: bundle.instruction,
-    promptId: 'summarize-source',
+    promptId: bundle.id,
     promptVersion: bundle.version,
+    promptTask: 'summarize-source',
     promptOptions: bundle.options,
     messages: [{ role: 'user', content: bundle.inputBlock }],
     temperature: 0.2,

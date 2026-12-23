@@ -30,6 +30,7 @@ export const SETTINGS_PATHS = {
   aiProvider: '/settings/ai-provider',
   appearance: '/settings/appearance',
   dataBackup: '/settings/data-backup',
+  plugins: '/settings/plugins',
   privacy: '/settings/privacy',
   about: '/settings/about',
 } as const
@@ -37,12 +38,13 @@ export const SETTINGS_PATHS = {
 export type SettingsSectionKey = keyof typeof SETTINGS_PATHS
 
 /** 侧栏分区（隐私政策从「关于 → 产品与文档」进入，不进侧栏）。 */
-export const SETTINGS_NAV = ['aiProvider', 'appearance', 'dataBackup', 'about'] as const satisfies readonly SettingsSectionKey[]
+export const SETTINGS_NAV = ['aiProvider', 'appearance', 'dataBackup', 'plugins', 'about'] as const satisfies readonly SettingsSectionKey[]
 
 export const SETTINGS_LABELS: Record<SettingsSectionKey, string> = {
   aiProvider: 'nav.section.aiProvider',
   appearance: 'nav.section.appearance',
   dataBackup: 'nav.section.dataBackup',
+  plugins: 'nav.section.plugins',
   privacy: 'nav.section.privacy',
   about: 'nav.section.about',
 }

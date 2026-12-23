@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "plugins": [
+    {
+      "id": "ux-research-pack",
+      "name": "UX 研究扩展包",
+      "version": "1.0.0",
+      "description": "面向产品发现流程的 UX 研究模板包：2 条 AI 提示词模板、2 个命令面板命令、1 个报告骨架。",
+      "file": "/plugins/samples/ux-research-pack.dcplugin",
+      "integrity": "sha256-l7GYGVvdotUmtuknut0mis8gXnoCZ/dOCDEGSsVI49k=",
+      "size": 4132
+    }
+  ]
+}

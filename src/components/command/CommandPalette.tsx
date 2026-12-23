@@ -1,6 +1,8 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAllAssumptions, useActiveProjects } from '@/app/hooks/useProjects'
+import { usePluginCommands } from '@/app/hooks/usePlugins'
+import type { CommandBuiltin } from '@/schemas/plugin'
 import { Dialog } from '@/components/ui/Dialog'
 import { projectPath } from '@/lib/routes'
 import { downloadFile } from '@/lib/download'
@@ -50,6 +52,43 @@ export function CommandPalette({
   const projectRows = useActiveProjects()
   const assumptionRows = useAllAssumptions()
   const projectId = /^\/project\/([^/]+)/.exec(location.pathname)?.[1] ?? null
+  const currentProject = (projectRows ?? []).find((project) => project.id === projectId)
+
+  /** 三个内置动作的唯一实现：面板内置条目与插件 `builtin` 命令共用。 */
+  const runBuiltinAction = useCallback(
+    (name: CommandBuiltin): void | Promise<void> => {
+      switch (name) {
+        case 'new-assumption':
+          if (!projectId) return
+          navigate(`${projectPath(projectId, 'assumptions')}?new=assumption`)
+          return
+        case 'export-backup':
+          return (async () => {
+            const file = await buildDcopilotFile('all')
+            downloadFile(dcopilotFileName(t('dashboard.title')), JSON.stringify(file, null, 2), 'application/json')
+            await updateSettings({ lastBackupAt: nowIso() }).catch(() => undefined)
+          })()
+        case 'toggle-theme':
+          return (async () => {
+            const dark = document.documentElement.dataset.theme === 'dark'
+            await updateSettings({ theme: dark ? 'light' : 'dark' })
+          })()
+      }
+    },
+    [navigate, projectId, t],
+  )
+
+  const pluginCommands = usePluginCommands({
+    projectId,
+    projectName: currentProject?.name,
+    projectDescription: currentProject?.description,
+    today: nowIso().slice(0, 10),
+    navigate,
+    runBuiltin: runBuiltinAction,
+    copy: async (text) => {
+      await navigator.clipboard.writeText(text)
+    },
+  })
 
   const items = useMemo<PaletteItem[]>(() => {
     const actions: PaletteItem[] = [
@@ -58,27 +97,17 @@ export function CommandPalette({
         label: t('palette.newAssumption'),
         hint: projectId ? undefined : t('palette.needProject'),
         disabled: !projectId,
-        run: () => {
-          if (!projectId) return
-          navigate(`${projectPath(projectId, 'assumptions')}?new=assumption`)
-        },
+        run: () => runBuiltinAction('new-assumption'),
       },
       {
         id: 'export-backup',
         label: t('palette.exportBackup'),
-        run: async () => {
-          const file = await buildDcopilotFile('all')
-          downloadFile(dcopilotFileName(t('dashboard.title')), JSON.stringify(file, null, 2), 'application/json')
-          await updateSettings({ lastBackupAt: nowIso() }).catch(() => undefined)
-        },
+        run: () => runBuiltinAction('export-backup'),
       },
       {
         id: 'toggle-theme',
         label: t('palette.toggleTheme'),
-        run: async () => {
-          const dark = document.documentElement.dataset.theme === 'dark'
-          await updateSettings({ theme: dark ? 'light' : 'dark' })
-        },
+        run: () => runBuiltinAction('toggle-theme'),
       },
       ...(onShowShortcuts
         ? [{ id: 'shortcuts', label: t('palette.shortcuts'), run: onShowShortcuts }]
@@ -113,9 +142,24 @@ export function CommandPalette({
     return [...actions, ...projectItems, ...assumptionItems].filter((item) =>
       item.label.toLowerCase().includes(q),
     )
-  }, [navigate, projectId, projectRows, assumptionRows, query, t, onShowShortcuts])
+  }, [navigate, projectId, projectRows, assumptionRows, query, t, onShowShortcuts, runBuiltinAction])
 
-  const clamped = Math.min(active, Math.max(0, items.length - 1))
+  const allItems = useMemo<PaletteItem[]>(
+    () => [...items, ...pluginCommands],
+    [items, pluginCommands],
+  )
+  const q = query.trim().toLowerCase()
+  const visibleItems = useMemo(
+    () =>
+      !q
+        ? allItems
+        : allItems.filter(
+            (item) => item.label.toLowerCase().includes(q) || (item.hint ?? '').toLowerCase().includes(q),
+          ),
+    [allItems, q],
+  )
+
+  const clamped = Math.min(active, Math.max(0, visibleItems.length - 1))
 
   // 量选中行 → 写进 mark。放在 layout 阶段，避免先画一帧「没有高亮」再补。
   useLayoutEffect(() => {
@@ -124,15 +168,15 @@ export function CommandPalette({
     const row = list.querySelectorAll<HTMLElement>('[data-palette-row]')[clamped]
     if (!row) {
       setMark(null)
-      lastCount.current = items.length
+      lastCount.current = visibleItems.length
       return
     }
-    const instant = lastCount.current !== items.length
-    lastCount.current = items.length
+    const instant = lastCount.current !== visibleItems.length
+    lastCount.current = visibleItems.length
     setMark({ top: row.offsetTop, height: row.offsetHeight, instant })
     // 键盘走到列表外时要跟过去；block:'nearest' 保证只在必要时滚。
     if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' })
-  }, [clamped, items.length])
+  }, [clamped, visibleItems.length])
 
   function activate(item: PaletteItem | undefined) {
     if (!item || item.disabled) return
@@ -142,14 +186,14 @@ export function CommandPalette({
 
   /** Enter on a disabled row falls through to the first usable one (e.g. project results). */
   function activateAt(index: number) {
-    const item = items[index]
-    activate(item && !item.disabled ? item : items.find((candidate) => !candidate.disabled))
+    const item = visibleItems[index]
+    activate(item && !item.disabled ? item : visibleItems.find((candidate) => !candidate.disabled))
   }
 
   function moveActive(step: 1 | -1) {
-    for (let offset = 1; offset <= items.length; offset += 1) {
-      const next = (clamped + step * offset + items.length * offset) % items.length
-      if (!items[next]?.disabled) {
+    for (let offset = 1; offset <= visibleItems.length; offset += 1) {
+      const next = (clamped + step * offset + visibleItems.length * offset) % visibleItems.length
+      if (!visibleItems[next]?.disabled) {
         setActive(next)
         return
       }
@@ -183,12 +227,12 @@ export function CommandPalette({
           // 焦点始终在输入框上，所以选中项必须通过 activedescendant 告诉
           // 屏幕阅读器——只靠 aria-selected 的话，读屏用户按 ↑↓ 听不到变化。
           // （activedescendant 在 textbox 角色上本就受支持，不必改成 combobox。）
-          aria-activedescendant={items.length > 0 ? `palette-option-${items[clamped]?.id ?? ''}` : undefined}
+          aria-activedescendant={visibleItems.length > 0 ? `palette-option-${visibleItems[clamped]?.id ?? ''}` : undefined}
           aria-controls="palette-listbox"
           className={inputBare}
         />
 
-        {items.length === 0 ? (
+        {visibleItems.length === 0 ? (
           <p className="px-1 py-6 text-center text-body-sm text-ink-faint">{t('palette.empty')}</p>
         ) : (
           <ul
@@ -208,7 +252,7 @@ export function CommandPalette({
                 style={{ top: 0, height: mark.height, transform: `translateY(${mark.top}px)` }}
               />
             )}
-            {items.map((item, index) => (
+            {visibleItems.map((item, index) => (
               <li
                 key={item.id}
                 id={`palette-option-${item.id}`}

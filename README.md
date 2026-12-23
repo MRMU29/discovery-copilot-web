@@ -201,6 +201,15 @@ GitHub 仓库端：本仓库已配置 `.github/dependabot.yml`（npm / GitHub Ac
 
 CI（`.github/workflows/ci.yml`）在 push / PR 时跑 lint + typecheck + test + build + `security:check`（`permissions: contents: read`）；E2E 需浏览器，本地执行。
 
+## 插件
+
+设置 → 插件（`/settings/plugins`）提供插件管理：导入、启停、配置、导出与卸载。完整的制作规范与示例字段见[插件作者指南](./examples/plugins/AUTHORING.md)。
+
+- **`.dcplugin` 是什么**：一份 UTF-8 JSON 声明式插件包（上限 256 KB，清单契约 `dc-plugin/1`，`apiVersion: 1`）。v1 的声明式插件只包含五类**纯数据贡献**：AI 提示词模板、命令面板命令、报告骨架模板、只读小组件、界面词条（支持 8 语种词条引用）。没有代码执行、没有网络请求、不会读写项目数据；宿主仅按白名单渲染与执行（命令仅限站内导航 / 三个内置动作 / 复制文本，小组件仅限 9 个只读聚合查询与 9 个展示组件）。
+- **示例包**：`examples/plugins/ux-research-pack.dcplugin`（副本位于 `public/plugins/samples/ux-research-pack.dcplugin`，插件页空态可直接下载）。导出的包为 canonical JSON，不含启停/配置/插件私有 KV；再次导入的 `integrity` 一致。
+- **数据边界**：插件安装记录、启停/配置与私有 KV 是设备本地状态，**不随 `.dcopilot` 导出/导入**；「清除项目数据」只清插件 KV（保留安装与开关），「初始化应用」全部清除。CSP、Dexie 旧版本与 `.dcopilot` 格式均不因插件改变。
+- **不做什么**：v1 不做 Tier C（不受信任的任意 JS 执行）、不自动更新、不做遥测。需要代码能力的扩展以内置 Tier A 插件（`src/plugins/bundled/`）随应用发布；静态目录（`public/plugins/catalog.json` + `pnpm plugin:catalog`）仅作为默认关闭的预留设施，界面不暴露入口。
+
 ## 许可证与致谢
 
 本项目自有源代码、文档与原创素材采用 [MIT](./LICENSE) 许可（Copyright (c) 2026 MRMU29）：可自由使用、修改与分发（含商用），须保留版权与许可声明。完整声明见 [NOTICE](./NOTICE)。

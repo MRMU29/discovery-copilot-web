@@ -15,6 +15,7 @@ import {
 } from '@/lib/report-export'
 import type { Report } from '@/schemas/entities'
 import { deleteReport, updateReport } from '@/services/reports'
+import { applyReportBeforeExport } from '@/services/report-export'
 import { confirmAction } from '@/components/ui/confirm'
 import { useT } from '@/lib/i18n'
 
@@ -108,13 +109,20 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
     return { ...report, projectName: projectName ?? t('report.unnamedProject') }
   }
 
+  /** 导出前经 `report:before-export` waterfall（无监听者时与输入等价）。 */
+  async function hookedExportInput(format: 'html' | 'md' | 'json') {
+    const input = exportInput()
+    const next = await applyReportBeforeExport({ content: input.content, title: input.title, format })
+    return { ...input, content: next.content, title: next.title }
+  }
+
   async function handleExportHtml() {
     setBusyExport('html')
     setError(null)
     setNotice(null)
     try {
       const logo = await loadBrandLogoDataUrl()
-      const html = buildReportHtmlDocument(exportInput(), logo, { watermark })
+      const html = buildReportHtmlDocument(await hookedExportInput('html'), logo, { watermark })
       downloadFile(reportFileName(report.title, 'html'), html, 'text/html;charset=utf-8')
       setExportOpen(false)
       setNotice(t('report.exportedHtml'))
@@ -125,12 +133,12 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
     }
   }
 
-  function handleExportMarkdown() {
+  async function handleExportMarkdown() {
     setBusyExport('md')
     setError(null)
     setNotice(null)
     try {
-      const md = buildReportMarkdown(exportInput())
+      const md = buildReportMarkdown(await hookedExportInput('md'))
       downloadFile(reportFileName(report.title, 'md'), md, 'text/markdown;charset=utf-8')
       setExportOpen(false)
       setNotice(t('report.exportedMarkdown'))
@@ -141,12 +149,12 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
     }
   }
 
-  function handleExportJson() {
+  async function handleExportJson() {
     setBusyExport('json')
     setError(null)
     setNotice(null)
     try {
-      const json = buildReportJson(exportInput())
+      const json = buildReportJson(await hookedExportInput('json'))
       downloadFile(reportFileName(report.title, 'json'), json, 'application/json;charset=utf-8')
       setExportOpen(false)
       setNotice(t('report.exportedJson'))
