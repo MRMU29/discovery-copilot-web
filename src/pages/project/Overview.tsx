@@ -5,6 +5,8 @@ import { NextActions } from '@/components/project/NextActions'
 import { PluginWidgets } from '@/components/plugins/PluginWidgets'
 import { projectPath } from '@/lib/routes'
 import { buildNextActions } from '@/lib/next-actions'
+import { selectPriorityAssumptions, selectRecentDecisions } from '@/lib/overview-focus'
+import { STATUS_META } from '@/lib/assumption-meta'
 import { useT } from '@/lib/i18n'
 
 export default function Overview({ projectId }: { projectId: string }) {
@@ -29,6 +31,8 @@ export default function Overview({ projectId }: { projectId: string }) {
   ]
 
   const actions = buildNextActions(data)
+  const priorityAssumptions = selectPriorityAssumptions(data.assumptions)
+  const recentDecisions = selectRecentDecisions(data.decisions)
 
   const primaryCta = (href: string, label: string) => (
     <Link
@@ -125,6 +129,84 @@ export default function Overview({ projectId }: { projectId: string }) {
         />
       ) : (
         <NextActions projectId={projectId} actions={actions} />
+      )}
+
+      {priorityAssumptions.length > 0 && (
+        <section
+          aria-labelledby="priority-heading"
+          className="rounded-lg border border-hairline bg-surface-1 p-4 shadow-card sm:p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="priority-heading" className="text-subhead text-ink">
+              {t('overview.priority.title')}
+            </h2>
+            <Link
+              to={projectPath(projectId, 'assumptions')}
+              className="inline-flex min-h-11 items-center rounded-btn px-2 text-caption text-accent-ink hover:bg-surface-2"
+            >
+              {t('overview.priority.viewAll')}
+            </Link>
+          </div>
+          <ul className="mt-2 divide-y divide-hairline">
+            {priorityAssumptions.map((assumption) => {
+              const statusMeta = STATUS_META[assumption.status]
+              return (
+                <li key={assumption.id}>
+                  <Link
+                    to={`${projectPath(projectId, 'assumptions')}?focus=${assumption.id}`}
+                    className="flex min-h-11 items-center gap-3 py-2 transition-colors hover:bg-surface-2/60"
+                  >
+                    <span className="line-clamp-2 min-w-0 flex-1 text-body-sm text-ink">
+                      {assumption.statement}
+                    </span>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-caption ${statusMeta.badgeClass}`}>
+                      {t(statusMeta.labelKey)}
+                    </span>
+                    <span className="shrink-0 text-caption tabular-nums text-ink-muted">
+                      {t('assumption.priorityScore')} {assumption.priorityScore.toFixed(2)}
+                    </span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
+      {recentDecisions.length > 0 && (
+        <section
+          aria-labelledby="recent-decisions-heading"
+          className="rounded-lg border border-hairline bg-surface-1 p-4 shadow-card sm:p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="recent-decisions-heading" className="text-subhead text-ink">
+              {t('overview.decisions.title')}
+            </h2>
+            <Link
+              to={projectPath(projectId, 'decisions')}
+              className="inline-flex min-h-11 items-center rounded-btn px-2 text-caption text-accent-ink hover:bg-surface-2"
+            >
+              {t('overview.decisions.viewAll')}
+            </Link>
+          </div>
+          <ul className="mt-2 divide-y divide-hairline">
+            {recentDecisions.map((decision) => (
+              <li key={decision.id}>
+                <Link
+                  to={projectPath(projectId, 'decisions')}
+                  className="flex min-h-11 items-center gap-3 py-2 transition-colors hover:bg-surface-2/60"
+                >
+                  <span className="line-clamp-2 min-w-0 flex-1 text-body-sm text-ink">
+                    {decision.statement}
+                  </span>
+                  <span className="shrink-0 text-caption tabular-nums text-ink-muted">
+                    {decision.decidedAt.slice(0, 10)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {data.staleExperimentCount > 0 && (

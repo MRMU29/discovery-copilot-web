@@ -16,6 +16,7 @@ import {
 import type { Report } from '@/schemas/entities'
 import { deleteReport, updateReport } from '@/services/reports'
 import { applyReportBeforeExport } from '@/services/report-export'
+import { enhanceReportExport } from '@/lib/report-export-enhancements'
 import { confirmAction } from '@/components/ui/confirm'
 import { useT } from '@/lib/i18n'
 
@@ -42,6 +43,8 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
   const [saving, setSaving] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [watermark, setWatermark] = useState(true)
+  const [redact, setRedact] = useState(false)
+  const [toc, setToc] = useState(false)
   const [busyExport, setBusyExport] = useState<'html' | 'png' | 'md' | 'json' | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -109,11 +112,26 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
     return { ...report, projectName: projectName ?? t('report.unnamedProject') }
   }
 
-  /** 导出前经 `report:before-export` waterfall（无监听者时与输入等价）。 */
+  /** 导出前经 `report:before-export` waterfall（先），再做脱敏/目录（后；脱敏保证插件追加文本也被处理）。 */
   async function hookedExportInput(format: 'html' | 'md' | 'json') {
     const input = exportInput()
     const next = await applyReportBeforeExport({ content: input.content, title: input.title, format })
-    return { ...input, content: next.content, title: next.title }
+    const enhanced = enhanceReportExport(
+      { title: next.title, content: next.content },
+      {
+        format,
+        redact: {
+          enabled: redact,
+          tokens: {
+            email: t('report.redact.email'),
+            phone: t('report.redact.phone'),
+            url: t('report.redact.url'),
+          },
+        },
+        toc: { enabled: toc, heading: t('report.export.tocHeading') },
+      },
+    )
+    return { ...input, content: enhanced.content, title: enhanced.title }
   }
 
   async function handleExportHtml() {
@@ -122,8 +140,9 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
     setNotice(null)
     try {
       const logo = await loadBrandLogoDataUrl()
-      const html = buildReportHtmlDocument(await hookedExportInput('html'), logo, { watermark })
-      downloadFile(reportFileName(report.title, 'html'), html, 'text/html;charset=utf-8')
+      const input = await hookedExportInput('html')
+      const html = buildReportHtmlDocument(input, logo, { watermark })
+      downloadFile(reportFileName(input.title, 'html'), html, 'text/html;charset=utf-8')
       setExportOpen(false)
       setNotice(t('report.exportedHtml'))
     } catch (err) {
@@ -138,8 +157,9 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
     setError(null)
     setNotice(null)
     try {
-      const md = buildReportMarkdown(await hookedExportInput('md'))
-      downloadFile(reportFileName(report.title, 'md'), md, 'text/markdown;charset=utf-8')
+      const input = await hookedExportInput('md')
+      const md = buildReportMarkdown(input)
+      downloadFile(reportFileName(input.title, 'md'), md, 'text/markdown;charset=utf-8')
       setExportOpen(false)
       setNotice(t('report.exportedMarkdown'))
     } catch (err) {
@@ -154,8 +174,9 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
     setError(null)
     setNotice(null)
     try {
-      const json = buildReportJson(await hookedExportInput('json'))
-      downloadFile(reportFileName(report.title, 'json'), json, 'application/json;charset=utf-8')
+      const input = await hookedExportInput('json')
+      const json = buildReportJson(input)
+      downloadFile(reportFileName(input.title, 'json'), json, 'application/json;charset=utf-8')
       setExportOpen(false)
       setNotice(t('report.exportedJson'))
     } catch (err) {
@@ -314,6 +335,34 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
               {t('report.export.watermarkToggle')}
               <span className="mt-0.5 block text-caption text-ink-faint">
                 {t('report.export.watermarkHint')}
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2 text-body-sm text-ink-secondary">
+            <input
+              type="checkbox"
+              checked={redact}
+              onChange={(event) => setRedact(event.target.checked)}
+              className="mt-1 size-4 accent-accent"
+            />
+            <span>
+              {t('report.export.redactToggle')}
+              <span className="mt-0.5 block text-caption text-ink-faint">
+                {t('report.export.redactHint')}
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2 text-body-sm text-ink-secondary">
+            <input
+              type="checkbox"
+              checked={toc}
+              onChange={(event) => setToc(event.target.checked)}
+              className="mt-1 size-4 accent-accent"
+            />
+            <span>
+              {t('report.export.tocToggle')}
+              <span className="mt-0.5 block text-caption text-ink-faint">
+                {t('report.export.tocHint')}
               </span>
             </span>
           </label>

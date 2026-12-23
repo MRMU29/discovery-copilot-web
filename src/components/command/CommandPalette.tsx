@@ -1,12 +1,14 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAllAssumptions, useActiveProjects } from '@/app/hooks/useProjects'
+import { useProjectBriefStats } from '@/app/hooks/useProjectBriefStats'
 import { usePluginCommands } from '@/app/hooks/usePlugins'
 import type { CommandBuiltin } from '@/schemas/plugin'
 import { Dialog } from '@/components/ui/Dialog'
-import { projectPath } from '@/lib/routes'
+import { projectPath, type ProjectSection } from '@/lib/routes'
+import { buildProjectBrief } from '@/lib/project-brief'
 import { downloadFile } from '@/lib/download'
-import { nowIso } from '@/lib/clock'
+import { nowIso, todayLocalIso } from '@/lib/clock'
 import { useT } from '@/lib/i18n'
 import { buildDcopilotFile, dcopilotFileName } from '@/services/backup'
 import { updateSettings } from '@/services/settings'
@@ -53,6 +55,7 @@ export function CommandPalette({
   const assumptionRows = useAllAssumptions()
   const projectId = /^\/project\/([^/]+)/.exec(location.pathname)?.[1] ?? null
   const currentProject = (projectRows ?? []).find((project) => project.id === projectId)
+  const briefStats = useProjectBriefStats(projectId ?? undefined)
 
   /** 三个内置动作的唯一实现：面板内置条目与插件 `builtin` 命令共用。 */
   const runBuiltinAction = useCallback(
@@ -114,6 +117,36 @@ export function CommandPalette({
         : []),
     ]
 
+    const projectSections: ProjectSection[] = ['assumptions', 'experiments', 'ost', 'report', 'decisions']
+    const contextItems: PaletteItem[] = projectId
+      ? [
+          ...projectSections.map((section) => ({
+            id: `go-${section}`,
+            label: t('palette.goToSection', { section: t(`nav.section.${section}`) }),
+            hint: t('palette.sectionHint'),
+            run: () => navigate(projectPath(projectId, section)),
+          })),
+          ...(currentProject && briefStats
+            ? [
+                {
+                  id: 'copy-brief',
+                  label: t('palette.copyBrief'),
+                  hint: t('palette.copyBriefHint'),
+                  run: () => {
+                    const text = buildProjectBrief({
+                      project: currentProject,
+                      today: todayLocalIso(),
+                      ...briefStats,
+                    })
+                    if (!navigator.clipboard) return
+                    return navigator.clipboard.writeText(text).catch(() => undefined)
+                  },
+                },
+              ]
+            : []),
+        ]
+      : []
+
     const projectItems: PaletteItem[] = [...(projectRows ?? [])]
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((project) => ({
@@ -138,11 +171,22 @@ export function CommandPalette({
           }))
       : []
 
-    if (!q) return [...actions, ...projectItems.slice(0, 5)]
-    return [...actions, ...projectItems, ...assumptionItems].filter((item) =>
+    if (!q) return [...actions, ...contextItems, ...projectItems.slice(0, 5)]
+    return [...actions, ...contextItems, ...projectItems, ...assumptionItems].filter((item) =>
       item.label.toLowerCase().includes(q),
     )
-  }, [navigate, projectId, projectRows, assumptionRows, query, t, onShowShortcuts, runBuiltinAction])
+  }, [
+    navigate,
+    projectId,
+    projectRows,
+    assumptionRows,
+    query,
+    t,
+    onShowShortcuts,
+    runBuiltinAction,
+    currentProject,
+    briefStats,
+  ])
 
   const allItems = useMemo<PaletteItem[]>(
     () => [...items, ...pluginCommands],

@@ -24,6 +24,17 @@ vi.mock('@/services/backup', () => ({
   buildDcopilotFile: vi.fn(),
   dcopilotFileName: () => 'backup.dcopilot',
 }))
+const state = vi.hoisted(() => ({
+  briefStats: {
+    openAssumptions: 2,
+    testingAssumptions: 1,
+    runningExperiments: 3,
+    activeDecisions: 4,
+  } as unknown,
+}))
+vi.mock('@/app/hooks/useProjectBriefStats', () => ({
+  useProjectBriefStats: () => state.briefStats,
+}))
 vi.mock('@/services/settings', () => ({ updateSettings: vi.fn() }))
 vi.mock('@/lib/download', () => ({ downloadFile: vi.fn() }))
 
@@ -36,9 +47,9 @@ function Probe() {
   return <span data-testid="path">{location.pathname + location.search}</span>
 }
 
-function renderPalette(onClose = vi.fn(), onShowShortcuts?: () => void) {
+function renderPalette(onClose = vi.fn(), onShowShortcuts?: () => void, path = '/') {
   render(
-    <MemoryRouter initialEntries={['/']}>
+    <MemoryRouter initialEntries={[path]}>
       <CommandPalette onClose={onClose} onShowShortcuts={onShowShortcuts} />
       <Probe />
     </MemoryRouter>,
@@ -118,5 +129,56 @@ describe('CommandPalette', () => {
     expect(mark).toHaveAttribute('data-ready', 'true')
     // 高亮层与 listbox 同级，不能落进某个 option 里被读屏念出来
     expect(screen.getAllByRole('option').some((option) => option.contains(mark))).toBe(false)
+  })
+
+  it('首页不出现项目分区跳转与复制简报条目', () => {
+    renderPalette()
+    const text = screen.getAllByRole('option').map((el) => el.textContent ?? '').join('\n')
+    expect(text).not.toContain('前往假设')
+    expect(text).not.toContain('复制项目简报')
+  })
+
+  it('项目上下文出现 5 个分区跳转（按固定顺序）并可正确 navigate', async () => {
+    const onClose = renderPalette(vi.fn(), undefined, '/project/p1/overview')
+    const labels = ['前往假设', '前往实验', '前往OST', '前往报告', '前往决策']
+    const options = screen.getAllByRole('option').map((el) => el.textContent ?? '')
+    const indexes = labels.map((label) => options.findIndex((text) => text.includes(label)))
+    for (const index of indexes) expect(index).toBeGreaterThanOrEqual(0)
+    expect([...indexes].sort((a, b) => a - b)).toEqual(indexes)
+
+    await userEvent.click(screen.getByRole('option', { name: /前往假设/ }).querySelector('button')!)
+    expect(onClose).toHaveBeenCalled()
+    expect(screen.getByTestId('path')).toHaveTextContent('/project/p1/assumptions')
+  })
+
+  it('项目上下文出现复制项目简报条目并写入预期文本', async () => {
+    const writeText = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+    state.briefStats = {
+      openAssumptions: 2,
+      testingAssumptions: 1,
+      runningExperiments: 3,
+      activeDecisions: 4,
+    }
+    renderPalette(vi.fn(), undefined, '/project/p1/overview')
+    await userEvent.click(screen.getByRole('option', { name: /复制项目简报/ }).querySelector('button')!)
+    const today = new Date().toISOString().slice(0, 10)
+    expect(writeText).toHaveBeenCalledTimes(1)
+    const text = (writeText.mock.calls[0] as unknown as [string])[0]
+    expect(text).toContain('宠物鲜食外卖')
+    expect(text).toContain('待验证假设 2 · 验证中 1 · 进行中实验 3 · 有效决策 4')
+    expect(text).toContain('p1')
+    expect(text).toMatch(/\d{4}-\d{2}-\d{2}/)
+    expect(typeof today).toBe('string')
+  })
+
+  it('brief stats 未加载时不出现复制项目简报条目', () => {
+    state.briefStats = undefined
+    renderPalette(vi.fn(), undefined, '/project/p1/overview')
+    expect(screen.queryByText('复制项目简报')).not.toBeInTheDocument()
+    expect(screen.getByText('前往假设')).toBeInTheDocument()
   })
 })

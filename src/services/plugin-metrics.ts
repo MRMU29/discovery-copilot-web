@@ -2,9 +2,11 @@ import type { PluginWidgetData, WidgetQuery } from '@/schemas/plugin'
 import {
   EVIDENCE_STRENGTHS,
   EVIDENCE_TYPES,
+  type Assumption,
   type Experiment,
   type Project,
 } from '@/schemas/entities'
+import { buildPortfolioPulse } from '@/lib/portfolio-pulse'
 import {
   assumptionsRepo,
   decisionsRepo,
@@ -26,7 +28,7 @@ export type PluginMetricScope =
 interface QueryDeps {
   project: (id: string) => Promise<Project | undefined>
   projectsAll: () => Promise<Project[]>
-  assumptions: (projectId: string) => Promise<{ status: string; type: string; priorityScore: number; statement: string; id: string; impact: number; risk: number; confidence: number | null }[]>
+  assumptions: (projectId: string) => Promise<Assumption[]>
   experiments: (projectId: string) => Promise<Experiment[]>
   decisions: (projectId: string) => Promise<{ id: string; statement: string; decidedAt: string; status: string }[]>
   ost: (projectId: string) => Promise<unknown[]>
@@ -73,27 +75,20 @@ export async function runWidgetQuery(
   switch (query) {
     case 'dashboard.summary': {
       const projects = (await d.projectsAll()).filter((p) => !p.deletedAt)
-      let openAssumptions = 0
-      let assumptions = 0
-      let experimentsRunning = 0
-      let staleExperiments = 0
-      const staleBefore = Date.now() - 14 * 24 * 60 * 60 * 1000
-      for (const project of projects) {
-        const [a, e] = await Promise.all([d.assumptions(project.id), d.experiments(project.id)])
-        assumptions += a.length
-        openAssumptions += a.filter((item) => item.status === 'open').length
-        for (const item of e) {
-          if (item.status === 'running') experimentsRunning += 1
-          if (item.status === 'running' && Date.parse(item.updatedAt) < staleBefore) staleExperiments += 1
-        }
-      }
+      const [assumptionLists, experimentLists] = await Promise.all([
+        Promise.all(projects.map((project) => d.assumptions(project.id))),
+        Promise.all(projects.map((project) => d.experiments(project.id))),
+      ])
+      const assumptions = assumptionLists.flat()
+      const experiments = experimentLists.flat()
+      const pulse = buildPortfolioPulse({ projects, assumptions, experiments, nowMs: Date.now() })
       return {
-        projects: projects.length,
-        activeProjects: projects.filter((p) => p.status !== 'archived').length,
-        assumptions,
-        openAssumptions,
-        experimentsRunning,
-        staleExperiments,
+        projects: pulse.projects,
+        activeProjects: pulse.activeProjects,
+        assumptions: assumptions.length,
+        openAssumptions: pulse.openAssumptions,
+        experimentsRunning: pulse.experimentsRunning,
+        staleExperiments: pulse.staleExperiments,
       }
     }
     case 'project.counts': {

@@ -1,6 +1,7 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useDashboardSummary, usePendingSummary } from '@/app/hooks/useProjects'
+import { usePortfolioPulse } from '@/app/hooks/usePortfolioPulse'
 import { useStorageQuota } from '@/app/hooks/useStorageQuota'
 import {
   createProject,
@@ -139,6 +140,7 @@ export default function Dashboard() {
   const data = useDashboardSummary()
   // 跨项目待办（v0.2.5）：与项目内「下一步」同一套判定，只是在所有项目上跑一遍。
   const pending = usePendingSummary()
+  const pulse = usePortfolioPulse()
 
   async function handleCreate(event: React.FormEvent) {
     event.preventDefault()
@@ -379,6 +381,33 @@ export default function Dashboard() {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {pulse && pulse.projects > 0 && (
+        <section
+          aria-labelledby="pulse-heading"
+          className="rounded-lg border border-hairline bg-surface-1 p-4 shadow-card sm:p-5"
+        >
+          <h2 id="pulse-heading" className="text-eyebrow text-ink-muted">
+            {t('dashboard.pulse.heading')}
+          </h2>
+          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-5">
+            {[
+              { key: 'projects', label: t('dashboard.pulse.projects'), value: pulse.projects, warn: false },
+              { key: 'active', label: t('dashboard.pulse.activeProjects'), value: pulse.activeProjects, warn: false },
+              { key: 'open', label: t('dashboard.pulse.openAssumptions'), value: pulse.openAssumptions, warn: false },
+              { key: 'running', label: t('dashboard.pulse.experimentsRunning'), value: pulse.experimentsRunning, warn: false },
+              { key: 'stale', label: t('dashboard.pulse.staleExperiments'), value: pulse.staleExperiments, warn: pulse.staleExperiments > 0 },
+            ].map((item) => (
+              <div key={item.key} className="min-w-0">
+                <dt className="text-caption text-ink-muted">{item.label}</dt>
+                <dd className={`mt-0.5 text-headline tabular-nums ${item.warn ? 'text-warning' : 'text-ink'}`}>
+                  {item.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
         </section>
       )}
 
