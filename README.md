@@ -6,7 +6,7 @@
 
 无需账号 · IndexedDB 本地存储 · BYOK · `.dcopilot` 文件跨设备迁移的产品发现工作台
 
-[![Version](https://img.shields.io/badge/version-v0.2.7-2b4ea8?style=for-the-badge)](./package.json)
+[![Version](https://img.shields.io/badge/version-v0.2.9-2b4ea8?style=for-the-badge)](./package.json)
 [![License](https://img.shields.io/badge/license-MIT-227b70?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22%2B-43853d?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-12-227b70?style=for-the-badge&logo=pnpm&logoColor=white)](https://pnpm.io/)
@@ -27,7 +27,7 @@
 
 | 开始使用 | 能力 | 开发与参考 |
 | :--- | :--- | :--- |
-| [快速上手](#快速上手)<br />[手机端](#手机端)<br />[开发](#开发) | [功能一览](#功能一览)<br />[技术栈](#技术栈)<br />[安全模型](#安全模型) | [部署](#部署)<br />[测试](#测试)<br />[隐私与数据留存](#隐私与数据留存)<br />[许可证与致谢](#许可证与致谢) |
+| [快速上手](#快速上手)<br />[手机端](#手机端)<br />[开发](#开发) | [功能一览](#功能一览)<br />[技术栈](#技术栈)<br />[安全模型](#安全模型) | [部署](#部署)<br />[测试](#测试)<br />[插件](#插件)<br />[隐私与数据留存](#隐私与数据留存)<br />[许可证与致谢](#许可证与致谢) |
 
 ## 快速上手
 
@@ -46,18 +46,19 @@
 
 | 你想完成的工作 | 工作台提供的能力 |
 | --- | --- |
-| 管理产品项目 | 创建 / 重命名 / 归档（可逆，数据保留）/ 删除（回收站保留 30 天）/ 示例项目一键加载；项目超过 3 个时首页出现按名称与描述搜索 |
-| 命令面板 | ⌘/Ctrl+K 跳项目、跨项目搜假设、新建假设、导出全部备份、切换主题；桌面侧栏与移动抽屉均有入口；`?` 打开快捷键表 |
-| 推进下一步 | 项目总览按优先分列出最该验证的 5 条假设，直接跳到「设计实验 / 开始实验 / 记录结论 / 记录决策」；工作台汇总跨项目待办（每项目一条，取前 5），项目卡显示待办数；`planned` / `running` 超过 14 天没更新会标黄 |
-| 梳理关键假设 | 八类风险假设、Impact × Risk × (1 − Confidence) 优先级、Recharts 优先级矩阵（含表格等价视图）；支持一行一条批量粘贴，实验结论回显在假设卡片上；被证伪的假设收进「已排除」清单（不删，留作为什么不做） |
+| 管理产品项目 | 创建 / 重命名 / 归档（可逆，数据保留）/ 删除（回收站保留 30 天）/ 示例项目一键加载；首页汇总跨项目「发现脉搏」（项目 / 活跃项目 / 待验证假设 / 运行中与停滞实验）；项目超过 3 个时首页出现按名称与描述搜索 |
+| 命令面板 | ⌘/Ctrl+K 跳项目、跨项目搜假设、新建假设、导出全部备份、切换主题；项目内可跳到 5 个分区，并可一键复制项目简报（纯文本）；桌面侧栏与移动抽屉均有入口；`?` 打开快捷键表 |
+| 推进下一步 | 项目总览按优先分列出最该验证的 5 条假设与最近决策，直接跳到「设计实验 / 开始实验 / 记录结论 / 记录决策」；工作台汇总跨项目待办（每项目一条，取前 5），项目卡显示待办数；`planned` / `running` 超过 14 天没更新会标黄 |
+| 梳理关键假设 | 八类风险假设、Impact × Risk × (1 − Confidence) 优先级、Recharts 优先级矩阵（含表格等价视图；同坐标圆点合并并标 ×N，公式直接标在图上）；支持按内容搜索、按状态 / 类型筛选、一行一条批量粘贴，实验结论回显在假设卡片上；被证伪的假设收进「已排除」清单（不删，留作为什么不做） |
 | 规划实验 | 从假设生成 → 审核 → 保存；四列看板（拖拽或键盘改状态）+ 结论（支持 / 推翻 / 不确定）、指标与实测值；结论可标注**证据类型**（直接引语 / 行为数据 / 二手推断）与**强度**（弱 / 中 / 强），随项目包导出；可写**预演决策**（若证实 / 若推翻各做什么），结论出来后还有一条「记录下一步」的决策分叉；实验卡可挂**参考资料**——自己粘贴的原文与 AI 摘要（每条要点附逐字引用，不联网） |
 | 记录决策 | 只追加的决策日志：记录选了什么、依据哪条假设或实验；方向变了就标为已推翻，原文保留；按状态 / 风险类别 / 时间窗筛选，条件存 URL |
-| 画机会解决方案树（OST） | 拖拽 + 双指缩放 + 键盘等价操作 + 表格等价视图 + 视口裁剪；机会节点可标重要度 / 满足度得出**机会分**（1–10），表格视图可按分排序 |
+| 画机会解决方案树（OST） | 拖拽 + 双指缩放 + 键盘等价操作 + 表格等价视图 + 视口裁剪；节点变化时自动适应视图，可一键「整理布局」按层重排，新建节点自动避让不叠点；机会节点可标重要度 / 满足度得出**机会分**（1–10），表格视图可按分排序 |
 | 用 AI 辅助发现 | 三种模式：BYOK 直连（OpenAI 兼容 / Gemini）、Prompt Relay（零配置复制粘贴）、Hybrid（混合）；识别 / 实验 / 报告三类任务；审核式工作流（预览 / 应用 / 拒绝 / 重新生成 / 取消）；输出语言跟随界面语言，语气与详略各三档（识别 / 报告 Prompt 1.2.0，实验 Prompt 1.4.0 先给最便宜的一条、写明产出哪类证据并要求预演决策） |
 | 控制 AI 成本 | 请求前 Token/费用预估、预算熔断（单次 + 月度）、近 30 天曲线与任务分布、月度预算进度、CSV 导出；未知定价模型不预估、不熔断 |
-| 产出发现报告 | AI 生成 + 手动撰写，区分 AI 生成与用户确认内容；重新生成先看行级差异，可采纳新版 / 保留旧版 / 逐节合并；可选审阅水印（来源页脚 + AI 段左边线）；HTML（保真推荐）/ Markdown（二次编辑）/ JSON（程序处理）/ PNG（尽力而为）导出 |
+| 产出发现报告 | AI 生成 + 手动撰写，区分 AI 生成与用户确认内容；重新生成先看行级差异，可采纳新版 / 保留旧版 / 逐节合并；可选审阅水印（来源页脚 + AI 段左边线）；导出可选**脱敏**（邮箱 / 手机号 / URL，HTML / Markdown / JSON，下载文件名同步脱敏）与**自动目录**（仅 HTML / Markdown）；HTML（保真推荐）/ Markdown（二次编辑）/ JSON（程序处理）/ PNG（尽力而为）导出 |
 | 备份与迁移 | `.dcopilot` 导出（全部 / 单项目）、导入（六类场景校验、冲突三选、失败回滚）、覆盖前自动快照（保留 3 份）；数据自检扫描孤儿行 / 断链 / OST 成环并逐条修复；可导出只读项目包（单文件 HTML，概览 / 假设 / 实验 / OST / 报告，≤2 MB）；另有**评审包**——同一份文档加 A-01 / E-02 稳定编号、行锚点与可直接复制的意见回填模板 |
 | 调整外观与语言 | 浅色 / 深色 / 跟随系统三档主题（首帧无闪烁）、启动页动画、8 种界面语言（简中 / 繁中 / 英 / 日 / 韩 / 俄 / 德 / 法，随 `.dcopilot` 迁移） |
+| 用插件扩展工作台 | 设置 → 插件导入声明式 `.dcplugin`（提示词模板 / 命令 / 报告骨架 / 只读小组件 / 词条），预览校验、启停、配置、导出、卸载；内置 5 个插件默认启用（报告导出页脚、证据覆盖率小组件、术语与文风注入、报告骨架模板包、证据优先提示词包），只可启停与配置、不可卸载；不执行插件代码、不联网 |
 | 保护隐私与可观测性 | 数据本地存储、诊断包脱敏导出 |
 
 ## 手机端
@@ -82,11 +83,13 @@ React 18 + TypeScript + Vite · Tailwind CSS 4（设计令牌单一来源 `src/s
 pnpm install
 pnpm dev              # 开发服务器（--host 后可用手机直连）
 pnpm build            # 类型检查 + 产物构建
-pnpm test             # Vitest 全量（约 10s）
-pnpm test:coverage    # 覆盖率门槛（schemas/db/ai ≥ 80%，services 纳入统计）
+pnpm test             # Vitest 全量（116 文件 / 777 用例）
+pnpm test:coverage    # 覆盖率门槛（schemas/db/ai/plugins ≥ 80%，services 纳入统计，整体 ≥ 70%）
 pnpm test:stress      # 20 MB 导入压测探针（默认不跑：单例耗时长且随机器负载波动）
-pnpm test:e2e         # Playwright 冒烟 8 条：建项目 / 录假设 / 导出 / 改名归档 / 决策 / 数据自检 / 命令面板 / 项目包（需本机 Edge）
+pnpm test:e2e         # Playwright 冒烟 11 条：项目 / 假设 / 已排除 / 备份 / 改名归档 / 决策 / 数据自检 / 命令面板 / 项目包 / 评审包 + 插件导入停用（需本机 Edge）
 pnpm lint && pnpm typecheck
+pnpm arch:check       # 分层依赖门禁（基线为空，禁止新增跨层违规）
+pnpm plugin:check     # 插件契约 / 校验 / 运行时 / 注册表 / 内置插件测试
 pnpm preview          # 生产构建本地预览
 pnpm probe:provider-cors   # Provider 浏览器直连 CORS 矩阵（无 Key）
 ```
@@ -128,6 +131,7 @@ location / {
 - **API Key 仅保存在当前会话内存**（页面关闭即消失）：从不写入 IndexedDB 或 localStorage、不随 `.dcopilot` 导出、不出现在 URL、日志或诊断包；应用不提供"记住 Key"功能。添加 Provider 时填写的 Key 同样只保存到当前会话。新设备导入备份后需重新配置 Key。
 - 备份文件（`.dcopilot`）与诊断包均不含 Secret；诊断包只含脱敏元数据（版本、浏览器环境、存储概况、最近 50 条 AI 请求元数据，以及你配置的 AI Provider 主机名——只含域名、不含路径与密钥），导出前可预览全部内容。
 - AI 输出（含报告 Markdown）在应用内渲染与导出文件中均经 DOMPurify 消毒（限协议、防 XSS）。
+- 插件只接受声明式 JSON（无代码执行，无 `eval` / `new Function` / iframe）；需要代码能力的扩展只能以内置 Tier A 插件随应用发布，API Key 仍只在会话内存。
 - 应用内含完整的《隐私政策》与《用户协议》（含免责声明），见「设置 → 关于 → 产品与文档」。
 
 ## 隐私与数据留存
@@ -186,29 +190,32 @@ GitHub 仓库端：本仓库已配置 `.github/dependabot.yml`（npm / GitHub Ac
 10. 项目包是只读快照，单文件 ≤ 2 MB（超出直接拒绝，不截断）；审阅水印只表示「该节标题由 AI 生成」，不表示正文未被人工修改。
 11. 用量视图按 UTC 日聚合（与月度熔断口径一致）；Prompt 的语气/详略只记录在本次请求，不持久化为默认值。
 12. 「下一步」与停滞提醒都是纯读计算：判定基于假设状态、实验状态与 `updatedAt`，不改数据格式；14 天阈值是固定值，不提供设置项。
+13. 插件为声明式扩展：不执行插件提供的 JavaScript，无网络请求、不读写项目数据；插件安装 / 启停 / 配置 / 私有 KV 只存在本机浏览器，不随 `.dcopilot` 导出（换设备需重新导入 `.dcplugin`）。内置插件的报告骨架与提示词模板只提供简体中文与英文词条。
 
 ## 测试
 
-单元 + 集成 + 组件测试（Vitest，fake-indexeddb 覆盖 IndexedDB 事务与迁移，`@testing-library/react` 覆盖 Dialog / FieldHint / 命令面板的焦点与状态；以 `pnpm test` 输出为准），导入「合法 / 非法 / 损坏 / 旧版本 / 冲突 / 回滚」六类场景均有专测。覆盖率门槛：`schemas`/`db`/`ai` 行覆盖 ≥ 80%，`services` 纳入统计（整体 ≥ 70%，实际约 87%）。
+单元 + 集成 + 组件测试（Vitest，当前 116 文件 / 777 用例；fake-indexeddb 覆盖 IndexedDB 事务与迁移，`@testing-library/react` 覆盖 Dialog / FieldHint / 命令面板的焦点与状态），导入「合法 / 非法 / 损坏 / 旧版本 / 冲突 / 回滚」六类场景均有专测。覆盖率门槛：`schemas`/`db`/`ai`/`plugins` 行覆盖 ≥ 80%，`services` 纳入统计（整体 ≥ 70%，实际约 92%）。
 
 三层门禁：
 
 | 层 | 命令 | 说明 |
 | --- | --- | --- |
-| 静态 | `pnpm lint` / `pnpm typecheck` | ESLint（含 react-hooks）+ `tsc --noEmit` |
-| 回归 | `pnpm test` / `pnpm test:coverage` | 20 MB 导入压测移出默认集（单例耗时随机器负载波动，会拖垮回归），单独 `pnpm test:stress` |
-| 端到端 | `pnpm test:e2e` | Playwright + 本机 Edge 十条冒烟：新建项目 → 录入假设 → 导出 `.dcopilot` → 改名归档 → 记录决策 → 数据自检 → 命令面板 → 项目包 |
+| 静态 | `pnpm lint` / `pnpm typecheck` / `pnpm arch:check` | ESLint（含 react-hooks）+ `tsc --noEmit` + 分层依赖门禁（`scripts/arch-check.mjs`，基线为空、零豁免） |
+| 回归 | `pnpm test` / `pnpm test:coverage` / `pnpm plugin:check` | 20 MB 导入压测移出默认集（单例耗时随机器负载波动，会拖垮回归），单独 `pnpm test:stress`；插件测试可单独 `pnpm plugin:check` |
+| 端到端 | `pnpm test:e2e` | Playwright + 本机 Edge 十一条冒烟：新建项目 / 录入假设 / 已排除清单 / 导出 `.dcopilot` / 改名归档 / 记录决策 / 数据自检 / 命令面板 / 项目包 / 评审包 + 插件导入停用 |
 
-CI（`.github/workflows/ci.yml`）在 push / PR 时跑 lint + typecheck + test + build + `security:check`（`permissions: contents: read`）；E2E 需浏览器，本地执行。
+CI（`.github/workflows/ci.yml`）在 push / PR 时依次跑 lint、`arch:check`、typecheck、test、`plugin:check`、build 与 `security:check`（`permissions: contents: read`）；E2E 需浏览器，本地执行。
 
 ## 插件
 
 设置 → 插件（`/settings/plugins`）提供插件管理：导入、启停、配置、导出与卸载。完整的制作规范与示例字段见[插件作者指南](./examples/plugins/AUTHORING.md)。
 
 - **`.dcplugin` 是什么**：一份 UTF-8 JSON 声明式插件包（上限 256 KB，清单契约 `dc-plugin/1`，`apiVersion: 1`）。v1 的声明式插件只包含五类**纯数据贡献**：AI 提示词模板、命令面板命令、报告骨架模板、只读小组件、界面词条（支持 8 语种词条引用）。没有代码执行、没有网络请求、不会读写项目数据；宿主仅按白名单渲染与执行（命令仅限站内导航 / 三个内置动作 / 复制文本，小组件仅限 9 个只读聚合查询与 9 个展示组件）。
+- **内置插件（Tier A，5 个，默认启用）**：随应用发布，只能启停与配置（不可卸载 / 导出）。`export-watermark`（导出页脚 / 水印文本）、`evidence-coverage-widget`（证据覆盖率小组件）、`writing-style-rules`（在 AI 指令开头注入术语表与文风规则，未配置时零影响）、`report-template-pack`（决策评审 / 实验复盘 / 一页纸摘要 3 个报告骨架）、`evidence-first-prompts`（反方审查 / 行为信号 / 最低成本证据 / 证据台账 / 逐字引用 5 个提示词模板）。Tier A 运行时提供 `ai:before-run` / `report:before-export` 事件钩子、effect 自动撤销、配置变更重放与私有 KV（≤ 8 KB/值、≤ 256 KB/插件）。
 - **示例包**：`examples/plugins/ux-research-pack.dcplugin`（副本位于 `public/plugins/samples/ux-research-pack.dcplugin`，插件页空态可直接下载）。导出的包为 canonical JSON，不含启停/配置/插件私有 KV；再次导入的 `integrity` 一致。
-- **数据边界**：插件安装记录、启停/配置与私有 KV 是设备本地状态，**不随 `.dcopilot` 导出/导入**；「清除项目数据」只清插件 KV（保留安装与开关），「初始化应用」全部清除。CSP、Dexie 旧版本与 `.dcopilot` 格式均不因插件改变。
+- **数据边界**：插件安装记录、启停/配置与私有 KV 是设备本地状态（IndexedDB 新增 `plugins` / `plugin_prefs` / `plugin_data` 三张表，库版本 v6），**不随 `.dcopilot` 导出/导入**；「清除项目数据」只清插件 KV（保留安装与开关），「初始化应用」全部清除。CSP、旧版本数据库与 `.dcopilot` 格式均不因插件改变。
 - **不做什么**：v1 不做 Tier C（不受信任的任意 JS 执行）、不自动更新、不做遥测。需要代码能力的扩展以内置 Tier A 插件（`src/plugins/bundled/`）随应用发布；静态目录（`public/plugins/catalog.json` + `pnpm plugin:catalog`）仅作为默认关闭的预留设施，界面不暴露入口。
+- **注意**：内置插件的报告骨架与提示词模板目前只提供简体中文与英文词条，其余界面语言按回退链显示；默认启用 5 个，均可在插件页停用。
 
 ## 许可证与致谢
 

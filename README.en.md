@@ -6,7 +6,7 @@
 
 An account-free, local-first (IndexedDB), BYOK product discovery workspace that migrates across devices via `.dcopilot` files.
 
-[![Version](https://img.shields.io/badge/version-v0.2.7-2b4ea8?style=for-the-badge)](./package.json)
+[![Version](https://img.shields.io/badge/version-v0.2.9-2b4ea8?style=for-the-badge)](./package.json)
 [![License](https://img.shields.io/badge/license-MIT-227b70?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22%2B-43853d?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-12-227b70?style=for-the-badge&logo=pnpm&logoColor=white)](https://pnpm.io/)
@@ -27,7 +27,7 @@ Live: <https://discovery-copilot-web.pages.dev>
 
 | Getting started | Capabilities | Development & reference |
 | :--- | :--- | :--- |
-| [Quick start](#quick-start)<br />[Mobile](#mobile)<br />[Development](#development) | [Features](#features)<br />[Tech stack](#tech-stack)<br />[Security model](#security-model) | [Deployment](#deployment)<br />[Tests](#tests)<br />[Privacy & data retention](#privacy--data-retention)<br />[License & credits](#license--credits) |
+| [Quick start](#quick-start)<br />[Mobile](#mobile)<br />[Development](#development) | [Features](#features)<br />[Tech stack](#tech-stack)<br />[Security model](#security-model) | [Deployment](#deployment)<br />[Tests](#tests)<br />[Plugins](#plugins)<br />[Privacy & data retention](#privacy--data-retention)<br />[License & credits](#license--credits) |
 
 ## Quick start
 
@@ -46,18 +46,19 @@ To use AI, add a provider and enter your own API Key under Settings → AI Provi
 
 | What you want to do | What the workspace provides |
 | --- | --- |
-| Manage projects | Create / rename / archive (reversible, data kept) / delete (30-day recycle bin) / one-click sample project; a name/description search appears once you have more than three |
-| Command palette | ⌘/Ctrl+K to jump to a project, search assumptions across projects, create an assumption, export a full backup or toggle the theme; also in the desktop rail and mobile drawer, and `?` opens the shortcut sheet |
-| What to do next | The project overview ranks the five assumptions most worth testing from the priority score and links straight to design / run / record result / record decision; the dashboard aggregates pending work across projects (one row per project, top five) and each project card shows its open count; `planned` / `running` experiments untouched for 14+ days are flagged |
-| Work through key assumptions | Eight risk categories, Impact × Risk × (1 − Confidence) prioritization, Recharts priority matrix (with an equivalent table view); bulk paste one per line; experiment outcomes shown on each assumption |
+| Manage projects | Create / rename / archive (reversible, data kept) / delete (30-day recycle bin) / one-click sample project; the home page shows a cross-project discovery pulse (projects / active projects / open assumptions / running and stale experiments); a name/description search appears once you have more than three |
+| Command palette | ⌘/Ctrl+K to jump to a project, search assumptions across projects, create an assumption, export a full backup or toggle the theme; inside a project it jumps to any of the five sections and copies a plain-text project brief in one action; also in the desktop rail and mobile drawer, and `?` opens the shortcut sheet |
+| What to do next | The project overview ranks the five assumptions most worth testing from the priority score alongside recent decisions, and links straight to design / run / record result / record decision; the dashboard aggregates pending work across projects (one row per project, top five) and each project card shows its open count; `planned` / `running` experiments untouched for 14+ days are flagged |
+| Work through key assumptions | Eight risk categories, Impact × Risk × (1 − Confidence) prioritization, Recharts priority matrix (with an equivalent table view; overlapping dots merge with an ×N count, and the formula is shown on the chart); search by text, filter by status / type, bulk paste one per line, experiment outcomes shown on each assumption; refuted assumptions move to a Ruled out list instead of being deleted |
 | Plan experiments | Generate from assumptions → review → save; four-column board (drag or keyboard to change status) plus outcome (supported / refuted / inconclusive), metric and actual value; evidence type and strength (exported with the project package), pre-commitment fields, a post-result fork to record the next step, and per-experiment **sources** — your own pasted text plus an AI summary where every point carries a verbatim quote (no online retrieval) |
-| Record decisions | Append-only decision log: what you chose, why, and which assumption or experiment it rests on; superseded decisions keep their original text |
-| Draw an opportunity solution tree (OST) | Drag & drop + pinch zoom + keyboard equivalents + table view + viewport culling; opportunities take importance / satisfaction and get an **opportunity score** (1–10), sortable in the table view |
+| Record decisions | Append-only decision log: what you chose, why, and which assumption or experiment it rests on; superseded decisions keep their original text; filter by status / risk category / time window, stored in the URL |
+| Draw an opportunity solution tree (OST) | Drag & drop + pinch zoom + keyboard equivalents + table view + viewport culling; the view auto-fits on node changes, Tidy layout reflows the tree by layer, and new nodes avoid overlapping; opportunities take importance / satisfaction and get an **opportunity score** (1–10), sortable in the table view |
 | Use AI assistance | Three modes: BYOK direct calls (OpenAI-compatible / Gemini), Prompt Relay (zero-setup copy & paste), and Hybrid; identify / experiment / report tasks; review-first workflow (preview / apply / reject / regenerate / cancel); output language follows the UI language, tone and detail have three levels each (identify / report Prompt 1.2.0, experiment Prompt 1.4.0 proposes the cheapest sufficient test first, names the evidence it will yield and pre-commits to both outcomes) |
 | Keep AI costs in check | Pre-request token & cost estimates, budget circuit breakers (per-request + monthly), 30-day chart and task mix, monthly budget progress, CSV export; models with unknown pricing are neither estimated nor gated |
-| Produce discovery reports | AI-generated or hand-written, AI vs. user-confirmed content distinguished; regeneration shows a line diff first (use new / keep old / merge by section); optional review watermark (source footer + rule on AI sections); HTML (faithful, recommended) / Markdown (re-editable) / JSON (programmatic) / PNG (best-effort) export |
+| Produce discovery reports | AI-generated or hand-written, AI vs. user-confirmed content distinguished; regeneration shows a line diff first (use new / keep old / merge by section); optional review watermark (source footer + rule on AI sections); optional **redaction** (emails / phone numbers / URLs; HTML / Markdown / JSON; the download filename is redacted too) and an **auto table of contents** (HTML / Markdown only); HTML (faithful, recommended) / Markdown (re-editable) / JSON (programmatic) / PNG (best-effort) export |
 | Back up and migrate | `.dcopilot` export (all / single project), import (six-scenario validation, conflict strategies, rollback on failure), automatic pre-overwrite snapshots (3 kept); a data self-check finds orphan rows, broken links and OST cycles and repairs them one at a time; a read-only project package exports overview / assumptions / experiments / OST / reports as one HTML file (≤2 MB), plus a **review copy** with stable A-01 / E-02 codes, row anchors and a copy-paste feedback template |
 | Tune appearance & language | Light / dark / follow-system themes (no first-frame flash), launch-screen animation, 8 interface languages (zh-Hans / zh-Hant / en / ja / ko / ru / de / fr, migrating with `.dcopilot`) |
+| Extend with plugins | Import declarative `.dcplugin` packages under Settings → Plugins (prompt templates / commands / report skeletons / read-only widgets / UI strings) with validation preview, enable/disable, configuration, export and uninstall; 5 built-in plugins are enabled by default (export footer, evidence coverage widget, terminology & style injection, report skeleton pack, evidence-first prompts) and can only be toggled or configured, not uninstalled; plugin code never runs and nothing leaves the browser |
 | Protect privacy & observability | Data stays local, de-identified diagnostics export |
 
 ## Mobile
@@ -82,11 +83,13 @@ React 18 + TypeScript + Vite · Tailwind CSS 4 (single-source design tokens in `
 pnpm install
 pnpm dev              # dev server (add --host to test from a phone)
 pnpm build            # type check + production build
-pnpm test             # full Vitest suite (~10s)
-pnpm test:coverage    # coverage gate (schemas/db/ai >= 80%, services included)
+pnpm test             # full Vitest suite (116 files / 777 tests)
+pnpm test:coverage    # coverage gate (schemas/db/ai/plugins >= 80%, services included, overall >= 70%)
 pnpm test:stress      # 20 MB import stress probe (excluded by default: slow, load-sensitive)
-pnpm test:e2e         # 8 Playwright smoke flows: create / record / export / rename+archive / decision / self-check / command palette / project package (local Edge)
+pnpm test:e2e         # 11 Playwright smoke flows: project / assumption / ruled-out list / backup / rename+archive / decision / self-check / command palette / project package / review copy + plugin import & disable (local Edge)
 pnpm lint && pnpm typecheck
+pnpm arch:check       # layered dependency gate (empty baseline, no new cross-layer violations)
+pnpm plugin:check     # plugin contract / validation / runtime / registry / bundled plugin tests
 pnpm preview          # preview the production build locally
 pnpm probe:provider-cors   # provider direct-call CORS matrix (no key needed)
 ```
@@ -128,6 +131,7 @@ location / {
 - **The API Key lives in session memory only** (gone when the page closes): never written to IndexedDB or localStorage, never exported with `.dcopilot`, never placed in URLs, logs or diagnostics; there is no "remember key" feature. A Key entered while adding a Provider is also session-only. Re-enter the key after importing a backup on a new device.
 - Backup files (`.dcopilot`) and diagnostics contain no secrets; diagnostics hold only de-identified metadata (versions, browser environment, storage overview, last 50 AI request metadata records, and the hostnames of your configured AI providers — domain only, no path or key) with a full preview before export.
 - AI output (including report Markdown) is sanitized with DOMPurify both for in-app rendering and exported files (protocol allow-list, XSS defense).
+- Plugins are declarative JSON only (no code execution, no `eval` / `new Function` / iframes); code-capable extensions ship only as bundled Tier A plugins with the app, and API keys still live in session memory only.
 - The app ships a full Privacy Policy and Terms of Use (with a disclaimer) in-app under Settings → About → Product & documents.
 
 ## Privacy & data retention
@@ -186,20 +190,32 @@ On the GitHub side: `.github/dependabot.yml` (weekly npm / GitHub Actions checks
 10. The project package is a read-only snapshot capped at 2 MB per file (excess is refused, never truncated); the review watermark only says the section heading was AI-generated, not that its text is unedited.
 11. Usage is aggregated by UTC day (same basis as the monthly breaker); prompt tone/detail are recorded per request and never persisted as defaults.
 12. "Next steps" and the staleness flag are read-only computations over assumption/experiment state and `updatedAt`; no data format changes, and the 14-day threshold is fixed rather than configurable.
+13. Plugins are declarative: plugin-supplied JavaScript never runs, plugins make no network requests and do not read or write project data; install records, toggles, config and private KV stay in this browser only and are not exported with `.dcopilot` (re-import `.dcplugin` files on another device). Built-in plugin report skeletons and prompt templates ship Simplified Chinese and English strings only.
 
 ## Tests
 
-Unit + integration tests (Vitest, fake-indexeddb covering IndexedDB transactions and migrations; see `pnpm test` for the current count); dedicated tests for all six import scenarios (valid / invalid / corrupted / legacy / conflict / rollback). Coverage gate: `schemas`/`db`/`ai` lines >= 80%, with `services` counted (overall >= 70%, currently ~87%).
+Unit + integration + component tests (Vitest; currently 116 files / 777 tests; fake-indexeddb covers IndexedDB transactions and migrations, `@testing-library/react` covers Dialog / FieldHint / command palette focus and state); dedicated tests for all six import scenarios (valid / invalid / corrupted / legacy / conflict / rollback). Coverage gate: `schemas`/`db`/`ai`/`plugins` lines >= 80%, with `services` counted (overall >= 70%, currently ~92%).
 
 Three layers:
 
 | Layer | Command | Notes |
 | --- | --- | --- |
-| Static | `pnpm lint` / `pnpm typecheck` | ESLint (incl. react-hooks) + `tsc --noEmit` |
-| Regression | `pnpm test` / `pnpm test:coverage` | The 20 MB import stress probe is excluded from the default run (slow and load-sensitive); use `pnpm test:stress` |
-| End-to-end | `pnpm test:e2e` | Playwright + local Edge, eight smoke flows: create project → record assumption → export `.dcopilot` → rename & archive → record a decision → data self-check → command palette → project package |
+| Static | `pnpm lint` / `pnpm typecheck` / `pnpm arch:check` | ESLint (incl. react-hooks) + `tsc --noEmit` + layered dependency gate (`scripts/arch-check.mjs`, empty baseline, zero exemptions) |
+| Regression | `pnpm test` / `pnpm test:coverage` / `pnpm plugin:check` | The 20 MB import stress probe is excluded from the default run (slow and load-sensitive); use `pnpm test:stress`. Plugin tests can also run alone via `pnpm plugin:check` |
+| End-to-end | `pnpm test:e2e` | Playwright + local Edge, eleven smoke flows: create project / record assumption / ruled-out list / export `.dcopilot` / rename & archive / record decision / data self-check / command palette / project package / review copy + plugin import & disable |
 
-CI (`.github/workflows/ci.yml`) runs lint + typecheck + test + build + `security:check` on push / PR (`permissions: contents: read`); the E2E suite needs a browser and runs locally.
+CI (`.github/workflows/ci.yml`) runs lint, `arch:check`, typecheck, test, `plugin:check`, build and `security:check` on push / PR (`permissions: contents: read`); the E2E suite needs a browser and runs locally.
+
+## Plugins
+
+Settings → Plugins (`/settings/plugins`) manages plugins: import, enable/disable, configure, export and uninstall. The complete authoring spec and field reference live in the [plugin authoring guide](./examples/plugins/AUTHORING.md).
+
+- **What a `.dcplugin` is**: a declarative UTF-8 JSON plugin package (≤ 256 KB, manifest contract `dc-plugin/1`, `apiVersion: 1`). Declarative v1 plugins contribute five kinds of **pure data**: AI prompt templates, command-palette commands, report skeleton templates, read-only widgets and UI strings (with 8-language string references). No code execution, no network requests and no reading or writing project data; the host renders and executes them only through allow-lists (commands are limited to in-app navigation / three built-in actions / copying text; widgets are limited to 9 read-only aggregate queries and 9 presentational components).
+- **Built-in plugins (Tier A, 5, enabled by default)**: shipped with the app; toggle and configure only (cannot be uninstalled or exported). `export-watermark` (export footer / watermark text), `evidence-coverage-widget` (evidence coverage widget), `writing-style-rules` (prepends terminology and style rules to AI instructions; no effect when unconfigured), `report-template-pack` (three report skeletons: decision review / experiment retro / one-pager), `evidence-first-prompts` (five prompt templates: red-team review / behavioural signal / cheapest sufficient evidence / evidence ledger / verbatim-quote summary). The Tier A runtime provides `ai:before-run` and `report:before-export` event hooks, automatic effect disposal, config-change replay and private key-value storage (≤ 8 KB per value, ≤ 256 KB per plugin).
+- **Sample package**: `examples/plugins/ux-research-pack.dcplugin` (copy at `public/plugins/samples/ux-research-pack.dcplugin`; downloadable from the empty state on the Plugins page). Exports are canonical JSON without enable state, config or plugin KV; re-importing yields the same `integrity`.
+- **Data boundary**: plugin install records, enable state / config and private KV are device-local state (three new IndexedDB tables `plugins` / `plugin_prefs` / `plugin_data`, database v6) and are **never exported or imported with `.dcopilot`**. "Clear project data" clears plugin KV only (installations and toggles stay); "Reset app" clears everything. Plugins change neither the CSP, older database versions nor the `.dcopilot` format.
+- **Out of scope for v1**: no Tier C (untrusted arbitrary JS execution), no auto-update, no telemetry. Code-capable extensions ship only as bundled Tier A plugins (`src/plugins/bundled/`). The static catalog (`public/plugins/catalog.json` + `pnpm plugin:catalog`) is a reserved facility that stays off by default with no UI entry point.
+- **Note**: built-in plugin report skeletons and prompt templates currently ship Simplified Chinese and English strings only; other UI languages fall back along the fallback chain (5 plugins are enabled by default and can be disabled on the Plugins page).
 
 ## License & credits
 
