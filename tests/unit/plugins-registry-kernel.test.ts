@@ -3,11 +3,13 @@ import type {
   PluginDataRow,
   PluginInstallRow,
   PluginLocale,
+  PluginManifestInput,
   PluginPrefRow,
 } from '@/schemas/plugin'
+import { PluginConfigError } from '@/schemas/plugin'
 import type { PluginStorePort } from '@/plugins/ports'
 import type { BundledPlugin } from '@/plugins/host'
-import { PluginRegistry, contributionRef, parseContributionRef } from '@/plugins/registry'
+import { PluginRegistry } from '@/plugins/registry'
 import { definePlugin } from '@/plugins/runtime'
 
 function memoryPorts(): PluginStorePort & { rows: { installs: Map<string, PluginInstallRow>; prefs: Map<string, PluginPrefRow>; data: Map<string, PluginDataRow> } } {
@@ -58,59 +60,66 @@ function memoryPorts(): PluginStorePort & { rows: { installs: Map<string, Plugin
   }
 }
 
+const bundledDemoManifest: PluginManifestInput = {
+  id: 'demo-bundled',
+  name: '演示内置插件',
+  version: '1.0.0',
+  apiVersion: 1,
+  capabilities: ['report.template', 'ui.widget', 'i18n'],
+  configSchema: {
+    footer: { type: 'string', label: '页脚', default: '默认页脚', maxLength: 10 },
+    note: { type: 'string', label: '备注', default: '' },
+    ratio: { type: 'number', label: '比例', default: 0.5, min: 0, max: 1 },
+    loud: { type: 'boolean', label: '响亮', default: true },
+    mode: {
+      type: 'enum',
+      label: '模式',
+      default: 'a',
+      options: [
+        { value: 'a', label: 'A' },
+        { value: 'b', label: 'B' },
+      ],
+    },
+  },
+  contributes: {
+    i18n: { 'zh-Hans': { greeting: '你好' }, en: { greeting: 'Hello' } },
+  },
+}
+
 const bundledDemo: BundledPlugin = {
-  manifest: {
-    id: 'demo-bundled',
-    name: '演示内置插件',
-    version: '1.0.0',
-    apiVersion: 1,
-    capabilities: ['report.template', 'ui.widget', 'i18n'],
-    configSchema: {
-      footer: { type: 'string', label: '页脚', default: '默认页脚', maxLength: 10 },
-      ratio: { type: 'number', label: '比例', default: 0.5, min: 0, max: 1 },
-      loud: { type: 'boolean', label: '响亮', default: true },
-      mode: {
-        type: 'enum',
-        label: '模式',
-        default: 'a',
-        options: [
-          { value: 'a', label: 'A' },
-          { value: 'b', label: 'B' },
-        ],
-      },
+  manifest: bundledDemoManifest,
+  plugin: definePlugin({
+    manifest: bundledDemoManifest,
+    inject: ['config', 'events'],
+    apply(ctx) {
+      ctx.contributeReportTemplate({
+        id: 'tpl',
+        title: '$greeting',
+        description: '',
+        sections: [{ heading: '第一节' }],
+      })
+      ctx.contributeWidget({
+        id: 'w',
+        title: '小组件',
+        description: '',
+        slot: 'dashboard',
+        order: 50,
+        data: [{ key: 's', query: 'dashboard.summary', params: {} }],
+        view: { type: 'metric', label: '项目数', value: '{{s.projects}}' },
+      })
+      ctx.on('report:before-export', (payload) => ({
+        ...payload,
+        content: `${payload.content}\n${String(ctx.getConfig().footer)}`,
+      }))
+      ctx.on('report:before-export', () => {
+        throw new Error('handler exploded')
+      })
+      ctx.on('report:before-export', (payload) => ({
+        ...payload,
+        title: `[${ctx.locale}] ${payload.title}`,
+      }))
     },
-    contributes: {
-      i18n: { 'zh-Hans': { greeting: '你好' }, en: { greeting: 'Hello' } },
-    },
-  },
-  activate(host) {
-    host.registerReportTemplate({
-      id: 'tpl',
-      title: '$greeting',
-      description: '',
-      sections: [{ heading: '第一节' }],
-    })
-    host.registerWidget({
-      id: 'w',
-      title: '小组件',
-      description: '',
-      slot: 'dashboard',
-      order: 50,
-      data: [{ key: 's', query: 'dashboard.summary', params: {} }],
-      view: { type: 'metric', label: '项目数', value: '{{s.projects}}' },
-    })
-    host.on('report:before-export', (payload) => ({
-      ...payload,
-      content: `${payload.content}\n${String(host.getConfig().footer)}`,
-    }))
-    host.on('report:before-export', () => {
-      throw new Error('handler exploded')
-    })
-    host.on('report:before-export', (payload) => ({
-      ...payload,
-      title: `[${host.getLocale()}] ${payload.title}`,
-    }))
-  },
+  }),
 }
 
 function setup(locale: { value: PluginLocale } = { value: 'zh-Hans' }) {
@@ -131,8 +140,8 @@ function minimalPackage(id: string, version = '1.0.0'): string {
 }
 
 describe('PluginRegistry — Tier A 内置代码插件', () => {
-  it('registers bundled contributions through host, localizes $key titles and filters by slot', async () => {
-    const { registry, locale } = setup()
+  it('registers bundled contributions into snapshot with raw $key and counts', async () => {
+    const { registry } = setup()
     await registry.hydrate()
     const snapshot = registry.getSnapshot()
     expect(snapshot.initialized).toBe(true)
@@ -144,31 +153,24 @@ describe('PluginRegistry — Tier A 内置代码插件', () => {
       prompts: 0,
       commands: 0,
     })
-
-    const templates = registry.resolveReportTemplates()
-    expect(templates).toHaveLength(1)
-    expect(templates[0]).toMatchObject({
-      ref: contributionRef('demo-bundled', 'tpl'),
-      title: '你好',
-      pluginId: 'demo-bundled',
+    expect(snapshot.plugins[0]?.contributions).toEqual({
+      prompts: [],
+      commands: [],
+      reportTemplates: [
+        { id: 'tpl', title: '$greeting', description: '', sections: [{ heading: '第一节' }] },
+      ],
+      panelWidgets: [
+        {
+          id: 'w',
+          title: '小组件',
+          description: '',
+          slot: 'dashboard',
+          order: 50,
+          data: [{ key: 's', query: 'dashboard.summary', params: {} }],
+          view: { type: 'metric', label: '项目数', value: '{{s.projects}}' },
+        },
+      ],
     })
-    expect(templates[0]?.sections).toEqual([{ heading: '第一节' }])
-
-    locale.value = 'en'
-    expect(registry.resolveReportTemplates()[0]?.title).toBe('Hello')
-
-    const widgets = registry.resolveWidgets('dashboard')
-    expect(widgets).toHaveLength(1)
-    expect(widgets[0]?.contribution.id).toBe('w')
-    expect(registry.resolveWidgets('project.overview')).toEqual([])
-    expect(registry.resolveWidget(contributionRef('demo-bundled', 'w'))?.pluginId).toBe('demo-bundled')
-  })
-
-  it('parses contribution refs safely', () => {
-    expect(parseContributionRef('plugin:demo-bundled:tpl')).toEqual({ pluginId: 'demo-bundled', itemId: 'tpl' })
-    expect(parseContributionRef('demo-bundled:tpl')).toBeNull()
-    expect(parseContributionRef('plugin:only-two')).toBeNull()
-    expect(parseContributionRef('other:a:b')).toBeNull()
   })
 
   it('validates and persists Tier A config values, rejecting bad keys/types/ranges', async () => {
@@ -176,6 +178,7 @@ describe('PluginRegistry — Tier A 内置代码插件', () => {
     await registry.hydrate()
     expect(registry.getConfig('demo-bundled')).toEqual({
       footer: '默认页脚',
+      note: '',
       ratio: 0.5,
       loud: true,
       mode: 'a',
@@ -190,14 +193,87 @@ describe('PluginRegistry — Tier A 内置代码插件', () => {
     })
     expect(ports.rows.prefs.get('demo-bundled')?.config.footer).toBe('短页脚')
 
-    await expect(registry.setConfig('demo-bundled', { nope: 1 })).rejects.toThrow(/未声明/)
-    await expect(registry.setConfig('demo-bundled', { footer: '超过十个字符的页脚文字' })).rejects.toThrow(/长度/)
-    await expect(registry.setConfig('demo-bundled', { footer: 123 })).rejects.toThrow(/字符串/)
-    await expect(registry.setConfig('demo-bundled', { ratio: 2 })).rejects.toThrow(/不能大于/)
-    await expect(registry.setConfig('demo-bundled', { loud: 'yes' })).rejects.toThrow(/布尔/)
-    await expect(registry.setConfig('demo-bundled', { mode: 'z' })).rejects.toThrow(/可选值/)
-    await expect(registry.setConfig('missing-plugin', { a: 1 })).rejects.toThrow(/未知插件/)
+    const expectConfigError = async (
+      patch: Record<string, unknown>,
+      expected: { code: string; key: string; params: Record<string, string | number>; message: RegExp },
+    ) => {
+      const caught = await registry.setConfig('demo-bundled', patch).catch((error: unknown) => error)
+      expect(caught).toBeInstanceOf(PluginConfigError)
+      if (!(caught instanceof PluginConfigError)) throw new Error('expected PluginConfigError')
+      expect(caught.code).toBe(expected.code)
+      expect(caught.key).toBe(expected.key)
+      expect(caught.params).toEqual(expected.params)
+      expect(caught.message).toMatch(expected.message)
+    }
+
+    await expectConfigError({ nope: 1 }, {
+      code: 'unknownKey',
+      key: 'nope',
+      params: { key: 'nope' },
+      message: /未声明/,
+    })
+    await expectConfigError({ footer: '超过十个字符的页脚文字' }, {
+      code: 'stringTooLong',
+      key: 'footer',
+      params: { key: 'footer', max: 10 },
+      message: /长度/,
+    })
+    await expectConfigError({ footer: 123 }, {
+      code: 'stringType',
+      key: 'footer',
+      params: { key: 'footer' },
+      message: /字符串/,
+    })
+    await expectConfigError({ ratio: 2 }, {
+      code: 'numberMax',
+      key: 'ratio',
+      params: { key: 'ratio', max: 1 },
+      message: /不能大于/,
+    })
+    await expectConfigError({ ratio: -1 }, {
+      code: 'numberMin',
+      key: 'ratio',
+      params: { key: 'ratio', min: 0 },
+      message: /不能小于/,
+    })
+    await expectConfigError({ ratio: '0.5' }, {
+      code: 'numberType',
+      key: 'ratio',
+      params: { key: 'ratio' },
+      message: /必须是数字/,
+    })
+    await expectConfigError({ loud: 'yes' }, {
+      code: 'booleanType',
+      key: 'loud',
+      params: { key: 'loud' },
+      message: /布尔/,
+    })
+    await expectConfigError({ mode: 'z' }, {
+      code: 'enumValue',
+      key: 'mode',
+      params: { key: 'mode' },
+      message: /可选值/,
+    })
+    const missing = await registry.setConfig('missing-plugin', { a: 1 }).catch((error: unknown) => error)
+    expect(missing).toBeInstanceOf(PluginConfigError)
+    if (missing instanceof PluginConfigError) {
+      expect(missing.code).toBe('unknownPlugin')
+      expect(missing.key).toBe('')
+      expect(missing.params).toEqual({ pluginId: 'missing-plugin' })
+      expect(missing.message).toMatch(/未知插件/)
+    }
     expect(registry.getConfig('demo-bundled').footer).toBe('短页脚')
+
+    const note2000 = 'x'.repeat(2000)
+    await registry.setConfig('demo-bundled', { note: note2000 })
+    expect(registry.getConfig('demo-bundled').note).toBe(note2000)
+    await expectConfigError({ note: 'x'.repeat(2001) }, {
+      code: 'stringTooLong',
+      key: 'note',
+      params: { key: 'note', max: 2000 },
+      message: /长度/,
+    })
+    expect(registry.getConfig('demo-bundled').note).toBe(note2000)
   })
 
   it('runs hooks in order, isolates handler errors, and skips disabled plugins', async () => {
@@ -215,12 +291,9 @@ describe('PluginRegistry — Tier A 内置代码插件', () => {
     await registry.setEnabled('demo-bundled', false)
     expect(registry.getSnapshot().plugins[0]?.status).toBe('disabled')
     expect(await registry.runHook('report:before-export', payload)).toEqual(payload)
-    expect(registry.resolveReportTemplates()).toEqual([])
-    expect(registry.resolveWidgets('dashboard')).toEqual([])
 
     await registry.setEnabled('demo-bundled', true)
     expect(registry.getSnapshot().plugins[0]?.status).toBe('active')
-    expect(registry.resolveReportTemplates()).toHaveLength(1)
   })
 
   it('bundled plugins cannot be uninstalled and have no pref until toggled', async () => {
@@ -271,17 +344,17 @@ describe('PluginRegistry — 安装上限与未知插件', () => {
       }),
     )
     expect(newer.ok).toBe(true)
-    expect(registry.resolveCommands().map((command) => command.contribution.id)).toEqual(['cmd-1'])
-    expect(registry.resolveCommand(contributionRef('ghost-pack', 'cmd-1'))?.title).toBe('命令一')
-    expect(registry.resolveCommand('plugin:ghost-pack:nope')).toBeUndefined()
-    expect(registry.resolveReportTemplate('plugin:ghost-pack:none')).toBeUndefined()
-    expect(registry.resolvePromptTemplate('plugin:ghost-pack:none')).toBeUndefined()
+    const ghost = registry.getSnapshot().plugins.find((plugin) => plugin.id === 'ghost-pack')
+    expect(ghost?.contributions.commands.map((command) => command.id)).toEqual(['cmd-1'])
+    expect(ghost?.contributions.commands[0]?.title).toBe('命令一')
   })
 
   it('rejects an invalid bundled manifest at hydrate time', async () => {
     const ports = memoryPorts()
+    const badManifest: PluginManifestInput = { id: 'dc-bad', name: 'Bad', version: '1.0.0', apiVersion: 1 }
     const bad: BundledPlugin = {
-      manifest: { id: 'dc-bad', name: 'Bad', version: '1.0.0', apiVersion: 1 },
+      manifest: badManifest,
+      plugin: definePlugin({ manifest: badManifest, apply() {} }),
     }
     const registry = new PluginRegistry({
       ports,
@@ -312,6 +385,19 @@ describe('PluginRegistry — 安装上限与未知插件', () => {
     await registry.hydrate()
     const first = registry.getSnapshot()
     expect(first.plugins[0]).toMatchObject({ id: 'broken-bundled', status: 'disabled', enabled: true })
+    expect(first.plugins[0]?.contributions).toEqual({
+      prompts: [],
+      commands: [],
+      reportTemplates: [],
+      panelWidgets: [],
+    })
+    expect(first.plugins[0]?.contributionCounts).toEqual({
+      prompts: 0,
+      commands: 0,
+      reportTemplates: 0,
+      panelWidgets: 0,
+      i18nKeys: 0,
+    })
     expect(first.problems).toHaveLength(1)
     expect(first.problems[0]).toMatchObject({
       pluginId: 'broken-bundled',

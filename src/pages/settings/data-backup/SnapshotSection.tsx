@@ -27,7 +27,7 @@ export function SnapshotSection({
 }: SnapshotSectionProps) {
   const t = useT()
   return (
-    <section aria-label={t('settings.dataBackup.snapshotHeading')} className="rounded-lg border border-hairline bg-surface-1 p-4">
+    <section aria-label={t('settings.dataBackup.snapshotHeading')} className="rounded-lg border border-hairline bg-surface-1 p-4 sm:p-5">
       <h3 className="text-eyebrow text-ink-muted">{t('settings.dataBackup.snapshotHeading')}</h3>
       <p className="mt-2 text-caption text-ink-faint">{t('settings.dataBackup.snapshotNote')}</p>
       <p className="mt-1 text-caption text-ink-faint">

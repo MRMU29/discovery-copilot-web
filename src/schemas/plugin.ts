@@ -381,6 +381,39 @@ export const pluginConfigValuesSchema = z.record(
 )
 export type PluginConfigValues = z.infer<typeof pluginConfigValuesSchema>
 
+/** Tier A 配置校验的独立错误码（不进入 PLUGIN_PROBLEM_CODES 契约）。 */
+export const PLUGIN_CONFIG_ERROR_CODES = [
+  'stringType',
+  'stringTooLong',
+  'numberType',
+  'numberMin',
+  'numberMax',
+  'booleanType',
+  'enumValue',
+  'unknownKey',
+  'unknownPlugin',
+] as const
+export type PluginConfigErrorCode = (typeof PLUGIN_CONFIG_ERROR_CODES)[number]
+export type PluginConfigErrorParams = Record<string, string | number>
+
+export class PluginConfigError extends Error {
+  readonly code: PluginConfigErrorCode
+  readonly key: string
+  readonly params: PluginConfigErrorParams
+
+  constructor(
+    code: PluginConfigErrorCode,
+    message: string,
+    opts: { key?: string; params?: PluginConfigErrorParams } = {},
+  ) {
+    super(message)
+    this.name = 'PluginConfigError'
+    this.code = code
+    this.key = opts.key ?? ''
+    this.params = opts.params ?? {}
+  }
+}
+
 // ---- 清单 ----
 
 export const pluginManifestSchema = z.strictObject({
@@ -460,6 +493,14 @@ export interface PluginContributionCounts {
   i18nKeys: number
 }
 
+/** 内核已合并的贡献（manifest 声明 + 内置代码注册），保留 `$key` 原文。 */
+export interface PluginContributions {
+  prompts: PluginPromptContribution[]
+  commands: PluginCommandContribution[]
+  reportTemplates: PluginReportTemplateContribution[]
+  panelWidgets: PluginWidgetContribution[]
+}
+
 export interface PluginRuntimeInfo {
   id: string
   version: string
@@ -478,6 +519,10 @@ export interface PluginRuntimeInfo {
   installedAt?: string
   updatedAt?: string
   contributionCounts: PluginContributionCounts
+  /** 插件声明的全部贡献（含停用/不兼容；用于插件页计数与历史标题查询）。 */
+  contributions: PluginContributions
+  /** 仅 `status === 'active'` 时携带贡献；UI 消费唯一入口，不再自行过滤 status。 */
+  activeContributions: PluginContributions
 }
 
 export interface PluginRegistrySnapshot {

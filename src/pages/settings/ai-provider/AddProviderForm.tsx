@@ -32,7 +32,7 @@ export function AddProviderForm({
 }: AddProviderFormProps) {
   const t = useT()
   return (
-    <form onSubmit={onSubmit} className="space-y-3 rounded-lg border border-hairline bg-surface-2 p-4">
+    <form onSubmit={onSubmit} className="space-y-3 rounded-lg border border-hairline bg-surface-2 p-4 sm:p-5">
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor="provider-label" className="text-caption text-ink-muted">

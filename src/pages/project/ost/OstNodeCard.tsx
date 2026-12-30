@@ -138,7 +138,7 @@ export function OstNodeCard({
         <button
           type="button"
           onClick={() => onEdit(node)}
-          className="min-h-7 rounded-btn px-1.5 text-caption text-ink-secondary hover:bg-surface-2 hover:text-ink"
+          className="min-h-9 rounded-btn px-1.5 text-caption text-ink-secondary hover:bg-surface-2 hover:text-ink"
         >
           {t('common.edit')}
         </button>
@@ -146,14 +146,14 @@ export function OstNodeCard({
           type="button"
           onClick={() => onCut(node.id)}
           aria-pressed={cutting}
-          className="min-h-7 rounded-btn px-1.5 text-caption text-ink-secondary hover:bg-surface-2 hover:text-ink"
+          className="min-h-9 rounded-btn px-1.5 text-caption text-ink-secondary hover:bg-surface-2 hover:text-ink"
         >
           {cutting ? t('ost.cutting') : t('ost.reparent')}
         </button>
         <button
           type="button"
           onClick={() => onDelete(node)}
-          className="ml-auto min-h-7 rounded-btn px-1.5 text-caption text-danger hover:bg-danger/10"
+          className="ml-auto min-h-9 rounded-btn px-1.5 text-caption text-danger hover:bg-danger/10"
         >
           {t('common.delete')}
         </button>

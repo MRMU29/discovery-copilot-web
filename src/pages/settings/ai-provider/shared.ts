@@ -7,7 +7,7 @@ export const KIND_LABEL_KEYS: Record<ProviderKind, string> = {
   gemini: 'settings.aiProvider.kindGemini',
 }
 
-export const cardClass = 'rounded-lg border border-hairline bg-surface-1 p-4'
+export const cardClass = 'rounded-lg border border-hairline bg-surface-1 p-4 sm:p-5'
 
 // 统一在 components/ui/field.ts；这里保留导出名，设置页的既有 import 不用改。
 export { inputClass } from '@/components/ui/field'

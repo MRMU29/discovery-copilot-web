@@ -2,18 +2,19 @@ import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { promptTemplateOptions } from '@/components/plugins/prompt-template-options'
 import { db, resetDb } from '@/db/db'
 import { pluginDataRepo, pluginInstallsRepo, pluginPrefsRepo } from '@/db/repositories'
 import {
+  PluginConfigError,
   pluginDataRowSchema,
   pluginInstallRowSchema,
   pluginPrefRowSchema,
+  type PromptTask,
 } from '@/schemas/plugin'
 import {
   installPluginPackage,
   reloadPlugins,
-  resolvePluginCommands,
-  resolvePluginPrompts,
   setPluginConfig,
   setPluginEnabled,
   uninstallPlugin,
@@ -23,6 +24,18 @@ import {
 import { buildDiagnosticReport } from '@/services/diagnostics'
 
 const EXAMPLE = readFileSync(resolve('examples/plugins/ux-research-pack.dcplugin'), 'utf8')
+
+function promptOptionsFor(pluginId: string, task: PromptTask) {
+  return promptTemplateOptions(getPluginSnapshot(), task, 'zh-Hans').filter(
+    (option) => option.pluginId === pluginId,
+  )
+}
+
+function activeCommandContributions() {
+  return getPluginSnapshot().plugins
+    .filter((plugin) => plugin.status === 'active')
+    .flatMap((plugin) => plugin.contributions.commands)
+}
 
 function exampleManifest(): Record<string, unknown> {
   return JSON.parse(EXAMPLE) as Record<string, unknown>
@@ -66,15 +79,22 @@ describe('插件注册表 + Dexie v6（services/plugins）', () => {
       panelWidgets: 0,
       i18nKeys: 5,
     })
-
-    const prompts = (await resolvePluginPrompts('design-experiments')).filter(
-      (prompt) => prompt.pluginId === 'ux-research-pack',
+    expect(plugin?.contributions.prompts.find((prompt) => prompt.id === 'cheapest-first')?.title).toBe(
+      '$prompt.cheapest.title',
     )
-    expect(prompts.map((prompt) => prompt.tplId)).toEqual(['cheapest-first'])
+    expect(plugin?.contributions.commands.map((command) => command.id).sort()).toEqual([
+      'copy-project-brief',
+      'open-report',
+    ])
+
+    const prompts = promptOptionsFor('ux-research-pack', 'design-experiments')
+    expect(prompts.map((prompt) => prompt.template.tplId)).toEqual(['cheapest-first'])
     expect(prompts[0]?.title).toBe('最便宜先验证')
     expect(prompts[0]?.pluginId).toBe('ux-research-pack')
-    const commands = await resolvePluginCommands()
-    expect(commands.map((command) => command.contribution.id).sort()).toEqual(['copy-project-brief', 'open-report'])
+    expect(activeCommandContributions().map((command) => command.id).sort()).toEqual([
+      'copy-project-brief',
+      'open-report',
+    ])
   })
 
   it('hydration from storage rebuilds the same state (persisted across reloads)', async () => {
@@ -83,9 +103,7 @@ describe('插件注册表 + Dexie v6（services/plugins）', () => {
     const plugin = getPluginSnapshot().plugins.find((item) => item.id === 'ux-research-pack')
     expect(plugin?.status).toBe('active')
     expect(plugin?.installedAt).toBeTruthy()
-    expect(
-      (await resolvePluginPrompts('generate-report')).filter((prompt) => prompt.pluginId === 'ux-research-pack'),
-    ).toHaveLength(1)
+    expect(promptOptionsFor('ux-research-pack', 'generate-report')).toHaveLength(1)
   })
 
   it('rejects same or lower version on upgrade and keeps the existing row intact', async () => {
@@ -136,15 +154,9 @@ describe('插件注册表 + Dexie v6（services/plugins）', () => {
     expect(row?.installedAt).toBe(installedAt)
     expect(row?.manifest.description).toBe('升级后的描述')
     expect(await pluginDataRepo.get('ux-research-pack', 'lastRun')).toBeTruthy()
-    const prompts = (await resolvePluginPrompts('identify-assumptions')).filter(
-      (prompt) => prompt.pluginId === 'ux-research-pack',
-    )
-    expect(prompts.map((prompt) => prompt.tplId)).toEqual(['new-prompt'])
-    expect(
-      (await resolvePluginPrompts('design-experiments')).filter(
-        (prompt) => prompt.pluginId === 'ux-research-pack',
-      ),
-    ).toEqual([])
+    const prompts = promptOptionsFor('ux-research-pack', 'identify-assumptions')
+    expect(prompts.map((prompt) => prompt.template.tplId)).toEqual(['new-prompt'])
+    expect(promptOptionsFor('ux-research-pack', 'design-experiments')).toEqual([])
   })
 
   it('corrupted / oversize / unsupported-config packages never write to storage', async () => {
@@ -183,17 +195,13 @@ describe('插件注册表 + Dexie v6（services/plugins）', () => {
     const plugin = getPluginSnapshot().plugins.find((item) => item.id === 'future-pack')
     expect(plugin?.status).toBe('incompatible')
     expect(plugin?.enabled).toBe(true)
-    expect(
-      (await resolvePluginPrompts('design-experiments')).filter((prompt) => prompt.pluginId === 'future-pack'),
-    ).toEqual([])
-    expect(await resolvePluginCommands()).toEqual([])
+    expect(promptOptionsFor('future-pack', 'design-experiments')).toEqual([])
+    expect(activeCommandContributions()).toEqual([])
 
     await setPluginEnabled('future-pack', false)
     expect(getPluginSnapshot().plugins.find((item) => item.id === 'future-pack')?.status).toBe('incompatible')
     await setPluginEnabled('future-pack', true)
-    expect(
-      (await resolvePluginPrompts('design-experiments')).filter((prompt) => prompt.pluginId === 'future-pack'),
-    ).toEqual([])
+    expect(promptOptionsFor('future-pack', 'design-experiments')).toEqual([])
   })
 
   it('enable/disable persists to plugin_prefs and hides / restores contributions immediately', async () => {
@@ -204,24 +212,27 @@ describe('插件注册表 + Dexie v6（services/plugins）', () => {
     expect(pref).toMatchObject({ pluginId: 'ux-research-pack', enabled: false })
     expect(pluginPrefRowSchema.safeParse(pref).success).toBe(true)
     expect(getPluginSnapshot().plugins.find((item) => item.id === 'ux-research-pack')?.status).toBe('disabled')
-    expect(
-      (await resolvePluginPrompts('design-experiments')).filter((prompt) => prompt.pluginId === 'ux-research-pack'),
-    ).toEqual([])
-    expect(await resolvePluginCommands()).toEqual([])
+    expect(promptOptionsFor('ux-research-pack', 'design-experiments')).toEqual([])
+    expect(activeCommandContributions()).toEqual([])
 
     // 重新水合后仍是停用
     await reloadPlugins()
     expect(getPluginSnapshot().plugins.find((item) => item.id === 'ux-research-pack')?.status).toBe('disabled')
 
     await setPluginEnabled('ux-research-pack', true)
-    expect(
-      (await resolvePluginPrompts('design-experiments')).filter((prompt) => prompt.pluginId === 'ux-research-pack'),
-    ).toHaveLength(1)
+    expect(promptOptionsFor('ux-research-pack', 'design-experiments')).toHaveLength(1)
   })
 
   it('rejects unknown config keys / invalid values for declarative packages', async () => {
     await installPluginPackage(EXAMPLE)
-    await expect(setPluginConfig('ux-research-pack', { footer: 'x' })).rejects.toThrow(/未声明配置项/)
+    const caught = await setPluginConfig('ux-research-pack', { footer: 'x' }).catch((error: unknown) => error)
+    expect(caught).toBeInstanceOf(PluginConfigError)
+    expect(String(caught instanceof Error ? caught.message : caught)).toMatch(/未声明配置项/)
+    expect(caught).toMatchObject({
+      code: 'unknownKey',
+      key: 'footer',
+      params: { key: 'footer' },
+    })
     expect(await pluginPrefsRepo.get('ux-research-pack')).toBeUndefined()
   })
 
@@ -242,9 +253,7 @@ describe('插件注册表 + Dexie v6（services/plugins）', () => {
     expect(await pluginPrefsRepo.all()).toHaveLength(0)
     expect(await db.plugin_data.count()).toBe(0)
     expect(getPluginSnapshot().plugins.filter((item) => item.tier === 'declarative')).toEqual([])
-    expect(
-      (await resolvePluginPrompts('design-experiments')).filter((prompt) => prompt.pluginId === 'ux-research-pack'),
-    ).toEqual([])
+    expect(promptOptionsFor('ux-research-pack', 'design-experiments')).toEqual([])
     expect(await uninstallPlugin('ux-research-pack')).toBe(false)
   })
 

@@ -2,7 +2,13 @@ import { useState } from 'react'
 import { getPluginConfig, setPluginConfig } from '@/services/plugins'
 import { useT } from '@/lib/i18n'
 import { resolvePluginText } from '@/plugins/text'
-import type { PluginConfigValues, PluginLocale, PluginRuntimeInfo } from '@/schemas/plugin'
+import {
+  PluginConfigError,
+  type PluginConfigErrorCode,
+  type PluginConfigValues,
+  type PluginLocale,
+  type PluginRuntimeInfo,
+} from '@/schemas/plugin'
 import { Button } from '@/components/ui/Button'
 import { inputClass } from '@/components/ui/field'
 
@@ -14,6 +20,18 @@ interface PluginConfigFormProps {
 }
 
 type DraftValues = Record<string, string | boolean>
+
+const CONFIG_ERROR_KEYS: Record<PluginConfigErrorCode, string> = {
+  stringType: 'plugins.config.error.stringType',
+  stringTooLong: 'plugins.config.error.stringTooLong',
+  numberType: 'plugins.config.error.numberType',
+  numberMin: 'plugins.config.error.numberMin',
+  numberMax: 'plugins.config.error.numberMax',
+  booleanType: 'plugins.config.error.booleanType',
+  enumValue: 'plugins.config.error.enumValue',
+  unknownKey: 'plugins.config.error.unknownKey',
+  unknownPlugin: 'plugins.config.error.unknownPlugin',
+}
 
 function initialDraft(plugin: PluginRuntimeInfo, values: PluginConfigValues): DraftValues {
   const draft: DraftValues = {}
@@ -27,9 +45,9 @@ function initialDraft(plugin: PluginRuntimeInfo, values: PluginConfigValues): Dr
 
 /**
  * Tier A 插件配置表单：按 `manifest.configSchema` 的四类字段（string / number /
- * boolean / enum）渲染，label/description/枚举选项都支持 `$key` 词条；保存时做
- * 基础类型/范围校验并调用 `setPluginConfig`（写 `plugin_prefs.config`，runtime 以新
- * 配置指纹重放 apply）。
+ * boolean / enum）渲染，label/description/枚举选项都支持 `$key` 词条；保存时只把
+ * 草稿转换为配置值并调用 `setPluginConfig`，校验统一由插件内核负责（写
+ * `plugin_prefs.config`，runtime 以新配置指纹重放 apply）。
  */
 export function PluginConfigForm({ plugin, locale, disabled, onSaved }: PluginConfigFormProps) {
   const t = useT()
@@ -57,27 +75,8 @@ export function PluginConfigForm({ plugin, locale, disabled, onSaved }: PluginCo
       if (field.type === 'boolean') {
         values[key] = raw === true
       } else if (field.type === 'number') {
-        const parsed = Number(raw)
-        if (raw === '' || !Number.isFinite(parsed)) {
-          setError(`${key}: 请输入有效数字`)
-          return
-        }
-        if (field.min !== undefined && parsed < field.min) {
-          setError(`${key}: 不能小于 ${field.min}`)
-          return
-        }
-        if (field.max !== undefined && parsed > field.max) {
-          setError(`${key}: 不能大于 ${field.max}`)
-          return
-        }
-        values[key] = parsed
-      } else if (field.type === 'string') {
-        const text = String(raw ?? '')
-        if (field.maxLength !== undefined && text.length > field.maxLength) {
-          setError(`${key}: 不能超过 ${field.maxLength} 个字符`)
-          return
-        }
-        values[key] = text
+        const text = String(raw ?? '').trim()
+        values[key] = text === '' ? '' : Number(text)
       } else {
         values[key] = String(raw ?? '')
       }
@@ -90,7 +89,11 @@ export function PluginConfigForm({ plugin, locale, disabled, onSaved }: PluginCo
       setNotice(t('plugins.config.saved'))
       onSaved?.()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      if (err instanceof PluginConfigError) {
+        setError(t(CONFIG_ERROR_KEYS[err.code], err.params))
+      } else {
+        setError(err instanceof Error ? err.message : String(err))
+      }
     } finally {
       setSaving(false)
     }

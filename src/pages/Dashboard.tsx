@@ -1,7 +1,6 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useDashboardSummary, usePendingSummary } from '@/app/hooks/useProjects'
-import { usePortfolioPulse } from '@/app/hooks/usePortfolioPulse'
+import { useDashboardReadings } from '@/app/hooks/useDashboardReadings'
 import { useStorageQuota } from '@/app/hooks/useStorageQuota'
 import {
   createProject,
@@ -24,9 +23,6 @@ import { PluginWidgets } from '@/components/plugins/PluginWidgets'
 import { usePointerGlow } from '@/lib/pointer-glow'
 import type { Project } from '@/schemas/entities'
 import { inputClass } from '@/components/ui/field'
-
-/** Nudge when the only copy has not been exported for this long. */
-const BACKUP_REMINDER_DAYS = 30
 
 function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
@@ -137,10 +133,7 @@ export default function Dashboard() {
   const [query, setQuery] = useState('')
   const descRef = useRef<HTMLTextAreaElement>(null)
 
-  const data = useDashboardSummary()
-  // 跨项目待办（v0.2.5）：与项目内「下一步」同一套判定，只是在所有项目上跑一遍。
-  const pending = usePendingSummary()
-  const pulse = usePortfolioPulse()
+  const data = useDashboardReadings()
 
   async function handleCreate(event: React.FormEvent) {
     event.preventDefault()
@@ -248,7 +241,10 @@ export default function Dashboard() {
 
   if (data === undefined) return <PageSkeleton />
 
-  const totalProjects = data.active.length + data.archived.length
+  // 跨项目待办（v0.2.5）：与项目内「下一步」同一套判定，只是在所有项目上跑一遍。
+  // Both arrive after the core readings; blocks stay hidden while progressive loading.
+  const pending = data.pending
+  const pulse = data.pulse
   const q = query.trim().toLowerCase()
   const visibleActive = q
     ? data.active.filter(
@@ -256,9 +252,7 @@ export default function Dashboard() {
           p.name.toLowerCase().includes(q) || (p.description ?? '').toLowerCase().includes(q),
       )
     : data.active
-  const showBackupReminder =
-    totalProjects > 0 &&
-    (data.backupAgeDays === null || data.backupAgeDays >= BACKUP_REMINDER_DAYS)
+  const showBackupReminder = data.backupReminder
 
   return (
     <div className="space-y-8 sm:space-y-10">
@@ -268,7 +262,7 @@ export default function Dashboard() {
       </header>
 
       {quota?.low && (
-        <div role="status" className="rounded-lg border border-warning/30 bg-tint-yellow px-5 py-3 text-body-sm text-ink">
+        <div role="status" className="rounded-lg border border-warning/30 bg-warning/10 px-5 py-3 text-body-sm text-ink">
           {t('dashboard.quotaLow', {
             used: quota.usage != null ? formatBytes(quota.usage) : t('settings.dataBackup.unknown'),
             quota: quota.quota != null ? formatBytes(quota.quota) : t('settings.dataBackup.unknown'),
@@ -280,13 +274,13 @@ export default function Dashboard() {
         aria-labelledby="create-project-heading"
         className="overflow-hidden rounded-lg border border-hairline bg-surface-1 shadow-card"
       >
-        <div className="border-b border-hairline px-4 py-3.5 sm:px-6 sm:py-4">
+        <div className="border-b border-hairline px-4 py-4 sm:px-5">
           <h2 id="create-project-heading" className="text-subhead text-ink">
             {t('dashboard.formLabel')}
           </h2>
         </div>
 
-        <form onSubmit={handleCreate} className="space-y-5 p-4 sm:p-6">
+        <form onSubmit={handleCreate} className="space-y-5 p-4 sm:p-5">
           <div>
             <div className="mb-1.5 flex items-baseline justify-between gap-3">
               <label htmlFor="new-project-name" className="text-body-sm font-semibold text-ink-secondary">
@@ -315,7 +309,7 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={applyDescriptionTemplate}
-                  className="shrink-0 text-caption text-accent-ink underline-offset-2 hover:underline"
+                  className="inline-flex min-h-11 shrink-0 items-center text-caption text-accent-ink underline-offset-2 hover:underline"
                 >
                   {t('dashboard.descTemplate')}
                 </button>
@@ -355,7 +349,7 @@ export default function Dashboard() {
           className="overflow-hidden rounded-lg border border-hairline bg-surface-1 shadow-card"
         >
           {/* 同「下一步」面板：标题与列表靠间距分组，不再加一条表头分隔线。 */}
-          <div className="px-4 pb-1 pt-4 sm:px-6 sm:pb-1.5">
+          <div className="px-4 pb-1 pt-4 sm:px-5 sm:pb-1.5">
             <h2 id="pending-heading" className="text-subhead text-ink">
               {t('dashboard.pendingHeading')}
             </h2>
@@ -364,7 +358,7 @@ export default function Dashboard() {
             {pending.top.map(({ project, action }) => (
               <li
                 key={action.assumption.id}
-                className="flex flex-col gap-2 px-4 py-3 transition-colors hover:bg-surface-2/60 sm:flex-row sm:items-center sm:gap-4 sm:px-6"
+                className="flex flex-col gap-2 px-4 py-3 transition-colors hover:bg-surface-2/60 sm:flex-row sm:items-center sm:gap-4 sm:px-5"
               >
                 <div className="min-w-0 flex-1">
                   <p className="text-caption text-ink-faint">{project.name}</p>
@@ -418,7 +412,7 @@ export default function Dashboard() {
       {showBackupReminder && (
         <section
           aria-label={t('dashboard.backupHeading')}
-          className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-surface-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-surface-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5"
         >
           <p className="text-body-sm text-ink-secondary">
             {data.backupAgeDays === null
@@ -472,7 +466,7 @@ export default function Dashboard() {
       )}
 
       {data.archived.length > 0 && (
-        <details className="rounded-lg border border-hairline bg-surface-1 px-4 py-3">
+        <details className="rounded-lg border border-hairline bg-surface-1 px-4 py-3 sm:px-5">
           <summary className="min-h-11 cursor-pointer text-eyebrow text-ink-muted">
             {t('dashboard.archivedHeading', { count: data.archived.length })}
           </summary>
@@ -481,7 +475,7 @@ export default function Dashboard() {
             {data.archived.map((p) => (
               <li
                 key={p.id}
-                className="flex flex-col items-start gap-2 rounded-lg border border-hairline bg-surface-2/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col items-start gap-2 rounded-lg border border-hairline bg-surface-2/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5"
               >
                 <Link to={projectPath(p.id)} className="min-w-0 flex-1 text-body-sm text-ink-secondary hover:text-ink">
                   {p.name}
@@ -509,7 +503,7 @@ export default function Dashboard() {
             {data.deleted.map((p) => (
               <li
                 key={p.id}
-                className="flex flex-col items-start gap-2 rounded-lg border border-hairline bg-surface-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col items-start gap-2 rounded-lg border border-hairline bg-surface-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5"
               >
                 <span className="min-w-0 flex-1 text-body-sm text-ink-secondary">
                   {p.name}

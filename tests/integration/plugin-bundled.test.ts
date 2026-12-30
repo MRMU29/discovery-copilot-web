@@ -1,20 +1,71 @@
+// @vitest-environment jsdom
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { resetDb } from '@/db/db'
-import { buildReportTemplateContent } from '@/components/plugins/report-template-options'
-import { setLocale } from '@/lib/i18n'
+import { buildReportTemplateContent, reportTemplateOptions } from '@/components/plugins/report-template-options'
+import { promptTemplateOptions } from '@/components/plugins/prompt-template-options'
+import { resolveWidgetsForSlot } from '@/components/plugins/widget-options'
+import type { PromptTask } from '@/schemas/plugin'
+import type { Report } from '@/schemas/entities'
 import {
   getPluginConfig,
   getPluginSnapshot,
   reloadPlugins,
-  resolvePluginPrompts,
-  resolvePluginReportTemplate,
-  resolvePluginReportTemplates,
-  resolvePluginWidgets,
   runPluginHook,
   setPluginConfig,
   setPluginEnabled,
 } from '@/services/plugins'
+import {
+  exportReportText,
+  productionReportTextExportAdapters,
+  type ReportTextExportTokens,
+} from '@/services/report-export'
+
+const pluginExportReport: Report = {
+  id: 'report-1',
+  projectId: 'project-1',
+  title: '报告',
+  content: '# 标题\n正文',
+  generatedAt: '2026-10-04T08:00:00.000Z',
+  generatedSections: [],
+  createdAt: '2026-10-04T08:00:00.000Z',
+  updatedAt: '2026-10-04T08:00:00.000Z',
+}
+
+const pluginExportTokens: ReportTextExportTokens = {
+  redact: { email: '[EMAIL]', phone: '[PHONE]', url: '[URL]' },
+  tocHeading: '目录',
+  unnamedProject: '未命名项目',
+}
+
+async function exportWithPlugins(format: 'html' | 'md' | 'json') {
+  const downloads: { filename: string; content: string; mime: string }[] = []
+  await exportReportText(
+    {
+      report: pluginExportReport,
+      projectName: '自动对账助手',
+      format,
+      switches: { watermark: false, redact: false, toc: false },
+      tokens: pluginExportTokens,
+    },
+    {
+      ...productionReportTextExportAdapters,
+      loadLogo: async () => null,
+      download: (filename, content, mime) => {
+        downloads.push({ filename, content, mime })
+      },
+    },
+  )
+  const download = downloads[0]
+  if (!download) throw new Error('text export did not download')
+  return download
+}
+
+function markdownBody(content: string): string {
+  const marker = '\n\n---\n\n'
+  const index = content.indexOf(marker)
+  return index >= 0 ? content.slice(index + marker.length) : content
+}
 
 beforeEach(async () => {
   await resetDb()
@@ -41,52 +92,54 @@ describe('内置 Tier A 试点（P5）', () => {
     expect(plugins[4]?.contributionCounts.prompts).toBe(5)
   })
 
-  it('report:before-export：HTML/Markdown 追加页脚，JSON 不受影响；可配置；停用后无残留监听', async () => {
-    const base = { content: '# 标题\n正文', title: '报告' }
-    const md = await runPluginHook('report:before-export', { ...base, format: 'md' })
-    expect(md.content).toBe('# 标题\n正文\n\n---\n\n由 Discovery Copilot 导出 · 本地优先\n')
-    const html = await runPluginHook('report:before-export', { ...base, format: 'html' })
-    expect(html.content).toContain('由 Discovery Copilot 导出 · 本地优先')
-    const json = await runPluginHook('report:before-export', { ...base, format: 'json' })
-    expect(json.content).toBe(base.content)
+  it('report:before-export 经 exportReportText：HTML/Markdown 追加页脚，JSON 不受影响；可配置；停用后无残留监听', async () => {
+    const md = await exportWithPlugins('md')
+    expect(markdownBody(md.content)).toBe('# 标题\n正文\n\n---\n\n由 Discovery Copilot 导出 · 本地优先\n')
+    const html = await exportWithPlugins('html')
+    expect(html.content).toContain('由 Discovery Copilot 导出 · 本地优先</p>')
+    const json = await exportWithPlugins('json')
+    expect((JSON.parse(json.content) as { report: { content: string } }).report.content).toBe(
+      pluginExportReport.content,
+    )
 
     await setPluginConfig('export-watermark', { footerText: '内部资料 · 请勿外传' })
     expect(await getPluginConfig('export-watermark')).toEqual({ footerText: '内部资料 · 请勿外传' })
-    const custom = await runPluginHook('report:before-export', { ...base, format: 'md' })
+    const custom = await exportWithPlugins('md')
     expect(custom.content).toContain('内部资料 · 请勿外传')
     expect(custom.content).not.toContain('本地优先')
 
     await setPluginConfig('export-watermark', { footerText: '' })
-    const empty = await runPluginHook('report:before-export', { ...base, format: 'md' })
-    expect(empty.content).toBe(base.content)
+    const empty = await exportWithPlugins('md')
+    expect(markdownBody(empty.content)).toBe('# 标题\n正文\n')
+    expect(empty.content).not.toContain('本地优先')
 
     await setPluginConfig('export-watermark', { footerText: 'X' })
     await setPluginEnabled('export-watermark', false)
-    const disabled = await runPluginHook('report:before-export', { ...base, format: 'md' })
-    expect(disabled.content).toBe(base.content)
-    expect(disabled).toEqual({ ...base, format: 'md' })
-
+    const disabled = await exportWithPlugins('md')
+    expect(markdownBody(disabled.content)).toBe('# 标题\n正文\n')
+    expect(disabled.content).toBe(empty.content)
     await reloadPlugins()
     expect(getPluginSnapshot().plugins.find((p) => p.id === 'export-watermark')?.status).toBe('disabled')
 
     await setPluginEnabled('export-watermark', true)
-    const enabled = await runPluginHook('report:before-export', { ...base, format: 'md' })
-    expect(enabled.content.endsWith('X\n')).toBe(true)
+    const enabled = await exportWithPlugins('md')
+    expect(markdownBody(enabled.content).endsWith('X\n')).toBe(true)
   })
 
   it('每次 hydrae 重复启停不累积监听：一次调用只追加一次页脚', async () => {
     await reloadPlugins()
     await reloadPlugins()
-    const out = await runPluginHook('report:before-export', { content: 'A', title: 'T', format: 'md' })
+    const out = await exportWithPlugins('md')
     expect(out.content.match(/本地优先/g)).toHaveLength(1)
   })
 
-  it('evidence-coverage-widget：project.overview 槽位出现，停用后消失', async () => {
-    const widgets = await resolvePluginWidgets('project.overview')
+  it('evidence-coverage-widget：project.overview 槽位对 UI 可见，停用后消失', async () => {
+    await reloadPlugins()
+    const widgets = resolveWidgetsForSlot(getPluginSnapshot(), 'project.overview', 'zh-Hans')
     expect(widgets.map((w) => w.ref)).toEqual(['plugin:evidence-coverage-widget:evidence-coverage'])
     expect(widgets[0]?.title).toBe('证据覆盖率')
     await setPluginEnabled('evidence-coverage-widget', false)
-    expect(await resolvePluginWidgets('project.overview')).toEqual([])
+    expect(resolveWidgetsForSlot(getPluginSnapshot(), 'project.overview', 'zh-Hans')).toEqual([])
   })
 
   it('writing-style-rules：默认启用但空配置零影响；规则前置且不改 task/options；清空/停用恢复原样', async () => {
@@ -129,36 +182,36 @@ describe('内置 Tier A 试点（P5）', () => {
 
   it('report-template-pack：3 个模板、zh-Hans/en 标题与小节、骨架 4–5 个 ##、停用后消失', async () => {
     await reloadPlugins()
-    const templates = (await resolvePluginReportTemplates()).filter((tpl) =>
+    const zhTemplates = reportTemplateOptions(getPluginSnapshot(), 'zh-Hans').filter((tpl) =>
       tpl.ref.startsWith('plugin:report-template-pack:'),
     )
-    expect(templates.map((tpl) => tpl.ref)).toEqual([
+    expect(zhTemplates.map((tpl) => tpl.ref)).toEqual([
       'plugin:report-template-pack:decision-review',
       'plugin:report-template-pack:experiment-retro',
       'plugin:report-template-pack:one-page-brief',
     ])
-    expect(templates.map((tpl) => tpl.title)).toEqual(['决策评审', '实验复盘', '一页纸摘要'])
-    expect(templates[0]?.sections.map((section) => section.heading)).toEqual([
+    expect(zhTemplates.map((tpl) => tpl.title)).toEqual(['决策评审', '实验复盘', '一页纸摘要'])
+    expect(zhTemplates[0]?.sections.map((section) => section.heading)).toEqual([
       '背景与决策问题',
       '备选方案与取舍',
       '证据与假设状态',
       '决策结论',
       '复审条件',
     ])
-    expect(templates[1]?.sections.map((section) => section.heading)).toEqual([
+    expect(zhTemplates[1]?.sections.map((section) => section.heading)).toEqual([
       '实验目标与假设',
       '方法与样本',
       '结果与证据强度',
       '与预期偏差',
       '下一步决策',
     ])
-    expect(templates[2]?.sections.map((section) => section.heading)).toEqual([
+    expect(zhTemplates[2]?.sections.map((section) => section.heading)).toEqual([
       '一句话结论',
       '关键证据',
       '仍然未知',
       '建议下一步',
     ])
-    for (const tpl of templates) {
+    for (const tpl of zhTemplates) {
       expect(tpl.sections.length).toBeGreaterThanOrEqual(4)
       expect(tpl.sections.length).toBeLessThanOrEqual(5)
       const skeleton = buildReportTemplateContent({ sections: tpl.sections })
@@ -169,90 +222,84 @@ describe('内置 Tier A 试点（P5）', () => {
       }
     }
 
-    try {
-      await setLocale('en')
-      const en = (await resolvePluginReportTemplates()).filter((tpl) =>
-        tpl.ref.startsWith('plugin:report-template-pack:'),
-      )
-      expect(en.map((tpl) => tpl.title)).toEqual(['Decision review', 'Experiment retro', 'One-page brief'])
-      expect(en[0]?.sections[0]?.heading).toBe('Background and decision question')
-      expect(en[2]?.sections.map((section) => section.heading)).toEqual([
-        'One-line conclusion',
-        'Key evidence',
-        'Still unknown',
-        'Recommended next step',
-      ])
-    } finally {
-      await setLocale('zh-Hans')
-    }
+    const en = reportTemplateOptions(getPluginSnapshot(), 'en').filter((tpl) =>
+      tpl.ref.startsWith('plugin:report-template-pack:'),
+    )
+    expect(en.map((tpl) => tpl.title)).toEqual(['Decision review', 'Experiment retro', 'One-page brief'])
+    expect(en[0]?.sections[0]?.heading).toBe('Background and decision question')
+    expect(en[2]?.sections.map((section) => section.heading)).toEqual([
+      'One-line conclusion',
+      'Key evidence',
+      'Still unknown',
+      'Recommended next step',
+    ])
 
-    expect(await resolvePluginReportTemplate('plugin:report-template-pack:decision-review')).toMatchObject({
+    expect(zhTemplates.find((tpl) => tpl.ref === 'plugin:report-template-pack:decision-review')).toMatchObject({
       title: '决策评审',
     })
 
     await setPluginEnabled('report-template-pack', false)
-    expect(
-      (await resolvePluginReportTemplates()).filter((tpl) => tpl.ref.includes('report-template-pack')),
-    ).toEqual([])
-    expect(await resolvePluginReportTemplate('plugin:report-template-pack:decision-review')).toBeUndefined()
+    const disabledTemplates = reportTemplateOptions(getPluginSnapshot(), 'zh-Hans').filter((tpl) =>
+      tpl.ref.includes('report-template-pack'),
+    )
+    expect(disabledTemplates).toEqual([])
 
     await setPluginEnabled('report-template-pack', true)
     expect(
-      (await resolvePluginReportTemplates()).filter((tpl) => tpl.ref.includes('report-template-pack')),
+      reportTemplateOptions(getPluginSnapshot(), 'zh-Hans').filter((tpl) =>
+        tpl.ref.includes('report-template-pack'),
+      ),
     ).toHaveLength(3)
   })
 
   it('evidence-first-prompts：5 个模板映射 4 个任务，zh-Hans/en 标题可切换，停用后全部消失', async () => {
     await reloadPlugins()
-    const byTask = async (task: string) =>
-      (await resolvePluginPrompts(task as never)).filter((p) => p.pluginId === 'evidence-first-prompts')
+    const byTask = (task: PromptTask, locale: 'zh-Hans' | 'en' = 'zh-Hans') =>
+      promptTemplateOptions(getPluginSnapshot(), task, locale).filter(
+        (prompt) => prompt.pluginId === 'evidence-first-prompts',
+      )
 
-    try {
-      expect((await byTask('identify-assumptions')).map((p) => p.tplId)).toEqual([
-        'red-team',
-        'behavioral-signals',
-      ])
-      expect((await byTask('design-experiments')).map((p) => p.tplId)).toEqual(['cheapest-evidence'])
-      expect((await byTask('generate-report')).map((p) => p.tplId)).toEqual(['evidence-ledger'])
-      expect((await byTask('summarize-source')).map((p) => p.tplId)).toEqual(['quote-grounded'])
+    expect(byTask('identify-assumptions').map((p) => p.template.tplId)).toEqual([
+      'red-team',
+      'behavioral-signals',
+    ])
+    expect(byTask('design-experiments').map((p) => p.template.tplId)).toEqual(['cheapest-evidence'])
+    expect(byTask('generate-report').map((p) => p.template.tplId)).toEqual(['evidence-ledger'])
+    expect(byTask('summarize-source').map((p) => p.template.tplId)).toEqual(['quote-grounded'])
 
-      const all = [
-        ...(await byTask('identify-assumptions')),
-        ...(await byTask('design-experiments')),
-        ...(await byTask('generate-report')),
-        ...(await byTask('summarize-source')),
-      ]
-      expect(all).toHaveLength(5)
-      for (const prompt of all) {
-        expect(prompt.version).toBe('1.0.0')
-        expect(prompt.instruction).toContain('{{language}}')
-        expect(prompt.instruction).toContain('{{tone}}')
-        expect(prompt.instruction).toContain('{{detail}}')
-        expect(prompt.instruction).not.toMatch(/\{\{(?!language\}\}|tone\}\}|detail\}\})/)
-      }
-      expect((await byTask('identify-assumptions')).map((p) => p.title)).toEqual(['反方审查', '行为信号导向'])
-      expect((await byTask('design-experiments'))[0]?.title).toBe('最低成本证据实验')
-      expect((await byTask('generate-report'))[0]?.title).toBe('证据台账式报告')
-      expect((await byTask('summarize-source'))[0]?.title).toBe('逐字引用摘要')
-
-      await setLocale('en')
-      expect((await byTask('identify-assumptions')).map((p) => p.title)).toEqual([
-        'Red-team review',
-        'Behavioral signals',
-      ])
-      expect((await byTask('design-experiments'))[0]?.title).toBe('Cheapest evidence experiment')
-      expect((await byTask('generate-report'))[0]?.title).toBe('Evidence-ledger report')
-      expect((await byTask('summarize-source'))[0]?.title).toBe('Quote-grounded summary')
-    } finally {
-      await setLocale('zh-Hans')
+    const all = [
+      ...byTask('identify-assumptions'),
+      ...byTask('design-experiments'),
+      ...byTask('generate-report'),
+      ...byTask('summarize-source'),
+    ]
+    expect(all).toHaveLength(5)
+    for (const prompt of all) {
+      expect(prompt.template.version).toBe('1.0.0')
+      expect(prompt.instruction).toContain('{{language}}')
+      expect(prompt.instruction).toContain('{{tone}}')
+      expect(prompt.instruction).toContain('{{detail}}')
+      expect(prompt.instruction).not.toMatch(/\{\{(?!language\}\}|tone\}\}|detail\}\})/)
     }
+    expect(byTask('identify-assumptions').map((p) => p.title)).toEqual(['反方审查', '行为信号导向'])
+    expect(byTask('design-experiments')[0]?.title).toBe('最低成本证据实验')
+    expect(byTask('generate-report')[0]?.title).toBe('证据台账式报告')
+    expect(byTask('summarize-source')[0]?.title).toBe('逐字引用摘要')
+
+    expect(byTask('identify-assumptions', 'en').map((p) => p.title)).toEqual([
+      'Red-team review',
+      'Behavioral signals',
+    ])
+    expect(byTask('design-experiments', 'en')[0]?.title).toBe('Cheapest evidence experiment')
+    expect(byTask('generate-report', 'en')[0]?.title).toBe('Evidence-ledger report')
+    expect(byTask('summarize-source', 'en')[0]?.title).toBe('Quote-grounded summary')
 
     await setPluginEnabled('evidence-first-prompts', false)
-    for (const task of ['identify-assumptions', 'design-experiments', 'generate-report', 'summarize-source']) {
-      expect(await byTask(task)).toEqual([])
+    for (const task of ['identify-assumptions', 'design-experiments', 'generate-report', 'summarize-source'] as const) {
+      expect(byTask(task)).toEqual([])
     }
 
     await setPluginEnabled('evidence-first-prompts', true)
-    expect(await byTask('design-experiments')).toHaveLength(1)
+    expect(byTask('design-experiments')).toHaveLength(1)
   })
 })

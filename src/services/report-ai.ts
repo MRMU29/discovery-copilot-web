@@ -7,6 +7,7 @@ import { runAiWithLedger, type AiRunEstimate } from '@/services/ai-gateway'
 import type { AIProvider, GenerateJSONResult } from '@/ai/types'
 import { assumptionsRepo, decisionsRepo, experimentsRepo, ostRepo, projectsRepo } from '@/db/repositories'
 import { getBaseDictionary } from '@/lib/i18n'
+import { deriveSections } from '@/lib/report-review'
 import { nowIso } from '@/lib/clock'
 import { DomainError } from '@/lib/errors'
 import type { OstNode } from '@/schemas/entities'
@@ -37,12 +38,6 @@ export const reportResultSchema = z.union([reportDraftSchema, z.object({ report:
 )
 
 export type ReportDraft = z.infer<typeof reportDraftSchema>
-
-/** generatedSections ground truth = the ## headings actually present in content. */
-export function deriveSections(content: string): string[] {
-  const headings = [...content.matchAll(/^##\s+(.+?)\s*$/gm)].map((m) => m[1]!.trim())
-  return [...new Set(headings)].filter((s) => s.length > 0 && s.length <= 60).slice(0, 12)
-}
 
 const CONTEXT_MIN_CHARS = 20
 

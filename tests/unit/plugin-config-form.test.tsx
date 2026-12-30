@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PluginRuntimeInfo } from '@/schemas/plugin'
+import { PluginConfigError, type PluginRuntimeInfo } from '@/schemas/plugin'
 
 const getPluginConfig = vi.hoisted(() => vi.fn())
 const setPluginConfig = vi.hoisted(() => vi.fn(async () => {}))
@@ -23,6 +23,7 @@ const plugin = {
   status: 'active',
   integrity: 'builtin',
   contributionCounts: { prompts: 0, commands: 0, reportTemplates: 0, panelWidgets: 0, i18nKeys: 0 },
+  contributions: { prompts: [], commands: [], reportTemplates: [], panelWidgets: [] },
   manifest: {
     id: 'cfg-demo',
     name: '配置演示',
@@ -87,16 +88,51 @@ describe('PluginConfigForm（P5）', () => {
     expect(onSaved).toHaveBeenCalledTimes(1)
   })
 
-  it('数字越界/非法时阻止保存并显示错误；服务抛错时展示错误', async () => {
-    render(<PluginConfigForm plugin={plugin} locale="zh-Hans" />)
+  it('数字越界时把值交给内核并以结构化错误展示文案；非结构化异常保留原始消息', async () => {
+    const onSaved = vi.fn()
+    render(<PluginConfigForm plugin={plugin} locale="zh-Hans" onSaved={onSaved} />)
     fireEvent.change(screen.getByLabelText('阈值'), { target: { value: '99' } })
+    setPluginConfig.mockRejectedValueOnce(
+      new PluginConfigError('numberMax', '插件 cfg-demo 配置项 threshold 不能大于 10', {
+        key: 'threshold',
+        params: { key: 'threshold', max: 10 },
+      }),
+    )
     fireEvent.click(screen.getByRole('button', { name: '保存配置' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('不能大于 10')
-    expect(setPluginConfig).not.toHaveBeenCalled()
+    expect(await screen.findByRole('alert')).toHaveTextContent('threshold：不能大于 10')
+    expect(setPluginConfig).toHaveBeenCalledWith('cfg-demo', {
+      footer: '旧值',
+      threshold: 99,
+      enabledFlag: false,
+      mode: 'a',
+    })
+    expect(screen.queryByText('配置已保存')).not.toBeInTheDocument()
+    expect(onSaved).not.toHaveBeenCalled()
 
+    setPluginConfig.mockClear()
     fireEvent.change(screen.getByLabelText('阈值'), { target: { value: '3' } })
     setPluginConfig.mockRejectedValueOnce(new Error('后端拒绝'))
     fireEvent.click(screen.getByRole('button', { name: '保存配置' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('后端拒绝')
+    expect(onSaved).not.toHaveBeenCalled()
+  })
+
+  it('空数字输入不转换成 0，原样交给内核判错', async () => {
+    render(<PluginConfigForm plugin={plugin} locale="zh-Hans" />)
+    fireEvent.change(screen.getByLabelText('阈值'), { target: { value: '' } })
+    setPluginConfig.mockRejectedValueOnce(
+      new PluginConfigError('numberType', '插件 cfg-demo 配置项 threshold 必须是数字', {
+        key: 'threshold',
+        params: { key: 'threshold' },
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: '保存配置' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('threshold：请输入有效数字')
+    expect(setPluginConfig).toHaveBeenCalledWith('cfg-demo', {
+      footer: '旧值',
+      threshold: '',
+      enabledFlag: false,
+      mode: 'a',
+    })
   })
 })

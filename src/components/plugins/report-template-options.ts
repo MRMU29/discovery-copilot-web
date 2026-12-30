@@ -5,17 +5,16 @@ import type {
   ResolvedReportTemplate,
 } from '@/schemas/plugin'
 
-/** 从快照解析生效的报告模板（仅 active 插件）。 */
+/** 从快照解析生效的报告模板（快照的 activeContributions 已过滤启用状态）。 */
 export function reportTemplateOptions(
   snapshot: PluginRegistrySnapshot,
   locale: PluginLocale,
 ): ResolvedReportTemplate[] {
   const out: ResolvedReportTemplate[] = []
   for (const plugin of snapshot.plugins) {
-    if (plugin.status !== 'active') continue
     const dict = plugin.manifest.contributes.i18n
     const pluginName = resolvePluginText(plugin.id, plugin.name, dict, locale)
-    for (const template of plugin.manifest.contributes.reportTemplates ?? []) {
+    for (const template of plugin.activeContributions.reportTemplates) {
       out.push({
         ref: `plugin:${plugin.id}:${template.id}`,
         pluginId: plugin.id,

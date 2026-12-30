@@ -53,7 +53,7 @@ export function UsagePanel({ rows, projects, monthUsage, monthlyBudgetUsd }: Usa
       </p>
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <section className="rounded-lg border border-hairline p-3">
+        <section className="rounded-lg border border-hairline p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-caption text-ink-muted">{t('settings.aiProvider.usage30dHeading')}</p>
             <Button variant="ghost" onClick={handleExportCsv}>
@@ -92,7 +92,7 @@ export function UsagePanel({ rows, projects, monthUsage, monthlyBudgetUsd }: Usa
           <p className="mt-1 text-caption text-ink-faint">{t('settings.aiProvider.usage30dNote')}</p>
         </section>
 
-        <section className="rounded-lg border border-hairline p-3">
+        <section className="rounded-lg border border-hairline p-4 sm:p-5">
           <p className="text-caption text-ink-muted">{t('settings.aiProvider.usageTaskHeading')}</p>
           <ul className="mt-2 space-y-1 text-caption text-ink-secondary">
             {tasks.map((task) => (
@@ -152,7 +152,7 @@ export function UsagePanel({ rows, projects, monthUsage, monthlyBudgetUsd }: Usa
         </table>
       </div>
 
-      <details className="rounded-lg border border-hairline bg-surface-2 p-3">
+      <details className="rounded-lg border border-hairline bg-surface-2 p-4">
         <summary className="cursor-pointer text-caption text-ink-secondary">
           {t('settings.aiProvider.usageDetails', { count: details.length })}
         </summary>

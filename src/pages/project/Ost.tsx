@@ -174,7 +174,7 @@ export default function Ost({ projectId }: { projectId: string }) {
                 type="button"
                 aria-pressed={view === v}
                 onClick={() => setView(v)}
-                className={`min-h-9 rounded-btn px-3 text-caption ${
+                className={`min-h-11 rounded-btn px-3 text-caption md:min-h-9 ${
                   view === v ? 'bg-accent text-white' : 'text-ink-secondary hover:text-ink'
                 }`}
               >
@@ -234,7 +234,7 @@ export default function Ost({ projectId }: { projectId: string }) {
                     else next.delete('sort')
                     setSearchParams(next, { replace: true })
                   }}
-                  className={`min-h-9 rounded-btn px-3 text-caption ${
+                  className={`min-h-11 rounded-btn px-3 text-caption md:min-h-9 ${
                     sort === mode ? 'bg-accent text-white' : 'text-ink-secondary hover:text-ink'
                   }`}
                 >
@@ -282,7 +282,7 @@ export default function Ost({ projectId }: { projectId: string }) {
                           const node = nodes.find((n) => n.id === row.id)
                           if (node) openEdit(node)
                         }}
-                        className="min-h-7 rounded-btn px-1.5 text-caption text-accent-ink hover:text-accent-ink-hover"
+                        className="min-h-11 rounded-btn px-1.5 text-caption text-accent-ink hover:text-accent-ink-hover md:min-h-7"
                       >
                         {t('common.edit')}
                       </button>

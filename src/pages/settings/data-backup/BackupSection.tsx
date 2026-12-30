@@ -29,7 +29,7 @@ export function BackupSection({
 }: BackupSectionProps) {
   const t = useT()
   return (
-    <section aria-label={t('settings.dataBackup.backupHeading')} className="rounded-lg border border-hairline bg-surface-1 p-4">
+    <section aria-label={t('settings.dataBackup.backupHeading')} className="rounded-lg border border-hairline bg-surface-1 p-4 sm:p-5">
       <h3 className="text-eyebrow text-ink-muted">{t('settings.dataBackup.backupHeading')}</h3>
       <p className="mt-2 text-caption text-ink-faint">{t('settings.dataBackup.backupNote')}</p>
 

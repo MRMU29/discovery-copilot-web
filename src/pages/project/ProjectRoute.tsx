@@ -71,12 +71,12 @@ export default function ProjectRoute() {
   const Section = SECTION_COMPONENTS[active]
 
   return (
-    <div className="pb-24 md:pb-8">
+    <div className="pb-[calc(7rem+env(safe-area-inset-bottom,0px))] md:pb-8">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <Link
             to="/"
-            className="flex min-h-11 shrink-0 items-center rounded-btn px-2 text-body-sm text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-btn px-2 text-body-sm text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink"
             aria-label={t('shell.backToProjects')}
           >
             ←
@@ -112,13 +112,13 @@ export default function ProjectRoute() {
         aria-label={t('nav.sections')}
         className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-surface-1 shadow-pop md:hidden"
       >
-        <div className="mx-auto grid max-w-6xl grid-cols-6 pb-[max(env(safe-area-inset-bottom),0.375rem)] pt-1">
+        <div className="mx-auto grid max-w-6xl grid-cols-3 pb-[max(env(safe-area-inset-bottom),0.375rem)] pt-1 sm:grid-cols-6">
           {PROJECT_SECTIONS.map((s) => (
             <NavLink
               key={s}
               to={projectPath(projectId, s)}
               className={({ isActive }) =>
-                `flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-center text-caption leading-tight ${
+                `flex min-h-11 min-w-0 items-center justify-center px-2 py-1.5 text-center text-caption leading-tight ${
                   isActive ? 'font-semibold text-accent-ink' : 'text-ink-muted'
                 }`
               }

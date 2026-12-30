@@ -13,7 +13,7 @@
  * 不取决于类名书写顺序，那种「抵消」是不可靠的。
  */
 export const inputBare =
-  'w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none'
+  'min-h-11 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 py-2 text-body text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none md:min-h-10'
 
 /** 文本输入：占满一行、40px 高，跟标签的 mt-1 配套。 */
 export const inputClass = `${inputBare} mt-1`
@@ -28,7 +28,7 @@ export const textareaMonoClass =
 
 /** 内联下拉：筛选条、节点表单里一行放好几个的那种，36px 高、小字。 */
 export const selectInlineClass =
-  'min-h-9 rounded-btn border border-hairline-strong bg-surface-1 px-2 text-caption text-ink focus:border-accent-focus focus:outline-none'
+  'min-h-11 rounded-btn border border-hairline-strong bg-surface-1 px-2 text-caption text-ink focus:border-accent-focus focus:outline-none md:min-h-9'
 
 /** 块级下拉：独占一行，与 inputClass 同高。需要上间距时用 `${selectBlockClass} mt-1`。 */
 export const selectBlockClass =

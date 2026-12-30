@@ -33,7 +33,7 @@ export function HealthSection({
 }: HealthSectionProps) {
   const t = useT()
   return (
-    <section aria-label={t('settings.dataBackup.healthHeading')} className="rounded-lg border border-hairline bg-surface-1 p-4">
+    <section aria-label={t('settings.dataBackup.healthHeading')} className="rounded-lg border border-hairline bg-surface-1 p-4 sm:p-5">
       <h3 className="text-eyebrow text-ink-muted">{t('settings.dataBackup.healthHeading')}</h3>
       <p className="mt-2 text-caption text-ink-faint">{t('settings.dataBackup.healthDesc')}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">

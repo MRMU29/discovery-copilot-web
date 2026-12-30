@@ -269,46 +269,6 @@ describe('PluginRuntime Tier A 运行时（P5）', () => {
     expect(errors.some((e) => e.id === 'bad-repeat' && e.context === 'apply')).toBe(true)
   })
 
-  it('事件总线：emit 监听异常隔离、waterfall 跨 active 插件顺序执行且异常隔离', async () => {
-    const { runtime, errors } = setup()
-    const pluginA = definePlugin({
-      manifest: manifest('plugin-a', { capabilities: ['ui.widget'] }),
-      apply(ctx) {
-        ctx.on('report:before-export', (payload) => ({ ...payload, content: `${payload.content}|A` }))
-      },
-    })
-    const pluginB = definePlugin({
-      manifest: manifest('plugin-b'),
-      apply(ctx) {
-        ctx.on('report:before-export', () => {
-          throw new Error('handler boom')
-        })
-      },
-    })
-    const pluginC = definePlugin({
-      manifest: manifest('plugin-c', { capabilities: ['ui.widget'] }),
-      apply(ctx) {
-        ctx.on('report:before-export', (payload) => ({ ...payload, content: `${payload.content}|C` }))
-      },
-    })
-    runtime.sync([pluginA, pluginB, pluginC])
-    const out = await runtime.waterfall('report:before-export', { content: 'base', title: 'T' })
-    expect(out.content).toBe('base|A|C')
-    expect(errors.some((e) => e.context.includes('waterfall'))).toBe(true)
-
-    const received: unknown[] = []
-    runtime.onEvent('plugin:changed', () => {
-      throw new Error('listener boom')
-    })
-    const off = runtime.onEvent('plugin:changed', (payload) => received.push(payload))
-    runtime.emit('plugin:changed', { id: 'x' })
-    expect(received).toEqual([{ id: 'x' }])
-    expect(errors.some((e) => e.context.includes('emit'))).toBe(true)
-    off()
-    runtime.emit('plugin:changed', { id: 'y' })
-    expect(received).toHaveLength(1)
-  })
-
   it('minAppVersion 不满足 / 不在 defs 中的旧插件：不 apply 或清理残留', () => {
     const { runtime, hooks, sink } = setup()
     const plugin = definePlugin({

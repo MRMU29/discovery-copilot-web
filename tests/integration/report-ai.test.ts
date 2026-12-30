@@ -9,13 +9,7 @@ import { createAssumption } from '@/services/assumptions'
 import { createExperiment } from '@/services/experiments'
 import { createOstNode } from '@/services/ost'
 import { createProject } from '@/services/projects'
-import {
-  applyReportDraft,
-  buildReportContext,
-  deriveSections,
-  generateReport,
-  reportResultSchema,
-} from '@/services/report-ai'
+import { applyReportDraft, buildReportContext, generateReport, reportResultSchema } from '@/services/report-ai'
 import { updateSettings } from '@/services/settings'
 
 beforeEach(async () => {
@@ -125,13 +119,6 @@ describe('reportResultSchema', () => {
       reportResultSchema.safeParse({ ...validDraft, sections: Array.from({ length: 13 }, (_, i) => `节${i}`) })
         .success,
     ).toBe(false)
-  })
-})
-
-describe('deriveSections', () => {
-  it('extracts unique ## headings in order and ignores deeper levels', () => {
-    expect(deriveSections(validDraft.content)).toEqual(['背景', '假设优先级', '结论与下一步'])
-    expect(deriveSections('## A\n## A\n### B\n## ')).toEqual(['A'])
   })
 })
 

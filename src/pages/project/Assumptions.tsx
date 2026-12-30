@@ -191,7 +191,7 @@ export default function Assumptions({ projectId }: { projectId: string }) {
         />
       ) : (
         <>
-          <section aria-label="Priority Matrix" className="rounded-lg border border-hairline bg-surface-1 p-4">
+          <section aria-label="Priority Matrix" className="rounded-lg border border-hairline bg-surface-1 p-4 sm:p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-subhead text-ink">{t('assumptions.matrixHeading')}</h2>
               <div className="flex rounded-btn border border-hairline-strong p-0.5" role="group" aria-label={t('assumptions.viewToggle')}>
@@ -199,7 +199,7 @@ export default function Assumptions({ projectId }: { projectId: string }) {
                   type="button"
                   aria-pressed={view === 'matrix'}
                   onClick={() => setView('matrix')}
-                  className={`min-h-9 rounded-btn px-3 text-caption transition-[color,background-color,transform] active:scale-[0.97] ${
+                  className={`min-h-11 rounded-btn px-3 text-caption transition-[color,background-color,transform] active:scale-[0.97] md:min-h-9 ${
                     view === 'matrix' ? 'bg-accent text-white' : 'text-ink-secondary hover:text-ink'
                   }`}
                 >
@@ -209,7 +209,7 @@ export default function Assumptions({ projectId }: { projectId: string }) {
                   type="button"
                   aria-pressed={view === 'table'}
                   onClick={() => setView('table')}
-                  className={`min-h-9 rounded-btn px-3 text-caption transition-[color,background-color,transform] active:scale-[0.97] ${
+                  className={`min-h-11 rounded-btn px-3 text-caption transition-[color,background-color,transform] active:scale-[0.97] md:min-h-9 ${
                     view === 'table' ? 'bg-accent text-white' : 'text-ink-secondary hover:text-ink'
                   }`}
                 >
@@ -226,14 +226,14 @@ export default function Assumptions({ projectId }: { projectId: string }) {
 
           <section aria-label={t('assumptions.listAria')} className="space-y-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <label className="flex min-w-48 flex-1 items-center gap-2">
+              <label className="flex min-w-0 flex-1 items-center gap-2 sm:min-w-48">
                 <span className="sr-only">{t('assumptions.filter.searchAria')}</span>
                 <input
                   type="search"
                   value={filter.query}
                   onChange={(e) => setFilter((cur) => ({ ...cur, query: e.target.value }))}
                   placeholder={t('assumptions.filter.searchPlaceholder')}
-                  className="min-h-10 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 text-body-sm text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none"
+                  className="min-h-11 w-full rounded-btn border border-hairline-strong bg-surface-1 px-3 text-body-sm text-ink placeholder:text-ink-faint focus:border-accent-focus focus:outline-none md:min-h-10"
                 />
               </label>
               <label className="flex items-center gap-2 text-caption text-ink-muted">
@@ -241,7 +241,7 @@ export default function Assumptions({ projectId }: { projectId: string }) {
                 <select
                   value={filter.status}
                   onChange={(e) => setFilter((cur) => ({ ...cur, status: e.target.value as StatusFilter }))}
-                  className="min-h-10 rounded-btn border border-hairline-strong bg-surface-1 px-2 text-caption text-ink focus:border-accent-focus focus:outline-none"
+                  className="min-h-11 rounded-btn border border-hairline-strong bg-surface-1 px-2 text-caption text-ink focus:border-accent-focus focus:outline-none md:min-h-10"
                 >
                   {(['all', 'unverified', 'verified', 'invalidated'] as StatusFilter[]).map((value) => (
                     <option key={value} value={value}>
@@ -254,7 +254,7 @@ export default function Assumptions({ projectId }: { projectId: string }) {
                 <button
                   type="button"
                   onClick={() => setFilter(EMPTY_FILTER)}
-                  className="min-h-10 rounded-btn px-2 text-caption text-accent-ink hover:bg-accent-soft"
+                  className="min-h-11 rounded-btn px-2 text-caption text-accent-ink hover:bg-accent-soft md:min-h-10"
                 >
                   {t('assumptions.filter.clear')}
                 </button>
@@ -278,7 +278,7 @@ export default function Assumptions({ projectId }: { projectId: string }) {
                         return { ...cur, types: next }
                       })
                     }
-                    className={`min-h-9 rounded-full border px-2.5 text-caption transition-colors ${
+                    className={`min-h-11 rounded-full border px-2.5 text-caption transition-colors md:min-h-9 ${
                       on
                         ? 'border-accent-ink bg-accent text-white'
                         : 'border-hairline-strong bg-surface-1 text-ink-secondary hover:text-ink'
@@ -296,7 +296,7 @@ export default function Assumptions({ projectId }: { projectId: string }) {
               </p>
             )}
 
-            <label className="flex items-center gap-2 text-caption text-ink-muted">
+            <label className="flex min-h-11 items-center gap-2 text-caption text-ink-muted">
               <input
                 type="checkbox"
                 checked={showArchived}
@@ -332,7 +332,7 @@ export default function Assumptions({ projectId }: { projectId: string }) {
             <details
               ref={graveyardRef}
               id="graveyard"
-              className="scroll-mt-6 rounded-lg border border-hairline bg-surface-1 px-4 py-3"
+              className="scroll-mt-6 rounded-lg border border-hairline bg-surface-1 px-4 py-3 sm:px-5"
             >
               <summary className="min-h-11 cursor-pointer text-eyebrow text-ink-muted">
                 {t('graveyard.heading', { count: invalidated.length })}
@@ -358,7 +358,7 @@ export default function Assumptions({ projectId }: { projectId: string }) {
                           type="button"
                           onClick={() => void handleRestore(a.id)}
                           aria-label={t('graveyard.restoreAria', { statement: a.statement.slice(0, 30) })}
-                          className="min-h-8 shrink-0 rounded-btn px-2 text-caption text-accent-ink hover:bg-accent-soft"
+                          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-btn px-2 text-caption text-accent-ink hover:bg-accent-soft md:min-h-8"
                         >
                           {t('graveyard.restore')}
                         </button>

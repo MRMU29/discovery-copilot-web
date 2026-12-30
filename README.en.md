@@ -6,7 +6,7 @@
 
 An account-free, local-first (IndexedDB), BYOK product discovery workspace that migrates across devices via `.dcopilot` files.
 
-[![Version](https://img.shields.io/badge/version-v0.2.9-2b4ea8?style=for-the-badge)](./package.json)
+[![Version](https://img.shields.io/badge/version-v0.3.0-2b4ea8?style=for-the-badge)](./package.json)
 [![License](https://img.shields.io/badge/license-MIT-227b70?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22%2B-43853d?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-12-227b70?style=for-the-badge&logo=pnpm&logoColor=white)](https://pnpm.io/)
@@ -83,7 +83,7 @@ React 18 + TypeScript + Vite · Tailwind CSS 4 (single-source design tokens in `
 pnpm install
 pnpm dev              # dev server (add --host to test from a phone)
 pnpm build            # type check + production build
-pnpm test             # full Vitest suite (116 files / 777 tests)
+pnpm test             # full Vitest suite (120 files / 802 tests)
 pnpm test:coverage    # coverage gate (schemas/db/ai/plugins >= 80%, services included, overall >= 70%)
 pnpm test:stress      # 20 MB import stress probe (excluded by default: slow, load-sensitive)
 pnpm test:e2e         # 11 Playwright smoke flows: project / assumption / ruled-out list / backup / rename+archive / decision / self-check / command palette / project package / review copy + plugin import & disable (local Edge)
@@ -194,7 +194,7 @@ On the GitHub side: `.github/dependabot.yml` (weekly npm / GitHub Actions checks
 
 ## Tests
 
-Unit + integration + component tests (Vitest; currently 116 files / 777 tests; fake-indexeddb covers IndexedDB transactions and migrations, `@testing-library/react` covers Dialog / FieldHint / command palette focus and state); dedicated tests for all six import scenarios (valid / invalid / corrupted / legacy / conflict / rollback). Coverage gate: `schemas`/`db`/`ai`/`plugins` lines >= 80%, with `services` counted (overall >= 70%, currently ~92%).
+Unit + integration + component tests (Vitest; currently 120 files / 802 tests; fake-indexeddb covers IndexedDB transactions and migrations, `@testing-library/react` covers Dialog / FieldHint / command palette focus and state); dedicated tests for all six import scenarios (valid / invalid / corrupted / legacy / conflict / rollback). Coverage gate: `schemas`/`db`/`ai`/`plugins` lines >= 80%, with `services` counted (overall >= 70%, currently ~92%).
 
 Three layers:
 

@@ -59,7 +59,7 @@ export function PromptTemplatePicker({ task, idPrefix, value, onChange, disabled
             {t('plugins.promptTemplate.details')}
           </summary>
           {selected.description && <p className="mt-1 text-ink-secondary">{selected.description}</p>}
-          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-ink-secondary">
+          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-caption text-ink-secondary">
             {selected.instruction}
           </pre>
         </details>

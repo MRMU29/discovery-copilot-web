@@ -292,7 +292,7 @@ export function OstCanvas({
             userAdjusted.current = true
             setZoom((z) => clampZoom(z - 0.1))
           }}
-          className="flex size-9 items-center justify-center rounded-btn text-body text-ink-secondary hover:bg-surface-2 hover:text-ink"
+          className="flex size-11 items-center justify-center rounded-btn text-body text-ink-secondary hover:bg-surface-2 hover:text-ink md:size-9"
         >
           −
         </button>
@@ -304,7 +304,7 @@ export function OstCanvas({
             userAdjusted.current = true
             setZoom((z) => clampZoom(z + 0.1))
           }}
-          className="flex size-9 items-center justify-center rounded-btn text-body text-ink-secondary hover:bg-surface-2 hover:text-ink"
+          className="flex size-11 items-center justify-center rounded-btn text-body text-ink-secondary hover:bg-surface-2 hover:text-ink md:size-9"
         >
           ＋
         </button>
@@ -314,7 +314,7 @@ export function OstCanvas({
             userAdjusted.current = false
             fit()
           }}
-          className="min-h-9 rounded-btn px-2 text-caption text-ink-secondary hover:bg-surface-2 hover:text-ink"
+          className="min-h-11 rounded-btn px-2 text-caption text-ink-secondary hover:bg-surface-2 hover:text-ink md:min-h-9"
         >
           {t('ost.fit')}
         </button>
@@ -324,7 +324,7 @@ export function OstCanvas({
             userAdjusted.current = true
             setZoom(1)
           }}
-          className="min-h-9 rounded-btn px-2 text-caption text-ink-faint hover:text-ink"
+          className="min-h-11 rounded-btn px-2 text-caption text-ink-faint hover:text-ink md:min-h-9"
         >
           {t('ost.reset')}
         </button>

@@ -16,7 +16,7 @@ export interface QuotaSectionProps {
 export function QuotaSection({ quota, persist, onRequestPersist }: QuotaSectionProps) {
   const t = useT()
   return (
-    <section aria-label={t('settings.dataBackup.quotaHeading')} className="rounded-lg border border-hairline bg-surface-1 p-4">
+    <section aria-label={t('settings.dataBackup.quotaHeading')} className="rounded-lg border border-hairline bg-surface-1 p-4 sm:p-5">
       <h3 className="text-eyebrow text-ink-muted">{t('settings.dataBackup.quotaHeading')}</h3>
       <p className="mt-2 text-body text-ink">
         {t('settings.dataBackup.quotaUsage', {

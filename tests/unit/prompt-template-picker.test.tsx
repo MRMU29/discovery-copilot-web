@@ -24,6 +24,18 @@ const snapshot = {
       integrity: 'builtin',
       manifest: evidenceFirstPromptsPlugin.manifest,
       contributionCounts: { prompts: 5, commands: 0, reportTemplates: 0, panelWidgets: 0, i18nKeys: 10 },
+      contributions: {
+        prompts: evidenceFirstPromptsPlugin.manifest.contributes?.prompts ?? [],
+        commands: [],
+        reportTemplates: [],
+        panelWidgets: [],
+      },
+      activeContributions: {
+        prompts: evidenceFirstPromptsPlugin.manifest.contributes?.prompts ?? [],
+        commands: [],
+        reportTemplates: [],
+        panelWidgets: [],
+      },
     },
   ],
 } as unknown as PluginRegistrySnapshot

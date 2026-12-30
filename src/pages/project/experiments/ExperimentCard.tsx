@@ -124,12 +124,12 @@ export function ExperimentCard({
           </span>
         )}
         {pendingResult && (
-          <span className="rounded-full border border-warning/40 bg-tint-yellow px-2 py-0.5 text-caption text-ink">
+          <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-caption text-ink">
             {t('experiments.board.pendingResult')}
           </span>
         )}
         {staleDays !== null && (
-          <span className="rounded-full border border-warning/40 bg-tint-yellow px-2 py-0.5 text-caption text-ink">
+          <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-caption text-ink">
             {t('experiments.staleBadge', { days: staleDays })}
           </span>
         )}
@@ -163,7 +163,7 @@ export function ExperimentCard({
 
       {/* 方法与预演分支折进 details：需要时展开，不需要时把版面让给其他卡。 */}
       <details className="mt-2">
-        <summary className="min-h-8 cursor-pointer text-caption text-ink-faint hover:text-ink-secondary">
+        <summary className="min-h-11 cursor-pointer text-caption text-ink-faint hover:text-ink-secondary md:min-h-8">
           {t('experiment.moreDetail')}
         </summary>
         <dl className="mt-1 space-y-1 text-caption text-ink-muted">
@@ -203,7 +203,7 @@ export function ExperimentCard({
             value={experiment.status}
             onChange={(e) => void handleStatus(e.target.value as ExperimentStatus)}
             aria-label={t('experiment.statusLabel')}
-            className="min-h-9 rounded-btn border border-hairline-strong bg-surface-2 px-2 text-caption text-ink focus:border-accent-focus focus:outline-none"
+            className="min-h-11 rounded-btn border border-hairline-strong bg-surface-2 px-2 text-caption text-ink focus:border-accent-focus focus:outline-none md:min-h-9"
           >
             {STATUS_OPTIONS.map(([value, meta]) => (
               <option key={value} value={value}>

@@ -12,7 +12,7 @@ export interface DangerSectionProps {
 export function DangerSection({ notice, error, clearing, onClear }: DangerSectionProps) {
   const t = useT()
   return (
-    <section aria-label={t('settings.dataBackup.dangerHeading')} className="rounded-lg border border-danger/40 bg-surface-1 p-4">
+    <section aria-label={t('settings.dataBackup.dangerHeading')} className="rounded-lg border border-danger/40 bg-surface-1 p-4 sm:p-5">
       <h3 className="text-eyebrow text-danger">{t('settings.dataBackup.dangerHeading')}</h3>
       <p className="mt-2 text-body-sm text-ink-secondary">{t('settings.dataBackup.dangerDesc')}</p>
       {notice && (

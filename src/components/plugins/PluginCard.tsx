@@ -44,7 +44,7 @@ export function PluginCard({ plugin, locale, busy, onToggle, onUninstall, onExpo
       ? 'bg-accent-soft text-accent-ink'
       : plugin.status === 'disabled'
         ? 'bg-surface-2 text-ink-muted'
-        : 'bg-tint-orange text-danger'
+        : 'bg-danger/5 text-danger'
 
   return (
     <article
@@ -60,7 +60,7 @@ export function PluginCard({ plugin, locale, busy, onToggle, onUninstall, onExpo
               {plugin.tier === 'builtin' ? t('plugins.tierBuiltin') : t('plugins.tierDeclarative')}
             </span>
           </div>
-          <p className="font-mono text-[11px] text-ink-faint">{plugin.id}</p>
+          <p className="font-mono text-caption text-ink-faint">{plugin.id}</p>
         </div>
         <span className={`rounded-full px-2.5 py-1 text-caption font-semibold ${statusClass}`}>
           {statusLabel}
@@ -98,7 +98,7 @@ export function PluginCard({ plugin, locale, busy, onToggle, onUninstall, onExpo
           {plugin.manifest.capabilities.map((capability) => (
             <code
               key={capability}
-              className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-ink-secondary"
+              className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-caption text-ink-secondary"
             >
               {capability}
             </code>

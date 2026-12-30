@@ -23,7 +23,7 @@ function WidgetBody({ widget, scope }: { widget: ResolvedWidget; scope: PluginMe
   return (
     <article
       aria-label={widget.title}
-      className="space-y-2 rounded-lg border border-hairline bg-surface-1 p-4 shadow-card"
+      className="space-y-2 rounded-lg border border-hairline bg-surface-1 p-4 shadow-card sm:p-5"
     >
       <header>
         <h3 className="text-subhead text-ink">{widget.title}</h3>

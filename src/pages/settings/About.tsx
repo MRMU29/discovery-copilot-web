@@ -72,9 +72,9 @@ export default function About() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <h2 className="text-headline text-ink">{t('settings.about.title')}</h2>
-      <div className="rounded-lg border border-hairline bg-surface-1 p-6">
+      <div className="rounded-lg border border-hairline bg-surface-1 p-4 sm:p-5">
         <p className="text-card-title text-ink">Discovery Copilot</p>
         <p className="mt-1 text-body-sm text-ink-muted">{t('settings.about.versionLine', { version: __APP_VERSION__ })}</p>
         <dl className="mt-4 space-y-1 text-body-sm text-ink-secondary">
@@ -89,7 +89,7 @@ export default function About() {
         </dl>
       </div>
 
-      <section aria-label={t('settings.about.onboardingTitle')} className="rounded-lg border border-hairline bg-surface-1 p-6">
+      <section aria-label={t('settings.about.onboardingTitle')} className="rounded-lg border border-hairline bg-surface-1 p-4 sm:p-5">
         <p className="text-card-title text-ink">{t('settings.about.onboardingTitle')}</p>
         <p className="mt-1 text-body-sm text-ink-muted">{t('settings.about.onboardingDesc')}</p>
         <Button className="mt-3" variant="secondary" onClick={() => void handleReplayOnboarding()} disabled={resetting}>
@@ -102,7 +102,7 @@ export default function About() {
         )}
       </section>
 
-      <section aria-label={t('settings.about.diagnosticsTitle')} className="rounded-lg border border-hairline bg-surface-1 p-6">
+      <section aria-label={t('settings.about.diagnosticsTitle')} className="rounded-lg border border-hairline bg-surface-1 p-4 sm:p-5">
         <p className="text-card-title text-ink">{t('settings.about.diagnosticsTitle')}</p>
         <p className="mt-1 text-body-sm text-ink-muted">{t('settings.about.diagnosticsDesc')}</p>
         <Button className="mt-3" variant="secondary" onClick={() => void handlePreviewDiagnostics()} disabled={diagBusy}>
@@ -110,7 +110,7 @@ export default function About() {
         </Button>
       </section>
 
-      <section aria-label={t('settings.about.docsTitle')} className="rounded-lg border border-hairline bg-surface-1 p-6">
+      <section aria-label={t('settings.about.docsTitle')} className="rounded-lg border border-hairline bg-surface-1 p-4 sm:p-5">
         <p className="text-card-title text-ink">{t('settings.about.docsTitle')}</p>
         <ul className="mt-3 divide-y divide-hairline">
           {DOC_LINKS.map(({ to, titleKey, descKey }) => (
@@ -141,7 +141,7 @@ export default function About() {
         </p>
       </section>
 
-      <section aria-label={t('settings.about.resetTitle')} className="rounded-lg border border-danger/40 bg-surface-1 p-6">
+      <section aria-label={t('settings.about.resetTitle')} className="rounded-lg border border-danger/40 bg-surface-1 p-4 sm:p-5">
         <p className="text-card-title text-danger">{t('settings.about.resetTitle')}</p>
         <p className="mt-1 text-body-sm text-ink-secondary">{t('settings.about.resetDesc')}</p>
         <Button className="mt-3" variant="danger" onClick={() => void handleResetApp()} disabled={wiping}>

@@ -20,7 +20,7 @@ export function promptTemplateRef(pluginId: string, tplId: string): string {
   return `plugin:${pluginId}:${tplId}`
 }
 
-/** 从插件快照中取出某 task 的所有生效模板（只读 active 插件）。 */
+/** 从插件快照中取出某 task 的所有生效模板（快照的 activeContributions 已过滤启用状态）。 */
 export function promptTemplateOptions(
   snapshot: PluginRegistrySnapshot,
   task: PromptTask,
@@ -28,10 +28,9 @@ export function promptTemplateOptions(
 ): PromptTemplateOption[] {
   const out: PromptTemplateOption[] = []
   for (const plugin of snapshot.plugins) {
-    if (plugin.status !== 'active') continue
     const dict = plugin.manifest.contributes.i18n
     const pluginName = resolvePluginText(plugin.id, plugin.name, dict, locale)
-    for (const prompt of plugin.manifest.contributes.prompts ?? []) {
+    for (const prompt of plugin.activeContributions.prompts) {
       if (prompt.task !== task) continue
       const title = resolvePluginText(plugin.id, prompt.title, dict, locale)
       const description = resolvePluginText(plugin.id, prompt.description, dict, locale)
@@ -68,7 +67,7 @@ export function resolvePluginPromptTitle(
   const [, pluginId, tplId] = match
   const plugin = snapshot.plugins.find((item) => item.id === pluginId)
   if (!plugin) return null
-  const prompt = (plugin.manifest.contributes.prompts ?? []).find((item) => item.id === tplId)
+  const prompt = plugin.contributions.prompts.find((item) => item.id === tplId)
   if (!prompt) return null
   return resolvePluginText(pluginId, prompt.title, plugin.manifest.contributes.i18n, locale)
 }

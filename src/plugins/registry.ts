@@ -1,29 +1,23 @@
 import {
   PLUGIN_LIMITS,
-  type PluginCommandContribution,
+  PluginConfigError,
   type PluginConfigField,
   type PluginConfigValues,
   type PluginContributionCounts,
+  type PluginContributions,
   type PluginInstallRow,
   type PluginLocale,
   type PluginManifest,
   type PluginPrefRow,
   type PluginProblem,
-  type PluginPromptContribution,
-  type PluginPromptTemplate,
   type PluginRegistrySnapshot,
-  type PluginReportTemplateContribution,
   type PluginRuntimeInfo,
   type PluginRuntimeStatus,
   type PluginTier,
-  type PluginWidgetContribution,
-  type PromptTask,
-  type ResolvedPluginCommand,
   type ResolvedReportTemplate,
   type ResolvedWidget,
-  type WidgetSlot,
 } from '@/schemas/plugin'
-import { createPluginHost, type BundledPlugin, type PluginHost, type PluginHostSink } from '@/plugins/host'
+import type { BundledPlugin } from '@/plugins/host'
 import {
   PluginRuntime,
   type DefinedPlugin,
@@ -39,7 +33,7 @@ import {
 } from '@/plugins/hooks'
 import type { PluginStorePort } from '@/plugins/ports'
 import { satisfiesMinApp } from '@/plugins/semver'
-import { canonicalJson, resolvePluginText } from '@/plugins/text'
+import { canonicalJson } from '@/plugins/text'
 import { buildProblem, validatePluginPackage, type ValidatePluginResult } from '@/plugins/validate'
 
 export type {
@@ -48,7 +42,6 @@ export type {
   PluginRuntimeInfo,
   PluginRuntimeStatus,
   PluginTier,
-  ResolvedPluginCommand,
   ResolvedReportTemplate,
   ResolvedWidget,
 }
@@ -61,18 +54,11 @@ export interface PluginRegistryDeps {
   onError?: (pluginId: string, context: string, error: unknown) => void
 }
 
-interface Contributions {
-  prompts: PluginPromptContribution[]
-  commands: PluginCommandContribution[]
-  reportTemplates: PluginReportTemplateContribution[]
-  panelWidgets: PluginWidgetContribution[]
-}
+type Contributions = PluginContributions
 
 interface ActiveEntry {
   manifest: PluginManifest
   tier: PluginTier
-  rank: number
-  contributions: Contributions
 }
 
 function emptyContributions(): Contributions {
@@ -96,16 +82,6 @@ function mergeContributions(base: Contributions, extra: Contributions): Contribu
     reportTemplates: [...base.reportTemplates, ...extra.reportTemplates],
     panelWidgets: [...base.panelWidgets, ...extra.panelWidgets],
   }
-}
-
-export function contributionRef(pluginId: string, itemId: string): string {
-  return `plugin:${pluginId}:${itemId}`
-}
-
-export function parseContributionRef(ref: string): { pluginId: string; itemId: string } | null {
-  const parts = ref.split(':')
-  if (parts.length !== 3 || parts[0] !== 'plugin' || !parts[1] || !parts[2]) return null
-  return { pluginId: parts[1], itemId: parts[2] }
 }
 
 function stripBom(text: string): string {
@@ -149,28 +125,54 @@ function validateConfigValue(
 ): string | number | boolean {
   switch (field.type) {
     case 'string':
-      if (typeof value !== 'string') throw new Error(`插件 ${pluginId} 配置项 ${key} 必须是字符串`)
+      if (typeof value !== 'string') {
+        throw new PluginConfigError('stringType', `插件 ${pluginId} 配置项 ${key} 必须是字符串`, {
+          key,
+          params: { key },
+        })
+      }
       if (value.length > (field.maxLength ?? 2000)) {
-        throw new Error(`插件 ${pluginId} 配置项 ${key} 超过长度上限 ${field.maxLength ?? 2000}`)
+        const max = field.maxLength ?? 2000
+        throw new PluginConfigError('stringTooLong', `插件 ${pluginId} 配置项 ${key} 超过长度上限 ${max}`, {
+          key,
+          params: { key, max },
+        })
       }
       return value
     case 'number':
       if (typeof value !== 'number' || !Number.isFinite(value)) {
-        throw new Error(`插件 ${pluginId} 配置项 ${key} 必须是数字`)
+        throw new PluginConfigError('numberType', `插件 ${pluginId} 配置项 ${key} 必须是数字`, {
+          key,
+          params: { key },
+        })
       }
       if (field.min !== undefined && value < field.min) {
-        throw new Error(`插件 ${pluginId} 配置项 ${key} 不能小于 ${field.min}`)
+        throw new PluginConfigError('numberMin', `插件 ${pluginId} 配置项 ${key} 不能小于 ${field.min}`, {
+          key,
+          params: { key, min: field.min },
+        })
       }
       if (field.max !== undefined && value > field.max) {
-        throw new Error(`插件 ${pluginId} 配置项 ${key} 不能大于 ${field.max}`)
+        throw new PluginConfigError('numberMax', `插件 ${pluginId} 配置项 ${key} 不能大于 ${field.max}`, {
+          key,
+          params: { key, max: field.max },
+        })
       }
       return value
     case 'boolean':
-      if (typeof value !== 'boolean') throw new Error(`插件 ${pluginId} 配置项 ${key} 必须是布尔值`)
+      if (typeof value !== 'boolean') {
+        throw new PluginConfigError('booleanType', `插件 ${pluginId} 配置项 ${key} 必须是布尔值`, {
+          key,
+          params: { key },
+        })
+      }
       return value
     case 'enum':
       if (typeof value !== 'string' || !field.options.some((option) => option.value === value)) {
-        throw new Error(`插件 ${pluginId} 配置项 ${key} 不在可选值范围内`)
+        throw new PluginConfigError('enumValue', `插件 ${pluginId} 配置项 ${key} 不在可选值范围内`, {
+          key,
+          params: { key },
+        })
       }
       return value
   }
@@ -187,7 +189,6 @@ export class PluginRegistry {
 
   private bundledManifests = new Map<string, PluginManifest>()
   private codeContribs = new Map<string, Contributions>()
-  private runtime: PluginRuntime | null = null
   private runtimeStates = new Map<string, RuntimePluginStatus>()
   private runtimeProblems: PluginProblem[] = []
   private installs = new Map<string, PluginInstallRow>()
@@ -195,7 +196,7 @@ export class PluginRegistry {
   private initialized = false
   private snapshotCache: PluginRegistrySnapshot = { initialized: false, plugins: [], problems: [] }
 
-  private readonly sink: PluginHostSink = {
+  private readonly sink: RuntimeSink = {
     registerPrompt: (pluginId, prompt) => {
       const contribs = this.ensureCodeContribs(pluginId)
       contribs.prompts.push(prompt)
@@ -212,9 +213,9 @@ export class PluginRegistry {
       const contribs = this.ensureCodeContribs(pluginId)
       contribs.panelWidgets.push(widget)
     },
-    getConfig: (pluginId) => {
-      const manifest = this.manifestOf(pluginId)
-      return manifest ? this.configOf(pluginId, manifest) : {}
+    unregisterPlugin: (pluginId) => {
+      this.hooks.clearPlugin(pluginId)
+      this.codeContribs.set(pluginId, emptyContributions())
     },
   }
 
@@ -272,49 +273,26 @@ export class PluginRegistry {
       const manifest = result.manifest
       this.bundledManifests.set(manifest.id, manifest)
       this.codeContribs.set(manifest.id, emptyContributions())
-      if (def.plugin) {
-        runtimeDefs.push(def.plugin)
-        enabledInput[manifest.id] = this.isEnabled(manifest)
-        configsInput[manifest.id] = this.configOf(manifest.id, manifest)
-        incompatibleInput[manifest.id] = !this.isCompatible(manifest)
-      } else if (def.activate) {
-        const host: PluginHost = createPluginHost({
-          pluginId: manifest.id,
-          sink: this.sink,
-          hooks: this.hooks,
-          getLocale: this.getLocale,
-        })
-        try {
-          def.activate(host)
-        } catch (error) {
-          this.onError(manifest.id, 'activate', error)
-        }
-      }
+      runtimeDefs.push(def.plugin)
+      enabledInput[manifest.id] = this.isEnabled(manifest)
+      configsInput[manifest.id] = this.configOf(manifest.id, manifest)
+      incompatibleInput[manifest.id] = !this.isCompatible(manifest)
     }
     if (runtimeDefs.length > 0) {
-      const runtimeSink: RuntimeSink = {
-        ...this.sink,
-        unregisterPlugin: (pluginId) => {
-          this.hooks.clearPlugin(pluginId)
-          this.codeContribs.set(pluginId, emptyContributions())
-        },
-      }
-      this.runtime = new PluginRuntime({
-        sink: runtimeSink,
+      const runtime = new PluginRuntime({
+        sink: this.sink,
         hooks: this.hooks,
         getLocale: this.getLocale,
         storage: this.runtimeStoragePort(),
         onError: (pluginId, context, error) => this.onError(pluginId, context, error),
       })
-      const result = this.runtime.sync(runtimeDefs, {
+      const result = runtime.sync(runtimeDefs, {
         enabled: enabledInput,
         configs: configsInput,
         incompatible: incompatibleInput,
       })
       this.runtimeStates = new Map(Object.entries(result.status))
       this.runtimeProblems = [...result.problems]
-    } else {
-      this.runtime = null
     }
   }
 
@@ -399,34 +377,18 @@ export class PluginRegistry {
 
   private activeEntries(): ActiveEntry[] {
     const entries: ActiveEntry[] = []
-    let rank = 0
     for (const id of this.bundledManifests.keys()) {
       const manifest = this.bundledManifests.get(id)!
-      if (this.runtimeStates.get(id) === 'failed') {
-        rank += 1
-        continue
-      }
+      if (this.runtimeStates.get(id) === 'failed') continue
       if (this.isEnabled(manifest) && this.isCompatible(manifest)) {
-        entries.push({
-          manifest,
-          tier: 'builtin',
-          rank,
-          contributions: this.contributionsOf(manifest, 'builtin'),
-        })
+        entries.push({ manifest, tier: 'builtin' })
       }
-      rank += 1
     }
     for (const id of [...this.installs.keys()].sort()) {
       const manifest = this.installs.get(id)!.manifest
       if (this.isEnabled(manifest) && this.isCompatible(manifest)) {
-        entries.push({
-          manifest,
-          tier: 'declarative',
-          rank,
-          contributions: this.contributionsOf(manifest, 'declarative'),
-        })
+        entries.push({ manifest, tier: 'declarative' })
       }
-      rank += 1
     }
     return entries
   }
@@ -439,15 +401,18 @@ export class PluginRegistry {
       const compatible = this.isCompatible(manifest)
       const failed = this.runtimeStates.get(id) === 'failed'
       const contributions = failed ? emptyContributions() : this.contributionsOf(manifest, 'builtin')
+      const status = runtimeStatus(enabled, compatible, failed)
       out.push({
         ...manifestSummary(manifest),
         tier: 'builtin',
         enabled,
         compatible,
-        status: runtimeStatus(enabled, compatible, failed),
+        status,
         integrity: 'builtin',
         ...(pref?.updatedAt ? { updatedAt: pref.updatedAt } : {}),
         contributionCounts: this.countContributions(contributions, manifest),
+        contributions,
+        activeContributions: status === 'active' ? contributions : emptyContributions(),
       })
     }
     for (const id of [...this.installs.keys()].sort()) {
@@ -456,17 +421,20 @@ export class PluginRegistry {
       const enabled = this.isEnabled(manifest)
       const compatible = this.isCompatible(manifest)
       const contributions = this.contributionsOf(manifest, 'declarative')
+      const status = runtimeStatus(enabled, compatible)
       out.push({
         ...manifestSummary(manifest),
         tier: 'declarative',
         enabled,
         compatible,
-        status: runtimeStatus(enabled, compatible),
+        status,
         integrity: row.integrity,
         ...(row.sourceFileName ? { sourceFileName: row.sourceFileName } : {}),
         installedAt: row.installedAt,
         updatedAt: row.updatedAt,
         contributionCounts: this.countContributions(contributions, manifest),
+        contributions,
+        activeContributions: status === 'active' ? contributions : emptyContributions(),
       })
     }
     return out
@@ -488,16 +456,6 @@ export class PluginRegistry {
       panelWidgets: contributions.panelWidgets.length,
       i18nKeys: i18nKeys.size,
     }
-  }
-
-  private pluginText(pluginId: string, raw: string): string {
-    const manifest = this.manifestOf(pluginId)
-    if (!manifest) return raw
-    return resolvePluginText(pluginId, raw, manifest.contributes.i18n, this.getLocale())
-  }
-
-  private pluginDisplayName(manifest: PluginManifest): string {
-    return resolvePluginText(manifest.id, manifest.name, manifest.contributes.i18n, this.getLocale())
   }
 
   // ---- 校验 / 安装 / 升级 / 卸载 / 启停 / 配置 ----
@@ -599,12 +557,19 @@ export class PluginRegistry {
 
   async setConfig(id: string, patch: Record<string, unknown>): Promise<void> {
     const manifest = this.manifestOf(id)
-    if (!manifest) throw new Error(`未知插件：${id}`)
+    if (!manifest) {
+      throw new PluginConfigError('unknownPlugin', `未知插件：${id}`, { params: { pluginId: id } })
+    }
     const current = this.configOf(id, manifest)
     const next: PluginConfigValues = { ...current }
     for (const [key, value] of Object.entries(patch)) {
       const field = manifest.configSchema[key]
-      if (!field) throw new Error(`插件 ${id} 未声明配置项：${key}`)
+      if (!field) {
+        throw new PluginConfigError('unknownKey', `插件 ${id} 未声明配置项：${key}`, {
+          key,
+          params: { key },
+        })
+      }
       next[key] = validateConfigValue(id, key, field, value)
     }
     const existing = this.prefs.get(id)
@@ -631,127 +596,6 @@ export class PluginRegistry {
     const row = this.installs.get(id)
     if (!row) return null
     return canonicalJson(row.manifest)
-  }
-
-  // ---- 贡献解析（只返回 active 插件的贡献）----
-
-  private toPromptTemplate(pluginId: string, prompt: PluginPromptContribution): PluginPromptTemplate {
-    return {
-      pluginId,
-      tplId: prompt.id,
-      version: prompt.version,
-      task: prompt.task,
-      title: this.pluginText(pluginId, prompt.title),
-      description: this.pluginText(pluginId, prompt.description),
-      instruction: prompt.instruction,
-    }
-  }
-
-  resolvePrompt(task: PromptTask): PluginPromptTemplate[] {
-    const out: PluginPromptTemplate[] = []
-    for (const entry of this.activeEntries()) {
-      for (const prompt of entry.contributions.prompts) {
-        if (prompt.task === task) out.push(this.toPromptTemplate(entry.manifest.id, prompt))
-      }
-    }
-    return out
-  }
-
-  resolvePromptTemplate(ref: string): PluginPromptTemplate | undefined {
-    const parsed = parseContributionRef(ref)
-    if (!parsed) return undefined
-    for (const entry of this.activeEntries()) {
-      if (entry.manifest.id !== parsed.pluginId) continue
-      const prompt = entry.contributions.prompts.find((item) => item.id === parsed.itemId)
-      if (prompt) return this.toPromptTemplate(entry.manifest.id, prompt)
-    }
-    return undefined
-  }
-
-  resolveCommands(): ResolvedPluginCommand[] {
-    const out: ResolvedPluginCommand[] = []
-    for (const entry of this.activeEntries()) {
-      const pluginName = this.pluginDisplayName(entry.manifest)
-      for (const command of entry.contributions.commands) {
-        out.push({
-          ref: contributionRef(entry.manifest.id, command.id),
-          pluginId: entry.manifest.id,
-          pluginName,
-          contribution: command,
-          title: this.pluginText(entry.manifest.id, command.title),
-          description: this.pluginText(entry.manifest.id, command.description),
-        })
-      }
-    }
-    return out
-  }
-
-  resolveCommand(ref: string): ResolvedPluginCommand | undefined {
-    const parsed = parseContributionRef(ref)
-    if (!parsed) return undefined
-    return this.resolveCommands().find(
-      (item) => item.pluginId === parsed.pluginId && item.contribution.id === parsed.itemId,
-    )
-  }
-
-  resolveReportTemplates(): ResolvedReportTemplate[] {
-    const out: ResolvedReportTemplate[] = []
-    for (const entry of this.activeEntries()) {
-      const pluginName = this.pluginDisplayName(entry.manifest)
-      for (const template of entry.contributions.reportTemplates) {
-        out.push({
-          ref: contributionRef(entry.manifest.id, template.id),
-          pluginId: entry.manifest.id,
-          pluginName,
-          title: this.pluginText(entry.manifest.id, template.title),
-          description: this.pluginText(entry.manifest.id, template.description),
-          sections: template.sections.map((section) => ({
-            heading: this.pluginText(entry.manifest.id, section.heading),
-            ...(section.hint !== undefined
-              ? { hint: this.pluginText(entry.manifest.id, section.hint) }
-              : {}),
-          })),
-        })
-      }
-    }
-    return out
-  }
-
-  resolveReportTemplate(ref: string): ResolvedReportTemplate | undefined {
-    return this.resolveReportTemplates().find((template) => template.ref === ref)
-  }
-
-  resolveWidgets(slot: WidgetSlot): ResolvedWidget[] {
-    const ranked: { widget: ResolvedWidget; order: number; rank: number; index: number }[] = []
-    for (const entry of this.activeEntries()) {
-      const pluginName = this.pluginDisplayName(entry.manifest)
-      entry.contributions.panelWidgets.forEach((widget, index) => {
-        if (widget.slot !== slot) return
-        ranked.push({
-          widget: {
-            ref: contributionRef(entry.manifest.id, widget.id),
-            pluginId: entry.manifest.id,
-            pluginName,
-            contribution: widget,
-            title: this.pluginText(entry.manifest.id, widget.title),
-            description: this.pluginText(entry.manifest.id, widget.description),
-          },
-          order: widget.order,
-          rank: entry.rank,
-          index,
-        })
-      })
-    }
-    ranked.sort((a, b) => a.order - b.order || a.rank - b.rank || a.index - b.index)
-    return ranked.map((item) => item.widget)
-  }
-
-  resolveWidget(ref: string): ResolvedWidget | undefined {
-    for (const slot of ['dashboard', 'project.overview'] as const) {
-      const found = this.resolveWidgets(slot).find((widget) => widget.ref === ref)
-      if (found) return found
-    }
-    return undefined
   }
 
   // ---- Tier A hooks ----

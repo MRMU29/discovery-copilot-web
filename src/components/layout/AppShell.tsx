@@ -198,7 +198,7 @@ export default function AppShell() {
             >
               <MenuIcon size={22} />
             </button>
-            <Link to="/" className="flex min-w-0 flex-1 items-center gap-2">
+            <Link to="/" className="flex min-h-11 min-w-0 flex-1 items-center gap-2">
               <BrandMark className="h-7 w-7" />
               <span className="truncate text-body-sm font-semibold text-ink">Discovery Copilot</span>
             </Link>
@@ -220,7 +220,7 @@ export default function AppShell() {
         {!online && (
           <div
             role="status"
-            className="border-b border-warning/30 bg-tint-yellow px-4 py-2 text-center text-caption text-ink"
+            className="border-b border-warning/30 bg-warning/10 px-4 py-2 text-center text-caption text-ink"
           >
             {t('shell.offline')}
           </div>

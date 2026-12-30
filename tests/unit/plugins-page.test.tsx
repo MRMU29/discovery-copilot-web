@@ -77,6 +77,18 @@ function runtimeInfo(overrides: Partial<PluginRuntimeInfo> = {}): PluginRuntimeI
     installedAt: '2026-12-22T00:00:00.000Z',
     updatedAt: '2026-12-22T00:00:00.000Z',
     contributionCounts: { prompts: 2, commands: 2, reportTemplates: 1, panelWidgets: 0, i18nKeys: 5 },
+    contributions: {
+      prompts: m.contributes.prompts ?? [],
+      commands: m.contributes.commands ?? [],
+      reportTemplates: m.contributes.reportTemplates ?? [],
+      panelWidgets: m.contributes.panelWidgets ?? [],
+    },
+    activeContributions: {
+      prompts: m.contributes.prompts ?? [],
+      commands: m.contributes.commands ?? [],
+      reportTemplates: m.contributes.reportTemplates ?? [],
+      panelWidgets: m.contributes.panelWidgets ?? [],
+    },
     ...overrides,
   }
 }

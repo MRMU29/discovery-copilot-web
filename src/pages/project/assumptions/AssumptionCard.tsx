@@ -67,7 +67,7 @@ export function AssumptionCard({
   return (
     <article
       id={`assumption-${assumption.id}`}
-      className={`rounded-lg border bg-surface-1 p-4 shadow-card transition-all ${
+      className={`rounded-lg border bg-surface-1 p-4 shadow-card transition-all sm:p-5 ${
         highlighted
           ? 'border-accent-ink ring-1 ring-accent-ink'
           : 'border-hairline hover:border-hairline-strong'
@@ -80,7 +80,7 @@ export function AssumptionCard({
         </span>
         {isConfidenceEvidenceMismatch(assumption.confidence, strongestEvidence) && (
           <span
-            className="rounded-full border border-warning/40 bg-tint-yellow px-2 py-0.5 text-caption text-ink"
+            className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-caption text-ink"
             title={t('assumption.evidenceMismatchTitle', {
               confidence: Math.round((assumption.confidence ?? 0) * 100),
             })}
@@ -125,7 +125,7 @@ export function AssumptionCard({
             value={assumption.status}
             onChange={(e) => void handleStatus(e.target.value as AssumptionStatus)}
             aria-label={t('assumption.statusLabel')}
-            className="min-h-9 rounded-btn border border-hairline-strong bg-surface-2 px-2 text-caption text-ink focus:border-accent-focus focus:outline-none"
+            className="min-h-11 rounded-btn border border-hairline-strong bg-surface-2 px-2 text-caption text-ink focus:border-accent-focus focus:outline-none md:min-h-9"
           >
             {STATUS_OPTIONS.map(([value, meta]) => (
               <option key={value} value={value}>

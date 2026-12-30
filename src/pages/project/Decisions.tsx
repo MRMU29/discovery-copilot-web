@@ -126,7 +126,7 @@ export default function Decisions({ projectId }: { projectId: string }) {
               <button
                 type="button"
                 onClick={() => setSearchParams(new URLSearchParams(), { replace: true })}
-                className="min-h-9 rounded-btn px-2 text-caption text-accent-ink hover:text-accent-ink-hover"
+                className="min-h-11 rounded-btn px-2 text-caption text-accent-ink hover:text-accent-ink-hover md:min-h-9"
               >
                 {t('decisions.filterClear')}
               </button>
@@ -151,7 +151,7 @@ export default function Decisions({ projectId }: { projectId: string }) {
                 return (
                   <li
                     key={decision.id}
-                    className={`rounded-lg border border-hairline bg-surface-1 p-4 shadow-card ${
+                    className={`rounded-lg border border-hairline bg-surface-1 p-4 shadow-card sm:p-5 ${
                       superseded ? 'opacity-70' : ''
                     }`}
                   >

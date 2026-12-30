@@ -14,8 +14,7 @@ import {
   PLUGIN_LIMITS,
   pluginManifestSchema,
 } from '@/schemas/plugin'
-import type { PluginHookBus, PluginHookHandler, PluginHookMap, PluginHookName } from '@/plugins/hooks'
-import { runHookChain } from '@/plugins/hooks'
+import type { PluginHookBus, PluginHookHandler, PluginHookName } from '@/plugins/hooks'
 import { canonicalJson, resolvePluginText } from '@/plugins/text'
 
 /**
@@ -90,7 +89,6 @@ export interface PluginContext {
   contributeCommand(command: PluginCommandContribution): void
   contributeReportTemplate(template: PluginReportTemplateContribution): void
   contributeWidget(widget: PluginWidgetContribution): void
-  emit(event: string, payload?: unknown): void
   readonly storage: PluginStorage
 }
 
@@ -150,7 +148,6 @@ function jsonBytes(value: unknown): number {
 export class PluginRuntime {
   private readonly deps: RuntimeDeps
   private readonly states = new Map<string, RuntimeState>()
-  private readonly eventListeners = new Map<string, ((payload: unknown) => void)[]>()
   private readonly storages = new Map<string, Record<string, unknown>>()
 
   constructor(deps: RuntimeDeps) {
@@ -295,10 +292,6 @@ export class PluginRuntime {
         needCapability(CAPABILITY_FOR_CONTRIBUTION.widget, 'contributeWidget')
         this.deps.sink.registerWidget(pluginId, widget)
       },
-      emit: (event, payload) => {
-        needInject('events', `emit(${event})`)
-        this.emit(event, payload)
-      },
       storage,
     }
     return ctx
@@ -372,44 +365,5 @@ export class PluginRuntime {
 
   statusOf(pluginId: string): RuntimePluginStatus | undefined {
     return this.states.get(pluginId)?.status
-  }
-
-  /** 宿主侧事件订阅（相当于 `HostEvents.on`），返回取消函数。 */
-  onEvent(event: string, listener: (payload: unknown) => void): () => void {
-    const list = this.eventListeners.get(event) ?? []
-    list.push(listener)
-    this.eventListeners.set(event, list)
-    return () => {
-      const current = this.eventListeners.get(event)
-      if (!current) return
-      const index = current.indexOf(listener)
-      if (index >= 0) current.splice(index, 1)
-    }
-  }
-
-  /** 同步广播事件；任一监听器抛错只上报，不影响其它监听器。 */
-  emit(event: string, payload?: unknown): void {
-    for (const listener of [...(this.eventListeners.get(event) ?? [])]) {
-      try {
-        listener(payload)
-      } catch (error) {
-        this.deps.onError?.('host', `emit(${event})`, error)
-      }
-    }
-  }
-
-  /** 跨 active 插件按注册顺序执行一条 hook 链（异常隔离）。 */
-  async waterfall<N extends PluginHookName>(
-    event: N,
-    payload: PluginHookMap[N],
-  ): Promise<PluginHookMap[N]> {
-    const handlers: unknown[] = []
-    for (const [id, state] of this.states) {
-      if (state.status !== 'active') continue
-      handlers.push(...this.deps.hooks.handlersFor(id, event))
-    }
-    return runHookChain<N>(handlers as never[], payload, (error) => {
-      this.deps.onError?.('host', `waterfall(${event})`, error)
-    })
   }
 }

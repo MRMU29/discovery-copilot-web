@@ -54,15 +54,14 @@ export function usePluginCommands(runtime: PluginCommandRuntime): PluginPaletteC
       copy,
     }
     for (const plugin of snapshot.plugins) {
-      if (plugin.status !== 'active') continue
       const dict = plugin.manifest.contributes.i18n
       const pluginName = resolvePluginText(plugin.id, plugin.name, dict, locale)
-      for (const command of plugin.manifest.contributes.commands ?? []) {
+      for (const command of plugin.activeContributions.commands) {
         const disabled = command.when === 'project' && !projectId
         const title = resolvePluginText(plugin.id, command.title, dict, locale)
         const description = resolvePluginText(plugin.id, command.description, dict, locale)
         out.push({
-          id: `plugin-${plugin.id}-${command.id}`,
+          id: `plugin:${plugin.id}:${command.id}`,
           label: title,
           hint: disabled ? t('palette.needProject') : description || pluginName,
           disabled,

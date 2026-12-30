@@ -52,7 +52,7 @@ export function ErrorState({ title, message, onRetry }: ErrorStateProps) {
   return (
     <div
       role="alert"
-      className="flex flex-col items-center justify-center gap-2 rounded-lg border border-danger/25 bg-tint-orange px-4 py-9 text-center sm:px-6 sm:py-12"
+      className="flex flex-col items-center justify-center gap-2 rounded-lg border border-danger/25 bg-danger/5 px-4 py-9 text-center sm:px-6 sm:py-12"
     >
       <p className="text-subhead text-ink sm:text-card-title">{heading}</p>
       <p className="max-w-md text-body-sm text-ink-muted">{message}</p>

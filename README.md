@@ -6,7 +6,7 @@
 
 无需账号 · IndexedDB 本地存储 · BYOK · `.dcopilot` 文件跨设备迁移的产品发现工作台
 
-[![Version](https://img.shields.io/badge/version-v0.2.9-2b4ea8?style=for-the-badge)](./package.json)
+[![Version](https://img.shields.io/badge/version-v0.3.0-2b4ea8?style=for-the-badge)](./package.json)
 [![License](https://img.shields.io/badge/license-MIT-227b70?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22%2B-43853d?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-12-227b70?style=for-the-badge&logo=pnpm&logoColor=white)](https://pnpm.io/)
@@ -83,7 +83,7 @@ React 18 + TypeScript + Vite · Tailwind CSS 4（设计令牌单一来源 `src/s
 pnpm install
 pnpm dev              # 开发服务器（--host 后可用手机直连）
 pnpm build            # 类型检查 + 产物构建
-pnpm test             # Vitest 全量（116 文件 / 777 用例）
+pnpm test             # Vitest 全量（120 文件 / 802 用例）
 pnpm test:coverage    # 覆盖率门槛（schemas/db/ai/plugins ≥ 80%，services 纳入统计，整体 ≥ 70%）
 pnpm test:stress      # 20 MB 导入压测探针（默认不跑：单例耗时长且随机器负载波动）
 pnpm test:e2e         # Playwright 冒烟 11 条：项目 / 假设 / 已排除 / 备份 / 改名归档 / 决策 / 数据自检 / 命令面板 / 项目包 / 评审包 + 插件导入停用（需本机 Edge）
@@ -194,7 +194,7 @@ GitHub 仓库端：本仓库已配置 `.github/dependabot.yml`（npm / GitHub Ac
 
 ## 测试
 
-单元 + 集成 + 组件测试（Vitest，当前 116 文件 / 777 用例；fake-indexeddb 覆盖 IndexedDB 事务与迁移，`@testing-library/react` 覆盖 Dialog / FieldHint / 命令面板的焦点与状态），导入「合法 / 非法 / 损坏 / 旧版本 / 冲突 / 回滚」六类场景均有专测。覆盖率门槛：`schemas`/`db`/`ai`/`plugins` 行覆盖 ≥ 80%，`services` 纳入统计（整体 ≥ 70%，实际约 92%）。
+单元 + 集成 + 组件测试（Vitest，当前 120 文件 / 802 用例；fake-indexeddb 覆盖 IndexedDB 事务与迁移，`@testing-library/react` 覆盖 Dialog / FieldHint / 命令面板的焦点与状态），导入「合法 / 非法 / 损坏 / 旧版本 / 冲突 / 回滚」六类场景均有专测。覆盖率门槛：`schemas`/`db`/`ai`/`plugins` 行覆盖 ≥ 80%，`services` 纳入统计（整体 ≥ 70%，实际约 92%）。
 
 三层门禁：
 

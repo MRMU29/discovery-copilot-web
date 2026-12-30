@@ -2,21 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { toPng } from 'html-to-image'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
-import { downloadDataUrl, downloadFile } from '@/lib/download'
+import { downloadDataUrl } from '@/lib/download'
 import { clearReportDraft, loadReportDraft, saveReportDraft } from '@/lib/report-draft'
 import { renderMarkdown } from '@/lib/markdown'
-import {
-  buildReportHtmlDocument,
-  buildReportJson,
-  buildReportMarkdown,
-  loadBrandLogoDataUrl,
-  reportFileName,
-  reportMetaLine,
-} from '@/lib/report-export'
+import { reportFileName, reportMetaLine } from '@/lib/report-export'
 import type { Report } from '@/schemas/entities'
 import { deleteReport, updateReport } from '@/services/reports'
-import { applyReportBeforeExport } from '@/services/report-export'
-import { enhanceReportExport } from '@/lib/report-export-enhancements'
+import { exportReportText, type ReportTextExportTokens } from '@/services/report-export'
 import { confirmAction } from '@/components/ui/confirm'
 import { useT } from '@/lib/i18n'
 
@@ -107,31 +99,16 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
     }
   }
 
-  /** All four formats share the same provenance input (project name fallback included). */
-  function exportInput() {
-    return { ...report, projectName: projectName ?? t('report.unnamedProject') }
-  }
-
-  /** 导出前经 `report:before-export` waterfall（先），再做脱敏/目录（后；脱敏保证插件追加文本也被处理）。 */
-  async function hookedExportInput(format: 'html' | 'md' | 'json') {
-    const input = exportInput()
-    const next = await applyReportBeforeExport({ content: input.content, title: input.title, format })
-    const enhanced = enhanceReportExport(
-      { title: next.title, content: next.content },
-      {
-        format,
-        redact: {
-          enabled: redact,
-          tokens: {
-            email: t('report.redact.email'),
-            phone: t('report.redact.phone'),
-            url: t('report.redact.url'),
-          },
-        },
-        toc: { enabled: toc, heading: t('report.export.tocHeading') },
+  function reportExportTokens(): ReportTextExportTokens {
+    return {
+      redact: {
+        email: t('report.redact.email'),
+        phone: t('report.redact.phone'),
+        url: t('report.redact.url'),
       },
-    )
-    return { ...input, content: enhanced.content, title: enhanced.title }
+      tocHeading: t('report.export.tocHeading'),
+      unnamedProject: t('report.unnamedProject'),
+    }
   }
 
   /** 四种导出共用的忙态/提示/错误收口：成功后关闭导出对话框。 */
@@ -155,30 +132,44 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
 
   async function handleExportHtml() {
     await runExport('html', async () => {
-      const logo = await loadBrandLogoDataUrl()
-      const input = await hookedExportInput('html')
-      const html = buildReportHtmlDocument(input, logo, { watermark })
-      downloadFile(reportFileName(input.title, 'html'), html, 'text/html;charset=utf-8')
+      await exportReportText({
+        report,
+        projectName,
+        format: 'html',
+        switches: { watermark, redact, toc },
+        tokens: reportExportTokens(),
+      })
       setNotice(t('report.exportedHtml'))
     })
   }
 
   async function handleExportMarkdown() {
     await runExport('md', async () => {
-      const input = await hookedExportInput('md')
-      downloadFile(reportFileName(input.title, 'md'), buildReportMarkdown(input), 'text/markdown;charset=utf-8')
+      await exportReportText({
+        report,
+        projectName,
+        format: 'md',
+        switches: { watermark, redact, toc },
+        tokens: reportExportTokens(),
+      })
       setNotice(t('report.exportedMarkdown'))
     })
   }
 
   async function handleExportJson() {
     await runExport('json', async () => {
-      const input = await hookedExportInput('json')
-      downloadFile(reportFileName(input.title, 'json'), buildReportJson(input), 'application/json;charset=utf-8')
+      await exportReportText({
+        report,
+        projectName,
+        format: 'json',
+        switches: { watermark, redact, toc },
+        tokens: reportExportTokens(),
+      })
       setNotice(t('report.exportedJson'))
     })
   }
 
+  /** PNG 是 DOM 捕获旁路：不经文本导出流水线，也不受 redact/toc/watermark 开关影响。 */
   async function handleExportPng() {
     const node = docRef.current
     if (!node) return
@@ -281,7 +272,7 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
       )}
 
       {editing ? (
-        <div className="space-y-3 rounded-lg border border-hairline bg-surface-1 p-4">
+        <div className="space-y-3 rounded-lg border border-hairline bg-surface-1 p-4 sm:p-5">
           <div>
             <label htmlFor="report-edit-title" className="text-caption text-ink-muted">
               {t('report.titleLabel')}

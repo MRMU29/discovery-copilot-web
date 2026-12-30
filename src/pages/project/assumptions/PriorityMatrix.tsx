@@ -38,21 +38,56 @@ function StatusDot({ cx, cy, payload, onSelect }: DotProps) {
   if (typeof cx !== 'number' || typeof cy !== 'number' || !payload) return <g />
   const r = dotRadius(payload.z)
   const count = payload.group.length
+  const a = payload.assumption
+  // 圆点只靠颜色区分状态；读屏用户需要一个说出假设、状态与分数的名称。
+  const label = [
+    a.statement,
+    t(STATUS_META[a.status].labelKey),
+    t('matrix.tooltip', {
+      type: t(ASSUMPTION_TYPE_META[a.type].labelKey),
+      impact: a.impact,
+      risk: a.risk,
+      confidence: a.confidence === null ? t('assumption.unassessed') : `${Math.round(a.confidence * 100)}%`,
+      score: a.priorityScore.toFixed(2),
+    }),
+    count > 1 ? t('matrix.overlapHint', { count }) : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
   return (
     <g
-      className="cursor-pointer"
-      onClick={() => onSelect?.(payload.assumption.id)}
+      className="group cursor-pointer outline-none"
+      onClick={() => onSelect?.(a.id)}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        event.preventDefault()
+        onSelect?.(a.id)
+      }}
       role="button"
-      tabIndex={-1}
+      tabIndex={0}
+      aria-label={label}
     >
+      {/* 触屏命中区：可见圆点半径 4–16，补一个透明圆把触摸目标抬到 44px。 */}
+      <circle cx={cx} cy={cy} r={Math.max(r, 22)} fill="transparent" pointerEvents="all" />
       <circle
         cx={cx}
         cy={cy}
         r={r}
-        fill={STATUS_COLOR[payload.assumption.status]}
+        fill={STATUS_COLOR[a.status]}
         fillOpacity={0.8}
         stroke="var(--color-canvas)"
         strokeWidth={1}
+      />
+      {/* SVG 上的 outline 不可靠：用描边圆画出与组件 ring 等价的键盘焦点环。 */}
+      <circle
+        cx={cx}
+        cy={cy}
+        r={r + 4}
+        fill="none"
+        stroke="var(--color-accent-focus)"
+        strokeWidth={2}
+        className="opacity-0 group-focus-visible:opacity-100"
+        pointerEvents="none"
       />
       {count > 1 && (
         <>
@@ -77,7 +112,6 @@ function StatusDot({ cx, cy, payload, onSelect }: DotProps) {
           </text>
         </>
       )}
-      <title>{t('matrix.overlapBadge', { count })}</title>
     </g>
   )
 }

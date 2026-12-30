@@ -56,9 +56,9 @@ export default function Appearance() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <header>
-        <h1 className="text-headline text-ink">{t('settings.appearance.title')}</h1>
+        <h2 className="text-headline text-ink">{t('settings.appearance.title')}</h2>
         <p className="mt-1 text-body-sm text-ink-muted">{t('settings.appearance.desc')}</p>
       </header>
 

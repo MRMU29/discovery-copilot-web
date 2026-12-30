@@ -157,7 +157,7 @@ export default function Report({ projectId }: { projectId: string }) {
           {reports.map((r) => (
             <div
               key={r.id}
-              className="group relative rounded-lg border border-hairline bg-surface-1 p-4 transition-colors hover:border-hairline-strong hover:bg-surface-2/40"
+              className="group relative rounded-lg border border-hairline bg-surface-1 p-4 transition-colors hover:border-hairline-strong hover:bg-surface-2/40 sm:p-5"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 {/* 整张卡片都可点：之前只有标题那几个字是热区，点空白处没反应。

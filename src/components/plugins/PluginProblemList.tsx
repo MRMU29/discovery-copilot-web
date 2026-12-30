@@ -24,7 +24,7 @@ export function PluginProblemList({
             key={`${problem.code}-${problem.path ?? ''}-${index}`}
             className={`rounded-lg border px-3 py-2 text-caption ${
               problem.severity === 'error'
-                ? 'border-danger/30 bg-danger/5'
+                ? 'border-danger/30 bg-surface-1'
                 : 'border-hairline bg-surface-2'
             }`}
           >
@@ -34,7 +34,7 @@ export function PluginProblemList({
               >
                 {problem.severity === 'error' ? t('plugins.severityError') : t('plugins.severityWarning')}
               </span>
-              <code className="rounded bg-surface-3 px-1.5 py-0.5 font-mono text-[11px] text-ink-secondary">
+              <code className="rounded bg-surface-3 px-1.5 py-0.5 font-mono text-caption text-ink-secondary">
                 {problem.code}
               </code>
               {problem.path && <span className="text-ink-faint">{problem.path}</span>}

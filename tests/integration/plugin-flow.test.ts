@@ -12,7 +12,6 @@ import {
   getPluginSnapshot,
   installPluginPackage,
   previewPluginPackage,
-  resolvePluginCommands,
   setPluginConfig,
   setPluginEnabled,
   uninstallPlugin,
@@ -23,6 +22,12 @@ const exampleText = readFileSync('examples/plugins/ux-research-pack.dcplugin', '
 
 function uxPlugin() {
   return getPluginSnapshot().plugins.find((p) => p.id === 'ux-research-pack')
+}
+
+function activeCommandCount(): number {
+  return getPluginSnapshot().plugins
+    .filter((plugin) => plugin.status === 'active')
+    .reduce((total, plugin) => total + plugin.contributions.commands.length, 0)
 }
 
 function upgradedManifestText(): string {
@@ -57,11 +62,11 @@ describe('插件全流程（P4）', () => {
     })
 
     await setPluginEnabled('ux-research-pack', false)
-    expect(await resolvePluginCommands()).toHaveLength(0)
+    expect(activeCommandCount()).toBe(0)
     expect(uxPlugin()?.status).toBe('disabled')
 
     await setPluginEnabled('ux-research-pack', true)
-    expect(await resolvePluginCommands()).toHaveLength(2)
+    expect(activeCommandCount()).toBe(2)
 
     const exported = exportPluginPackage('ux-research-pack')
     expect(exported).toBeTruthy()
@@ -90,7 +95,7 @@ describe('插件全流程（P4）', () => {
     expect(uxPlugin()?.version).toBe('1.1.0')
     expect(uxPlugin()?.enabled).toBe(false)
     expect(await getPluginConfig('ux-research-pack')).toEqual({})
-    expect(await resolvePluginCommands()).toHaveLength(0)
+    expect(activeCommandCount()).toBe(0)
     // 停用仍保留安装物，可再导出新版本
     expect(JSON.parse(exportPluginPackage('ux-research-pack')!).version).toBe('1.1.0')
   })

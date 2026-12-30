@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useReducer, useState } from 'react'
 import { useReportDialogStats } from '@/app/hooks/useProjectWorkspace'
 import { DEFAULT_PROMPT_OPTIONS, type PromptOptions } from '@/services/ai-gateway'
 import { createProviderForRow } from '@/services/ai-providers'
@@ -14,14 +14,21 @@ import { RelayPanel } from '@/components/relay/RelayPanel'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { resolveAiRoute } from '@/lib/ai-mode'
-import { diffLines, mergeSections, splitSections } from '@/lib/diff'
+import {
+  deriveSections,
+  diffLines,
+  initialReportReviewState,
+  regenerateIntent,
+  reportReviewReducer,
+  snapshotForRegeneration,
+  splitSections,
+} from '@/lib/report-review'
 import { renderMarkdown } from '@/lib/markdown'
 import type { Report } from '@/schemas/entities'
 import {
   applyReportDraft,
   buildReportContext,
   buildReportPrompt,
-  deriveSections,
   estimateReportRun,
   generateReport,
   reportResultSchema,
@@ -29,9 +36,6 @@ import {
 } from '@/services/report-ai'
 import { useT } from '@/lib/i18n'
 import { inputClass } from '@/components/ui/field'
-
-type Stage = 'config' | 'relay' | 'preview'
-type DraftOrigin = 'byok' | 'relay'
 
 interface AIReportDialogProps {
   projectId: string
@@ -50,18 +54,19 @@ interface AIReportDialogProps {
 export function AIReportDialog({ projectId, projectName, targetReport, onClose, onApplied }: AIReportDialogProps) {
   const t = useT()
   const dialogTitle = targetReport ? t('ai.report.titleRewrite') : t('ai.report.titleCreate')
-  const [stage, setStage] = useState<Stage>('config')
+  const [review, dispatch] = useReducer(reportReviewReducer, initialReportReviewState())
+  const {
+    stage,
+    draft,
+    previousDraft,
+    pendingDraft,
+    renderView,
+    mergeMode,
+    mergePicks,
+  } = review
   const [context, setContext] = useState('')
-  const [draft, setDraft] = useState<ReportDraft | null>(null)
-  // Regeneration produces a candidate instead of overwriting: the user picks.
-  const [previousDraft, setPreviousDraft] = useState<ReportDraft | null>(null)
-  const [pendingDraft, setPendingDraft] = useState<ReportDraft | null>(null)
   const [promptOptions, setPromptOptions] = useState<PromptOptions>(DEFAULT_PROMPT_OPTIONS)
   const [promptTemplate, setPromptTemplate] = useState<PluginPromptTemplate | null>(null)
-  const [mergeMode, setMergeMode] = useState(false)
-  const [mergePicks, setMergePicks] = useState<boolean[]>([])
-  const [origin, setOrigin] = useState<DraftOrigin>('byok')
-  const [renderView, setRenderView] = useState<'render' | 'source'>('render')
   const [applying, setApplying] = useState(false)
   const {
     busy: running,
@@ -97,10 +102,11 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
     if (!selected || !provider.ensureKey()) return
     const ctx = await ensureContext()
     if (!ctx) return
-    // Snapshot before the await: regenerating must compare against what the
-    // user was looking at, not against the incoming result.
-    const previous = draft
-    setOrigin('byok')
+    // Snapshot after context is ready and before run: regenerating must compare
+    // against what the user was looking at, and the run callbacks use this lock
+    // instead of reading the latest draft.
+    const lockedPrevious = snapshotForRegeneration(review)
+    dispatch({ type: 'generationStarted' })
     // §6.4 请求前预估（输入侧）：报告输出较长，按 maxTokens 4096 计。
     const estimate = estimateReportRun(
       { projectName, context: ctx },
@@ -121,22 +127,11 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
           promptTemplate: promptTemplate ?? undefined,
         }),
       onSuccess: (result) => {
-        if (previous) {
-          setPreviousDraft(previous)
-          setPendingDraft(result.data)
-          setMergeMode(false)
-          setMergePicks([])
-        } else {
-          setDraft(result.data)
-        }
-        setRenderView('render')
-        setStage('preview')
+        dispatch({ type: 'generationSucceeded', lockedPrevious, incoming: result.data })
       },
       // 失败即丢弃半成品：旧草稿仍在 draft 里，合并态不能残留。
       onError: () => {
-        setStage('config')
-        setPreviousDraft(null)
-        setPendingDraft(null)
+        dispatch({ type: 'generationFailed' })
       },
     })
   }
@@ -145,11 +140,11 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
     setError(null)
     const ctx = await ensureContext()
     if (!ctx) return
-    setStage('relay')
+    dispatch({ type: 'relayPromptOpened' })
   }
 
   function editDraft(patch: Partial<ReportDraft>) {
-    setDraft((prev) => (prev ? { ...prev, ...patch } : prev))
+    dispatch({ type: 'draftEdited', patch })
   }
 
   async function handleApply() {
@@ -168,7 +163,7 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
   }
 
   function handleRegenerate() {
-    if (origin === 'relay') {
+    if (regenerateIntent(review) === 'relay-prompt') {
       // Relay drafts can only be re-run externally — back to the prompt stage.
       void handleRelayPrompt()
       return
@@ -196,39 +191,6 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
     () => (pendingDraft ? splitSections(pendingDraft.content) : []),
     [pendingDraft],
   )
-
-  function acceptPending() {
-    if (!pendingDraft) return
-    setDraft(pendingDraft)
-    setPreviousDraft(null)
-    setPendingDraft(null)
-    setMergeMode(false)
-  }
-
-  function keepPrevious() {
-    setPreviousDraft(null)
-    setPendingDraft(null)
-    setMergeMode(false)
-  }
-
-  function startMerge() {
-    setMergePicks(pendingSections.map(() => true))
-    setMergeMode(true)
-  }
-
-  function applyMerge() {
-    if (!previousDraft || !pendingDraft) return
-    const merged = mergeSections(previousDraft.content, pendingDraft.content, mergePicks)
-    const sections = deriveSections(merged)
-    setDraft({
-      ...pendingDraft,
-      content: merged,
-      sections: sections.length > 0 ? sections : pendingDraft.sections,
-    })
-    setPreviousDraft(null)
-    setPendingDraft(null)
-    setMergeMode(false)
-  }
 
   return (
     <Dialog
@@ -335,15 +297,8 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
           schema={reportResultSchema}
           schemaDescription='{"title":"报告标题","sections":["背景","假设优先级","结论与下一步"],"content":"## 背景\\n……\\n## 结论与下一步\\n……"}（content 为完整 Markdown 正文，2–6 个「## 」节）'
           taskType="generate-report"
-          onBack={() => setStage('config')}
-          onApply={(data) => {
-            setOrigin('relay')
-            setDraft(data)
-            setPreviousDraft(null)
-            setPendingDraft(null)
-            setRenderView('render')
-            setStage('preview')
-          }}
+          onBack={() => dispatch({ type: 'backToConfig' })}
+          onApply={(data) => dispatch({ type: 'relayApplied', draft: data })}
         />
       )}
 
@@ -376,10 +331,10 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
                           type="checkbox"
                           checked={mergePicks[index] !== false}
                           onChange={(e) =>
-                            setMergePicks((current) => {
-                              const next = [...current]
-                              next[index] = e.target.checked
-                              return next
+                            dispatch({
+                              type: 'togglePick',
+                              index,
+                              checked: e.target.checked,
                             })
                           }
                           className="size-4 accent-accent"
@@ -396,8 +351,10 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
                 )}
               </ul>
               <div className="flex flex-wrap gap-2">
-                <Button onClick={applyMerge}>{t('ai.report.diff.applyMerge')}</Button>
-                <Button variant="ghost" onClick={() => setMergeMode(false)}>
+                <Button onClick={() => dispatch({ type: 'applyMerge' })}>
+                  {t('ai.report.diff.applyMerge')}
+                </Button>
+                <Button variant="ghost" onClick={() => dispatch({ type: 'cancelMerge' })}>
                   {t('common.cancel')}
                 </Button>
               </div>
@@ -424,11 +381,13 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
                 ))}
               </ol>
               <div className="flex flex-wrap gap-2">
-                <Button onClick={acceptPending}>{t('ai.report.diff.keepNew')}</Button>
-                <Button variant="secondary" onClick={keepPrevious}>
+                <Button onClick={() => dispatch({ type: 'acceptPending' })}>
+                  {t('ai.report.diff.keepNew')}
+                </Button>
+                <Button variant="secondary" onClick={() => dispatch({ type: 'keepPrevious' })}>
                   {t('ai.report.diff.keepOld')}
                 </Button>
-                <Button variant="ghost" onClick={startMerge}>
+                <Button variant="ghost" onClick={() => dispatch({ type: 'startMerge' })}>
                   {t('ai.report.diff.mergeBySection')}
                 </Button>
               </div>
@@ -458,13 +417,13 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
           <div className="flex items-center gap-2">
             <Button
               variant={renderView === 'render' ? 'secondary' : 'ghost'}
-              onClick={() => setRenderView('render')}
+              onClick={() => dispatch({ type: 'renderViewChanged', view: 'render' })}
             >
               {t('ai.report.preview')}
             </Button>
             <Button
               variant={renderView === 'source' ? 'secondary' : 'ghost'}
-              onClick={() => setRenderView('source')}
+              onClick={() => dispatch({ type: 'renderViewChanged', view: 'source' })}
             >
               {t('ai.report.editSource')}
             </Button>
@@ -506,7 +465,7 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
             onApply={() => void handleApply()}
             onReject={onClose}
             onRegenerate={handleRegenerate}
-            onBack={() => setStage('config')}
+            onBack={() => dispatch({ type: 'backToConfig' })}
             backLabel={t('ai.report.backLabel')}
           />
         </div>

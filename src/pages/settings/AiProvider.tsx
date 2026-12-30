@@ -178,9 +178,9 @@ export default function AiProvider() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <header>
-        <h1 className="text-headline text-ink">{t('settings.aiProvider.title')}</h1>
+        <h2 className="text-headline text-ink">{t('settings.aiProvider.title')}</h2>
       </header>
 
       <ModeSection
@@ -210,7 +210,7 @@ export default function AiProvider() {
           <button
             type="button"
             onClick={() => void handleClearSessionKeys()}
-            className="ml-2 text-caption text-danger underline-offset-2 hover:underline"
+            className="ml-2 inline-flex min-h-11 items-center text-caption text-danger underline-offset-2 hover:underline"
           >
             {t('settings.aiProvider.clearSessionKeys')}
           </button>

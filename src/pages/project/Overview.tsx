@@ -44,7 +44,7 @@ export default function Overview({ projectId }: { projectId: string }) {
   )
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="space-y-6">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map((s) => (
           <Link
@@ -210,7 +210,7 @@ export default function Overview({ projectId }: { projectId: string }) {
       )}
 
       {data.staleExperimentCount > 0 && (
-        <section className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-surface-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <section className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-surface-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <p className="text-body-sm text-ink-secondary">
             {t('overview.staleExperiments', { count: data.staleExperimentCount })}
           </p>

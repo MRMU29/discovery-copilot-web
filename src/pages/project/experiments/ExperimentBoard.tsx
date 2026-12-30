@@ -120,20 +120,20 @@ function BoardColumn({
         isOver ? 'border-accent-ink bg-accent/5' : 'border-transparent bg-well'
       }`}
     >
-      <h3 className="flex flex-wrap items-center gap-2 px-1 pb-2 text-eyebrow text-ink-muted">
+      <h3 className="flex flex-wrap items-center gap-2 px-4 pb-2 text-eyebrow text-ink-muted">
         {t(EXPERIMENT_STATUS_META[status].labelKey)}
         <span className="rounded-full border border-hairline bg-surface-1 px-1.5 text-caption text-ink-faint">
           {count}
         </span>
         {pending > 0 && (
-          <span className="rounded-full border border-warning/40 bg-tint-yellow px-1.5 text-caption text-ink">
+          <span className="rounded-full border border-warning/40 bg-warning/10 px-1.5 text-caption text-ink">
             {t('experiments.board.pendingResultCount', { count: pending })}
           </span>
         )}
       </h3>
       <div className="space-y-3">{children}</div>
       {count === 0 && (
-        <p className="px-1 py-3 text-caption text-ink-faint">{t('experiments.board.emptyColumn')}</p>
+        <p className="px-4 py-3 text-caption text-ink-faint">{t('experiments.board.emptyColumn')}</p>
       )}
     </section>
   )

@@ -95,6 +95,12 @@ export async function listDeletedProjects(): Promise<Project[]> {
   return rows.filter((r) => r.deletedAt != null).map((r) => projectSchema.parse(r))
 }
 
+/** All project rows (live + recycle bin) from a single table scan. */
+export async function listAllProjects(): Promise<Project[]> {
+  const rows = await projectsRepo.all()
+  return rows.map((r) => projectSchema.parse(r))
+}
+
 /**
  * Cascades one project's child rows. Joins the caller's rw transaction when
  * one is open (deleteProjectCascade / import overwrite own the outer scope).

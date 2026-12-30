@@ -193,7 +193,7 @@ export function PluginImportDialog({ open, onClose, onDone }: PluginImportDialog
         )}
 
         {preview && !preview.ok && preview.problems.length > 0 && (
-          <div className="rounded-lg border border-danger/25 bg-tint-orange p-3">
+          <div className="rounded-lg border border-danger/25 bg-danger/5 p-3">
             <PluginProblemList problems={preview.problems} />
           </div>
         )}
@@ -215,7 +215,7 @@ export function PluginImportDialog({ open, onClose, onDone }: PluginImportDialog
                       version: previewManifest.version,
                     })}
               </h3>
-              <p className="mt-1 font-mono text-[11px] text-ink-faint">
+              <p className="mt-1 font-mono text-caption text-ink-faint">
                 {previewManifest.id} · v{previewManifest.version} · apiVersion {previewManifest.apiVersion}
               </p>
             </div>
@@ -231,7 +231,7 @@ export function PluginImportDialog({ open, onClose, onDone }: PluginImportDialog
                   ))}
                 </ul>
                 {newCapabilities.length > 0 && (
-                  <div className="space-y-2 rounded-md border border-warning/50 bg-tint-orange p-2">
+                  <div className="space-y-2 rounded-md border border-warning/50 bg-warning/10 p-2">
                     <p className="text-caption font-semibold text-ink">{t('plugins.newCapabilities')}</p>
                     <ul className="space-y-1 text-caption text-ink-secondary">
                       {newCapabilities.map((cap) => (

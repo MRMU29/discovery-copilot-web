@@ -6,18 +6,9 @@ import type { PluginStorePort } from '@/plugins/ports'
 import {
   PluginRegistry,
   type PluginRegistrySnapshot,
-  type ResolvedPluginCommand,
-  type ResolvedReportTemplate,
-  type ResolvedWidget,
 } from '@/plugins/registry'
 import type { ValidatePluginResult } from '@/plugins/validate'
-import type {
-  PluginConfigValues,
-  PluginLocale,
-  PluginPromptTemplate,
-  PromptTask,
-  WidgetSlot,
-} from '@/schemas/plugin'
+import type { PluginConfigValues, PluginLocale } from '@/schemas/plugin'
 
 /**
  * 插件框架服务层入口：把 Dexie 三张表装配成注册表的窄端口，并暴露给 UI/其他
@@ -141,36 +132,6 @@ export function getPluginConfig(id: string): PluginConfigValues {
 /** 导出声明式插件 package（canonical JSON 文本）；未知或内置插件返回 null。 */
 export function exportPluginPackage(id: string): string | null {
   return getPluginRegistry().exportPackage(id)
-}
-
-export async function resolvePluginPrompts(task: PromptTask): Promise<PluginPromptTemplate[]> {
-  await ensurePluginsReady()
-  return getPluginRegistry().resolvePrompt(task)
-}
-
-export async function resolvePluginPromptTemplate(ref: string): Promise<PluginPromptTemplate | undefined> {
-  await ensurePluginsReady()
-  return getPluginRegistry().resolvePromptTemplate(ref)
-}
-
-export async function resolvePluginCommands(): Promise<ResolvedPluginCommand[]> {
-  await ensurePluginsReady()
-  return getPluginRegistry().resolveCommands()
-}
-
-export async function resolvePluginReportTemplates(): Promise<ResolvedReportTemplate[]> {
-  await ensurePluginsReady()
-  return getPluginRegistry().resolveReportTemplates()
-}
-
-export async function resolvePluginReportTemplate(ref: string): Promise<ResolvedReportTemplate | undefined> {
-  await ensurePluginsReady()
-  return getPluginRegistry().resolveReportTemplate(ref)
-}
-
-export async function resolvePluginWidgets(slot: WidgetSlot): Promise<ResolvedWidget[]> {
-  await ensurePluginsReady()
-  return getPluginRegistry().resolveWidgets(slot)
 }
 
 export async function runPluginHook<N extends PluginHookName>(
