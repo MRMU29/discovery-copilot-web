@@ -1,4 +1,6 @@
+minimumReleaseAgeExclude:
+  - minimatch@11.0.31
 overrides:
   undici: 8.12.2
-  minimatch: 11.0.10
+  minimatch: 11.0.31
   cross-spawn: 7.1.2
