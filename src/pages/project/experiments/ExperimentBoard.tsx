@@ -145,7 +145,7 @@ function DraggableExperiment({ experiment, children }: { experiment: Experiment;
   return (
     <div
       ref={setNodeRef}
-      className={isDragging ? 'relative z-10 opacity-60' : 'relative'}
+      className={isDragging ? 'relative z-[var(--z-raised)] opacity-60' : 'relative'}
       style={
         transform
           ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }

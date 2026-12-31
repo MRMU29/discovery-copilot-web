@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { translate } from '@/lib/i18n'
+import { Button } from '@/components/ui/Button'
 
 interface Props {
   children: ReactNode
@@ -44,13 +45,9 @@ export class ErrorBoundary extends Component<Props, State> {
           <p className="mt-3 overflow-wrap-anywhere rounded-md bg-surface-2 px-3 py-2 font-mono text-caption text-ink-secondary">
             {error.message}
           </p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="mt-5 min-h-11 rounded-btn bg-accent px-4 py-2.5 text-button text-white shadow-xs hover:bg-accent-hover"
-          >
+          <Button className="mt-5" onClick={() => window.location.reload()}>
             {translate('error.boundaryReload')}
-          </button>
+          </Button>
         </div>
       </div>
     )

@@ -12,6 +12,7 @@ export const ko: Dict = {
   'shell.backToProjects': '프로젝트 목록으로 돌아가기',
   'shell.projectNotFound': '프로젝트를 찾을 수 없습니다',
   'shell.projectNotFoundDesc': '삭제되었거나 링크가 잘못되었을 수 있습니다.',
+  'shell.skipToContent': '본문으로 건너뛰기',
 
   // ---- confirm ----
   'confirm.confirmTitle': '확인',

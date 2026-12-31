@@ -12,6 +12,7 @@ export const ja: Dict = {
   'shell.backToProjects': 'プロジェクト一覧に戻る',
   'shell.projectNotFound': 'プロジェクトが見つかりません',
   'shell.projectNotFoundDesc': '削除されたか、リンクが誤っている可能性があります。',
+  'shell.skipToContent': 'メインコンテンツへスキップ',
 
   // ---- confirm ----
   'confirm.confirmTitle': '確認',

@@ -1,5 +1,6 @@
 /** Async-state primitives: loading / empty / error — every panel ships all three (plan §8.3). */
 import { useT } from '@/lib/i18n'
+import { Button } from '@/components/ui/Button'
 import { CompassIcon } from '@/components/ui/icons'
 
 export function Skeleton({ className = '' }: { className?: string }) {
@@ -57,13 +58,9 @@ export function ErrorState({ title, message, onRetry }: ErrorStateProps) {
       <p className="text-subhead text-ink sm:text-card-title">{heading}</p>
       <p className="max-w-md text-body-sm text-ink-muted">{message}</p>
       {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-3 min-h-11 rounded-btn bg-accent px-4 py-2.5 text-button text-white shadow-xs hover:bg-accent-hover"
-        >
+        <Button className="mt-3" onClick={onRetry}>
           {t('common.retry')}
-        </button>
+        </Button>
       )}
     </div>
   )

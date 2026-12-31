@@ -110,7 +110,7 @@ export default function ProjectRoute() {
       {/* Mobile bottom tab bar — 安卓优先；长标签在窄屏可断行，不裁内容 */}
       <nav
         aria-label={t('nav.sections')}
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-surface-1 shadow-pop md:hidden"
+        className="fixed inset-x-0 bottom-0 z-[var(--z-tabbar)] border-t border-hairline bg-surface-1 shadow-pop md:hidden"
       >
         <div className="mx-auto grid max-w-6xl grid-cols-3 pb-[max(env(safe-area-inset-bottom),0.375rem)] pt-1 sm:grid-cols-6">
           {PROJECT_SECTIONS.map((s) => (

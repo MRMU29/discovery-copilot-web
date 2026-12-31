@@ -10,6 +10,7 @@ import {
   freeSlot,
   ostTableRows,
   requiredParentType,
+  snapPosition,
   tidyLayout,
   visibleNodes,
 } from '@/pages/project/ost/ost-meta'
@@ -348,5 +349,39 @@ describe('tidyLayout（整理布局）', () => {
       node({ id: 'b', type: 'opportunity', parentId: 'a', title: 'b' }),
     ]
     expect(tidyLayout(nodes)).toHaveLength(2)
+  })
+})
+
+describe('snapPosition（拖拽落点吸附 8px 网格）', () => {
+  it('非 8 的倍数落到最近的 8 的倍数', () => {
+    expect(snapPosition(10, 13)).toEqual({ x: 8, y: 16 })
+    expect(snapPosition(11.9, 3.9)).toEqual({ x: 8, y: 0 })
+    expect(snapPosition(12, 4)).toEqual({ x: 16, y: 8 })
+  })
+
+  it('已对齐的坐标保持不变', () => {
+    expect(snapPosition(0, 0)).toEqual({ x: 0, y: 0 })
+    expect(snapPosition(16, 24)).toEqual({ x: 16, y: 24 })
+    expect(snapPosition(120, 216)).toEqual({ x: 120, y: 216 })
+  })
+
+  it('负值与 0 仍被钳制在 0', () => {
+    expect(snapPosition(-1, -0)).toEqual({ x: 0, y: 0 })
+    expect(snapPosition(-3.5, -5)).toEqual({ x: 0, y: 0 })
+    expect(snapPosition(-1000, -0.4)).toEqual({ x: 0, y: 0 })
+  })
+
+  it('大坐标不溢出，结果仍落在网格上', () => {
+    const big = snapPosition(1_000_000, 12_345_678.9)
+    expect(Number.isFinite(big.x) && Number.isFinite(big.y)).toBe(true)
+    expect(big.x).toBe(1_000_000)
+    expect(big.y).toBe(12_345_680)
+    expect(big.y % 8).toBe(0)
+    // 非有限输入退到原点，不把 NaN 写进库
+    expect(snapPosition(Number.NaN, Number.POSITIVE_INFINITY)).toEqual({ x: 0, y: 0 })
+  })
+
+  it('可指定其他网格步长', () => {
+    expect(snapPosition(13, 21, 4)).toEqual({ x: 12, y: 20 })
   })
 })

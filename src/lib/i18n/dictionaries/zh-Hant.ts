@@ -12,6 +12,7 @@ export const zhHant: Dict = {
   'shell.backToProjects': '返回專案列表',
   'shell.projectNotFound': '專案不存在',
   'shell.projectNotFoundDesc': '該專案可能已被刪除或連結有誤。',
+  'shell.skipToContent': '跳至主要內容',
 
   // ---- confirm ----
   'confirm.confirmTitle': '請確認',

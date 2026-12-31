@@ -100,7 +100,7 @@ export function OstNodeCard({
       style={{ left: x, top: y, width: NODE_WIDTH, minHeight: NODE_HEIGHT, touchAction: 'none' }}
       className={`absolute rounded-lg border bg-surface-1 p-2.5 shadow-card transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink ${
         cutting ? 'border-dashed border-accent-ink ring-1 ring-accent-ink' : 'border-hairline'
-      } ${isDragging ? 'z-10 opacity-80' : ''}`}
+      } ${isDragging ? 'z-[var(--z-raised)] opacity-80' : ''}`}
     >
       <div className="flex items-center gap-1.5">
         <span

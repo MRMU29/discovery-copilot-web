@@ -157,6 +157,18 @@ export default function AppShell() {
 
   return (
     <div className="dc-app-enter flex min-h-full">
+      {/* 跳到主内容（WCAG 2.4.1）：默认视觉隐藏，获焦时浮在左上角；
+          回车直接把焦点交给 <main>，不往地址栏写 hash。 */}
+      <a
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault()
+          mainRef.current?.focus()
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[var(--z-modal)] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-btn focus:bg-accent focus:px-4 focus:py-2.5 focus:text-button focus:text-white focus:shadow-pop"
+      >
+        {t('shell.skipToContent')}
+      </a>
       {/* 桌面固定左侧导航（≥768px 保持现状）：底色 + 1px 分隔，不用重投影 */}
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-hairline bg-surface-1 md:flex">
         <Link to="/" className="flex h-16 shrink-0 items-center gap-2.5 border-b border-hairline px-5">
@@ -186,7 +198,7 @@ export default function AppShell() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* 移动端顶栏：汉堡开抽屉 + 品牌 + 主题/设置快捷键；状态栏安全区见 dc-safe-top */}
-        <header className="dc-safe-top sticky top-0 z-40 border-b border-hairline bg-canvas/85 backdrop-blur md:hidden">
+        <header className="dc-safe-top sticky top-0 z-[var(--z-sticky)] border-b border-hairline bg-canvas/85 backdrop-blur md:hidden">
           <div className="flex h-16 items-center gap-1 px-2">
             <button
               type="button"
@@ -226,6 +238,7 @@ export default function AppShell() {
           </div>
         )}
         <main
+          id="main-content"
           ref={mainRef}
           tabIndex={-1}
           className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 outline-none md:px-8 md:py-10"
@@ -242,7 +255,7 @@ export default function AppShell() {
 
       {/* 移动端抽屉：遮罩 + 左滑面板，当前路由高亮，Esc / 点遮罩 / 点链接收起 */}
       {menuOpen && (
-        <div className="fixed inset-0 z-50 md:hidden">
+        <div className="fixed inset-0 z-[var(--z-drawer)] md:hidden">
           <div
             className="dc-app-enter absolute inset-0 bg-scrim/55 backdrop-blur-sm"
             onClick={() => setMenuOpen(false)}

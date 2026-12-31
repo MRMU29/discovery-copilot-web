@@ -52,6 +52,22 @@ export function quantizeZoom(z: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(z * 10) / 10))
 }
 
+/** 拖拽落点吸附网格（px）：节点坐标取 8 的倍数，与画布 28px 点阵同源。 */
+export const OST_GRID = 8
+
+/**
+ * 把拖拽落点吸附到 8px 网格，并钳制在画布原点右下方（各轴 ≥ 0）。
+ * 纯函数：OstCanvas 的 handleDragEnd 与单测共用同一把尺子，避免「拖完落点带小数」。
+ */
+export function snapPosition(x: number, y: number, grid = OST_GRID): { x: number; y: number } {
+  const step = grid > 0 ? grid : OST_GRID
+  const snap = (value: number) => {
+    if (!Number.isFinite(value)) return 0
+    return Math.max(0, Math.round(value / step) * step)
+  }
+  return { x: snap(x), y: snap(y) }
+}
+
 export interface BoundingBox {
   minX: number
   minY: number

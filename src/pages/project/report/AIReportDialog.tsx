@@ -432,9 +432,14 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
           {renderView === 'render' ? (
             <div
               aria-label={t('ai.report.previewAria')}
-              className="reading-surface reading-prose max-h-[46dvh] overflow-y-auto rounded-lg border border-hairline p-5"
-              dangerouslySetInnerHTML={{ __html: renderMarkdown(draft.content) }}
-            />
+              className="reading-surface max-h-[46dvh] overflow-y-auto rounded-lg border border-hairline p-5"
+            >
+              {/* 行宽不超过 66ch（约 40 汉字/行）；宽表在栏内横向滚动，不撑破预览框 */}
+              <div
+                className="reading-prose max-w-[66ch] overflow-x-auto"
+                dangerouslySetInnerHTML={{ __html: renderMarkdown(draft.content) }}
+              />
+            </div>
           ) : (
             <textarea
               value={draft.content}

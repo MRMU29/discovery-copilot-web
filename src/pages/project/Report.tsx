@@ -173,7 +173,7 @@ export default function Report({ projectId }: { projectId: string }) {
                 >
                   {r.title}
                 </button>
-                <div className="relative z-10">
+                <div className="relative z-[var(--z-raised)]">
                   <Button variant="ghost" onClick={() => void handleDelete(r)}>
                     {t('common.delete')}
                   </Button>

@@ -300,19 +300,26 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
         </div>
       ) : (
         <div ref={docRef} className="reading-surface overflow-hidden rounded-lg border border-hairline shadow-card">
-          <div className="px-6 pb-1 pt-7 sm:px-9">
-            <p className="text-xs font-semibold uppercase tracking-wider text-reading-ink-secondary">
-              Discovery Report
-            </p>
-            <h1 className="mt-2 text-2xl font-semibold leading-tight text-reading-ink">{report.title}</h1>
-            {projectName && <p className="mt-1 text-caption text-reading-ink-secondary">{t('report.projectLabel')}{projectName}</p>}
-            <p className="text-caption text-reading-ink-secondary">{reportMetaLine(report)}</p>
+          {/*
+            阅读列：标题块 / 分隔线 / 正文同处一栏 66ch，整栏在卡片内水平居中。
+            白纸与分隔线仍占满原卡片，只有文档列收窄；prose 的 px 与栏内标题块 px 同值，
+            三块左缘因此对齐（窄屏下栏宽贴满，左右内边距仍然对称）。
+          */}
+          <div className="mx-auto max-w-[66ch]">
+            <div className="px-6 pb-1 pt-7 sm:px-9">
+              <p className="text-xs font-semibold uppercase tracking-wider text-reading-ink-secondary">
+                Discovery Report
+              </p>
+              <h1 className="mt-2 text-2xl font-semibold leading-tight text-reading-ink">{report.title}</h1>
+              {projectName && <p className="mt-1 text-caption text-reading-ink-secondary">{t('report.projectLabel')}{projectName}</p>}
+              <p className="text-caption text-reading-ink-secondary">{reportMetaLine(report)}</p>
+            </div>
+            <hr className="mx-6 border-reading-border sm:mx-9" />
+            <div
+              className="reading-prose max-w-[66ch] overflow-x-auto px-6 py-4 pb-8 sm:px-9"
+              dangerouslySetInnerHTML={{ __html: renderMarkdown(report.content) }}
+            />
           </div>
-          <hr className="mx-6 border-reading-border sm:mx-9" />
-          <div
-            className="reading-prose px-6 py-4 pb-8 sm:px-9"
-            dangerouslySetInnerHTML={{ __html: renderMarkdown(report.content) }}
-          />
         </div>
       )}
 

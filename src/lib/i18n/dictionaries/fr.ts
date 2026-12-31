@@ -12,6 +12,7 @@ export const fr: Dict = {
   'shell.backToProjects': 'Retour aux projets',
   'shell.projectNotFound': 'Projet introuvable',
   'shell.projectNotFoundDesc': 'Le projet a peut-être été supprimé ou le lien est erroné.',
+  'shell.skipToContent': 'Aller au contenu principal',
 
   // ---- confirm ----
   'confirm.confirmTitle': 'Confirmer',

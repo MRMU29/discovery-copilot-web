@@ -26,6 +26,14 @@
  *   主卡片内边距 16 → 20（sm）；卡片内标题条与列表行同宽（px-4 sm:px-5）。
  *   看板列 gap-4 等分，列标题与卡片正文同缩进（px-4）。
  * ───────────────────────────────────────────────────────────────────
+ * ── Motion / z 轴令牌（`pnpm ui:check` 守护）──────────────────────────
+ *   时长档：--duration-fast/exit/state/enter（120/170/180/240ms），
+ *   更长的路由 / 错峰 / 首屏：--duration-page/rise/app（280/320/400ms）。
+ *   唯一标准缓动 --ease-standard；纯淡出淡入仍用 ease-in / ease-out。
+ *   z 轴：--z-raised 10 / --z-sticky 40 / --z-tabbar 40 / --z-drawer 50 / --z-modal 60。
+ *   改设计系统前后跑 `pnpm ui:check`：禁硬编码色值、禁任意值字号、
+ *   禁裸 z-10..z-50、要求本文件末尾的全局 reduced-motion 兜底仍在。
+ * ───────────────────────────────────────────────────────────────────
  */
 
 @theme {
@@ -141,6 +149,31 @@
   --shadow-card: 0 1px 2px rgba(17, 18, 31, 0.04), 0 1px 1px rgba(17, 18, 31, 0.02);
   --shadow-pop: 0 6px 16px -6px rgba(17, 18, 31, 0.14), 0 2px 4px -2px rgba(17, 18, 31, 0.06);
   --shadow-modal: 0 28px 56px -20px rgba(17, 18, 31, 0.3), 0 8px 20px -12px rgba(17, 18, 31, 0.14);
+}
+
+/*
+ * ── Motion / z 轴令牌 ─────────────────────────────────────────────────
+ * 时长分档：控件反馈 120 / 退场 170 / 状态迁移 180 / 进场 240；
+ * 更长的路由与首屏两档（280 / 400）沿用同一条标准缓动。
+ * 曲线只留一条 cubic-bezier(0.2, 0.8, 0.2, 1)，纯淡出淡入仍用 ease-in / ease-out。
+ * z 轴语义分层（越大越靠前）：组件内抬升 10 < 吸顶栏 / 底部 tab 40 < 抽屉 50 < 弹窗 60。
+ * Dialog 必须压在移动抽屉之上——同为 50 时抽屉开着弹出的确认框会被盖住。
+ * ─────────────────────────────────────────────────────────────────────── */
+:root {
+  --duration-fast: 120ms;
+  --duration-exit: 170ms;
+  --duration-state: 180ms;
+  --duration-enter: 240ms;
+  --duration-page: 280ms;
+  --duration-rise: 320ms;
+  --duration-app: 400ms;
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --z-raised: 10;
+  --z-sticky: 40;
+  --z-tabbar: 40;
+  --z-drawer: 50;
+  --z-modal: 60;
 }
 
 :root,
@@ -345,14 +378,14 @@ p {
 }
 
 .dc-app-enter {
-  animation: dc-fade-in 0.4s ease-out both;
+  animation: dc-fade-in var(--duration-app) ease-out both;
 }
 
 .dc-page-enter {
   /* backwards, not both: a retained `transform: none` frame still computes to
      matrix(1,0,0,1,0,0) and would make every `position: fixed` descendant
      (Dialog, mobile tab bar) position against this container instead of the viewport. */
-  animation: dc-rise-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation: dc-rise-in var(--duration-page) var(--ease-standard) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -396,7 +429,7 @@ p {
 }
 
 .dc-drawer-panel {
-  animation: dc-drawer-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: dc-drawer-in var(--duration-enter) var(--ease-standard) both;
 }
 
 /* 横向滚动分区（设置 tabs / 等价表格）：细滚动条 + 惯性滚动，
@@ -455,17 +488,17 @@ p {
 
 /* 弹窗：240ms 进 / 170ms 出。出场期间面板不可点，inert 由 Dialog 的计数控制。 */
 .dc-dialog-enter {
-  animation: dc-dialog-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation: dc-dialog-in var(--duration-enter) var(--ease-standard) backwards;
 }
 .dc-dialog-exit {
-  animation: dc-dialog-out 170ms ease-in forwards;
+  animation: dc-dialog-out var(--duration-exit) ease-in forwards;
   pointer-events: none;
 }
 .dc-scrim-enter {
-  animation: dc-fade-in 240ms ease-out backwards;
+  animation: dc-fade-in var(--duration-enter) ease-out backwards;
 }
 .dc-scrim-exit {
-  animation: dc-fade-out 170ms ease-in forwards;
+  animation: dc-fade-out var(--duration-exit) ease-in forwards;
   pointer-events: none;
 }
 
@@ -499,7 +532,7 @@ p {
   border-radius: 9999px;
   background-color: currentColor;
   transform: translateY(-50%);
-  transition: height 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: height var(--duration-state) var(--ease-standard);
 }
 .dc-nav-link[aria-current='page']::before {
   height: 18px;
@@ -514,8 +547,8 @@ p {
     transparent 72%
   );
   transition:
-    box-shadow 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    background-color 180ms ease-out;
+    box-shadow var(--duration-state) var(--ease-standard),
+    background-color var(--duration-state) ease-out;
 }
 .dc-liquid:hover,
 .dc-liquid:focus-visible {
@@ -618,7 +651,7 @@ p {
 
 /* 3. 网格入场：错峰 45ms，最多排到第 8 张（再往后一起出现）。 */
 .dc-rise {
-  animation: dc-rise-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation: dc-rise-in var(--duration-rise) var(--ease-standard) backwards;
   animation-delay: calc(var(--dc-i, 0) * 45ms);
 }
 
@@ -639,8 +672,8 @@ p {
   background: var(--color-accent-soft);
   opacity: 0;
   transition:
-    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    height 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform var(--duration-state) var(--ease-standard),
+    height var(--duration-state) var(--ease-standard),
     opacity 150ms ease-out;
 }
 
@@ -713,5 +746,21 @@ p {
   }
   .dc-palette-mark {
     transition: none;
+  }
+}
+
+/* ── 全局减弱动效兜底（放在所有精细禁用块之后）──────────────────────
+ * 上面按类逐个禁用只覆盖 .dc-* 动效；Tailwind 的 transition / transition-colors
+ * 以及零散的 animation 仍会动。这里统一压时长：不用 animation: none，
+ * 因为 Dialog 依赖退场动画与定时器收尾，保留事件只压时长。
+ * ─────────────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

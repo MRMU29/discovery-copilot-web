@@ -141,7 +141,7 @@ export function Dialog({ open, title, onClose, size = 'md', initialFocus, childr
   if (!mounted) return null
   return createPortal(
     <div
-      className={`fixed inset-0 z-50 flex items-end justify-center bg-scrim/55 backdrop-blur-sm sm:items-center sm:p-6 ${
+      className={`fixed inset-0 z-[var(--z-modal)] flex items-end justify-center bg-scrim/55 backdrop-blur-sm sm:items-center sm:p-6 ${
         exiting ? 'dc-scrim-exit' : 'dc-scrim-enter'
       }`}
       onMouseDown={(event) => {

@@ -20,6 +20,7 @@ export const zhHans = {
   'shell.backToProjects': '返回项目列表',
   'shell.projectNotFound': '项目不存在',
   'shell.projectNotFoundDesc': '该项目可能已被删除或链接有误。',
+  'shell.skipToContent': '跳到主要内容',
 
   // ---- confirm ----
   'confirm.confirmTitle': '请确认',

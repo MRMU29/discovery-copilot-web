@@ -12,6 +12,7 @@ export const ru: Dict = {
   'shell.backToProjects': 'К списку проектов',
   'shell.projectNotFound': 'Проект не найден',
   'shell.projectNotFoundDesc': 'Возможно, проект был удалён или ссылка неверна.',
+  'shell.skipToContent': 'Перейти к основному содержимому',
 
   // ---- confirm ----
   'confirm.confirmTitle': 'Подтвердите',

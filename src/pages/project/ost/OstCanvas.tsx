@@ -8,6 +8,7 @@ import {
   NODE_WIDTH,
   fitToNodes,
   quantizeZoom,
+  snapPosition,
   visibleNodes,
   type VisibleRect,
 } from './ost-meta'
@@ -189,11 +190,9 @@ export function OstCanvas({
 
   function handleDragEnd(event: DragEndEvent) {
     const start = (event.active.data.current?.position ?? { x: 0, y: 0 }) as OstNode['position']
-    onPosition(
-      String(event.active.id),
-      Math.max(0, start.x + event.delta.x / zoom),
-      Math.max(0, start.y + event.delta.y / zoom),
-    )
+    // 落点吸附到 8px 网格并夹在画布内，拖完的坐标是整洁的整数而不是任意浮点。
+    const next = snapPosition(start.x + event.delta.x / zoom, start.y + event.delta.y / zoom)
+    onPosition(String(event.active.id), next.x, next.y)
   }
 
   function handleScroll() {
