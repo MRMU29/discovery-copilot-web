@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { AIError, classifyAIError, userMessage } from '@/ai/errors'
 import { requestJson } from '@/ai/providers/http'
+import { DomainError, describeError } from '@/lib/errors'
+import { setLocale, translate } from '@/lib/i18n'
 
 function abortWithReason(name: string): DOMException {
   const err = new DOMException('aborted', 'AbortError')
@@ -64,6 +66,54 @@ describe('AI error taxonomy (§6.2)', () => {
     for (const code of ['NOT_CONFIGURED', 'UNAUTHORIZED', 'RATE_LIMITED', 'TIMEOUT', 'NETWORK', 'PARSE', 'ABORTED', 'BUDGET', 'UNKNOWN'] as const) {
       expect(userMessage(code).length).toBeGreaterThan(4)
     }
+  })
+})
+
+describe('DomainError · describeError (batch D)', () => {
+  it('translates a keyed DomainError through t with interpolated params', () => {
+    const err = new DomainError('CAPACITY_LIMIT', '单项目假设数已达上限 12', {
+      key: 'errors.assumption.capacity',
+      params: { max: 12 },
+    })
+    const calls: Array<{ key: string; params?: Record<string, string | number> }> = []
+    const t = ((key: string, params?: Record<string, string | number>) => {
+      calls.push({ key, params })
+      return 'translated'
+    }) as typeof translate
+    expect(describeError(err, t)).toBe('translated')
+    expect(calls).toEqual([{ key: 'errors.assumption.capacity', params: { max: 12 } }])
+  })
+
+  it('interpolates against the active dictionary locale', async () => {
+    const err = new DomainError('NOT_FOUND', '决策不存在: d1', {
+      key: 'errors.decision.notFound',
+      params: { id: 'd1' },
+    })
+    await setLocale('en')
+    try {
+      expect(describeError(err)).toBe('Decision not found: d1')
+    } finally {
+      await setLocale('zh-Hans')
+    }
+    expect(describeError(err)).toBe('决策不存在: d1')
+  })
+
+  it('falls back to the DomainError message when key is absent (even under en)', async () => {
+    const err = new DomainError('NOT_FOUND', '中文兜底文案')
+    expect(err.key).toBeUndefined()
+    expect(err.params).toBeUndefined()
+    await setLocale('en')
+    try {
+      expect(describeError(err, () => 'should-not-be-used')).toBe('中文兜底文案')
+    } finally {
+      await setLocale('zh-Hans')
+    }
+  })
+
+  it('passes non-DomainError values through unchanged', () => {
+    expect(describeError(new Error('plain error'))).toBe('plain error')
+    expect(describeError('raw string')).toBe('raw string')
+    expect(describeError(null)).toBe('null')
   })
 })
 

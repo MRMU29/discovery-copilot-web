@@ -1,3 +1,4 @@
+import { translate } from '@/lib/i18n'
 import { AIError, classifyAIError } from '../errors'
 
 /**
@@ -64,7 +65,7 @@ export async function requestJson<T>(init: JsonRequestInit): Promise<{ status: n
   try {
     return { status: response.status, data: (await response.json()) as T }
   } catch {
-    throw new AIError('PARSE', '响应不是有效 JSON')
+    throw new AIError('PARSE', translate('errors.ai.badResponseJson'))
   } finally {
     dispose()
   }

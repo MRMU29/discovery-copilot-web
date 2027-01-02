@@ -85,23 +85,26 @@ export function BudgetNotice({
   onContinue: () => void
 }) {
   const t = useT()
-  if (!message) return null
+  // live region 常驻：没有预算提示时保留空容器（sr-only 不占布局），填入内容时同一节点被播报。
   return (
-    <div role="alert" className="rounded-lg border border-warning/40 bg-warning/10 p-3">
-      <p className="text-body-sm text-ink">{message}</p>
-      <Button className="mt-2" variant="secondary" onClick={onContinue}>
-        {t('ai.dialog.continueBudget')}
-      </Button>
+    <div role="alert" className={message ? 'rounded-lg border border-warning/40 bg-warning/10 p-3' : 'sr-only'}>
+      {message && (
+        <>
+          <p className="text-body-sm text-ink">{message}</p>
+          <Button className="mt-2" variant="secondary" onClick={onContinue}>
+            {t('ai.dialog.continueBudget')}
+          </Button>
+        </>
+      )}
     </div>
   )
 }
 
-/** 通用错误行；没有错误时不渲染。 */
+/** 通用错误行；没有错误时也保留 role=alert 空容器（sr-only，不撑布局），便于屏幕阅读器播报。 */
 export function ErrorLine({ message }: { message: string | null }) {
-  if (!message) return null
   return (
-    <p role="alert" className="text-body-sm text-danger">
-      {message}
+    <p role="alert" className={message ? 'text-body-sm text-danger' : 'sr-only'}>
+      {message ?? ''}
     </p>
   )
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { translate } from '@/lib/i18n'
 import { AIError } from '../errors'
 import { getPrompt } from '../prompts'
 import type {
@@ -85,7 +86,7 @@ export class GeminiProvider implements AIProvider {
       fetchImpl: this.deps.fetchImpl,
     })
     const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? ''
-    if (!text) throw new AIError('PARSE', '响应缺少 candidates[0].content 文本')
+    if (!text) throw new AIError('PARSE', translate('errors.ai.badResponseCandidates'))
     return { text, usage: this.usageOf(data) }
   }
 
@@ -127,7 +128,7 @@ export class GeminiProvider implements AIProvider {
 function requireKey(deps: AdapterDeps): string {
   const key = deps.getApiKey()
   if (!key) {
-    throw new AIError('NOT_CONFIGURED', '该 Provider 尚未在会话中提供 API Key（设置 → AI Provider）。')
+    throw new AIError('NOT_CONFIGURED', translate('errors.ai.missingApiKey'))
   }
   return key
 }

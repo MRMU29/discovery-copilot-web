@@ -6,7 +6,7 @@
 
 无需账号 · IndexedDB 本地存储 · BYOK · `.dcopilot` 文件跨设备迁移的产品发现工作台
 
-[![Version](https://img.shields.io/badge/version-v0.3.0-2b4ea8?style=for-the-badge)](./package.json)
+[![Version](https://img.shields.io/badge/version-v0.3.1-2b4ea8?style=for-the-badge)](./package.json)
 [![License](https://img.shields.io/badge/license-MIT-227b70?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22%2B-43853d?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-12-227b70?style=for-the-badge&logo=pnpm&logoColor=white)](https://pnpm.io/)
@@ -27,7 +27,7 @@
 
 | 开始使用 | 能力 | 开发与参考 |
 | :--- | :--- | :--- |
-| [快速上手](#快速上手)<br />[手机端](#手机端)<br />[开发](#开发) | [功能一览](#功能一览)<br />[技术栈](#技术栈)<br />[安全模型](#安全模型) | [部署](#部署)<br />[测试](#测试)<br />[插件](#插件)<br />[隐私与数据留存](#隐私与数据留存)<br />[许可证与致谢](#许可证与致谢) |
+| [快速上手](#快速上手)<br />[手机端](#手机端)<br />[开发](#开发) | [功能一览](#功能一览)<br />[技术栈](#技术栈)<br />[安全模型](#安全模型) | [部署](#部署)<br />[测试](#测试)<br />[只读 CLI](#只读-clidcopilot)<br />[插件](#插件)<br />[隐私与数据留存](#隐私与数据留存)<br />[许可证与致谢](#许可证与致谢) |
 
 ## 快速上手
 
@@ -49,10 +49,10 @@
 | 管理产品项目 | 创建 / 重命名 / 归档（可逆，数据保留）/ 删除（回收站保留 30 天）/ 示例项目一键加载；首页汇总跨项目「发现脉搏」（项目 / 活跃项目 / 待验证假设 / 运行中与停滞实验）；项目超过 3 个时首页出现按名称与描述搜索 |
 | 命令面板 | ⌘/Ctrl+K 跳项目、跨项目搜假设、新建假设、导出全部备份、切换主题；项目内可跳到 5 个分区，并可一键复制项目简报（纯文本）；桌面侧栏与移动抽屉均有入口；`?` 打开快捷键表 |
 | 推进下一步 | 项目总览按优先分列出最该验证的 5 条假设与最近决策，直接跳到「设计实验 / 开始实验 / 记录结论 / 记录决策」；工作台汇总跨项目待办（每项目一条，取前 5），项目卡显示待办数；`planned` / `running` 超过 14 天没更新会标黄 |
-| 梳理关键假设 | 八类风险假设、Impact × Risk × (1 − Confidence) 优先级、Recharts 优先级矩阵（含表格等价视图；同坐标圆点合并并标 ×N，公式直接标在图上）；支持按内容搜索、按状态 / 类型筛选、一行一条批量粘贴，实验结论回显在假设卡片上；被证伪的假设收进「已排除」清单（不删，留作为什么不做） |
+| 梳理关键假设 | 八类风险假设、Impact × Risk × (1 − Confidence) 优先级、Recharts 优先级矩阵（含表格等价视图；同坐标圆点合并并标 ×N，公式直接标在图上）；支持按内容搜索、按状态 / 类型筛选、一行一条批量粘贴，实验结论回显在假设卡片上；假设卡可挂**参考资料**（访谈摘录 + 逐字引用摘要，与实验共用同一套素材通道）；被证伪的假设收进「已排除」清单（不删，留作为什么不做） |
 | 规划实验 | 从假设生成 → 审核 → 保存；四列看板（拖拽或键盘改状态）+ 结论（支持 / 推翻 / 不确定）、指标与实测值；结论可标注**证据类型**（直接引语 / 行为数据 / 二手推断）与**强度**（弱 / 中 / 强），随项目包导出；可写**预演决策**（若证实 / 若推翻各做什么），结论出来后还有一条「记录下一步」的决策分叉；实验卡可挂**参考资料**——自己粘贴的原文与 AI 摘要（每条要点附逐字引用，不联网） |
 | 记录决策 | 只追加的决策日志：记录选了什么、依据哪条假设或实验；方向变了就标为已推翻，原文保留；按状态 / 风险类别 / 时间窗筛选，条件存 URL |
-| 画机会解决方案树（OST） | 拖拽 + 双指缩放 + 键盘等价操作 + 表格等价视图 + 视口裁剪；节点变化时自动适应视图，可一键「整理布局」按层重排，新建节点自动避让不叠点；机会节点可标重要度 / 满足度得出**机会分**（1–10），表格视图可按分排序 |
+| 画机会解决方案树（OST） | 拖拽 + 双指缩放 + 键盘等价操作 + 表格等价视图 + 视口裁剪；节点变化时自动适应视图，可一键「整理布局」按层重排，新建节点自动避让不叠点；机会节点可标重要度 / 满足度得出**机会分**（1–10），表格视图可按分排序；机会节点可挂**参考资料**，项目包与评审包会附出处 |
 | 用 AI 辅助发现 | 三种模式：BYOK 直连（OpenAI 兼容 / Gemini）、Prompt Relay（零配置复制粘贴）、Hybrid（混合）；识别 / 实验 / 报告三类任务；审核式工作流（预览 / 应用 / 拒绝 / 重新生成 / 取消）；输出语言跟随界面语言，语气与详略各三档（识别 / 报告 Prompt 1.2.0，实验 Prompt 1.4.0 先给最便宜的一条、写明产出哪类证据并要求预演决策） |
 | 控制 AI 成本 | 请求前 Token/费用预估、预算熔断（单次 + 月度）、近 30 天曲线与任务分布、月度预算进度、CSV 导出；未知定价模型不预估、不熔断 |
 | 产出发现报告 | AI 生成 + 手动撰写，区分 AI 生成与用户确认内容；重新生成先看行级差异，可采纳新版 / 保留旧版 / 逐节合并；可选审阅水印（来源页脚 + AI 段左边线）；导出可选**脱敏**（邮箱 / 手机号 / URL，HTML / Markdown / JSON，下载文件名同步脱敏）与**自动目录**（仅 HTML / Markdown）；HTML（保真推荐）/ Markdown（二次编辑）/ JSON（程序处理）/ PNG（尽力而为）导出 |
@@ -82,19 +82,22 @@ React 18 + TypeScript + Vite · Tailwind CSS 4（设计令牌单一来源 `src/s
 ```bash
 pnpm install
 pnpm dev              # 开发服务器（--host 后可用手机直连）
-pnpm build            # 类型检查 + 产物构建
-pnpm test             # Vitest 全量（120 文件 / 807 用例）
-pnpm test:coverage    # 覆盖率门槛（schemas/db/ai/plugins ≥ 80%，services 纳入统计，整体 ≥ 70%）
+pnpm build            # 类型检查 + 网页产物（dist/）+ 只读 CLI（dist-cli/dcopilot.mjs）
+pnpm build:cli        # 只构建 CLI 伴侣
+pnpm size:check       # 首屏体积门禁：dist/index.html 引用的入口 / modulepreload / CSS 与 CSS url() 按 gzip 合计 ≤ 260 KB；icon / theme-init.js 各 ≤ 4 KB（需先 build）
+pnpm test             # Vitest 全量（166 文件 / 1192 用例）
+pnpm test:coverage    # 覆盖率门槛（schemas/db/ai/plugins 行 ≥ 80%，lib ≥ 93%，services ≥ 91%，app/hooks ≥ 70%，整体行 ≥ 70% 且分支 ≥ 83%）
 pnpm test:stress      # 20 MB 导入压测探针（默认不跑：单例耗时长且随机器负载波动）
-pnpm test:e2e         # Playwright 冒烟 11 条：项目 / 假设 / 已排除 / 备份 / 改名归档 / 决策 / 数据自检 / 命令面板 / 项目包 / 评审包 + 插件导入停用（需本机 Edge）
+pnpm test:e2e         # Playwright 冒烟 14 条：项目 / 假设 / 已排除 / 备份 / 改名归档 / 决策 / 数据自检 / 命令面板 / 项目包 / 评审包 / 评审回填 / 阶段复盘 / 素材提炼 + 插件导入停用（需本机 Edge）
 pnpm lint && pnpm typecheck
-pnpm arch:check       # 分层依赖门禁（基线为空，禁止新增跨层违规）
+pnpm arch:check       # 分层依赖门禁（9 层依赖矩阵，任何违规即失败，零豁免）
 pnpm plugin:check     # 插件契约 / 校验 / 运行时 / 注册表 / 内置插件测试
 pnpm preview          # 生产构建本地预览
 pnpm probe:provider-cors   # Provider 浏览器直连 CORS 矩阵（无 Key）
 ```
 
-- 令牌预览页：`/dev/tokens`；PNG 导出保真探针：`/dev/export-probe`（仅 dev 模式）
+- PNG 导出保真探针：`/dev/export-probe`（仅 dev 模式）
+- 架构诊断：`node scripts/arch-check.mjs --verbose` 额外打印 9 层依赖矩阵、全部内部依赖边与 SCC 成员（默认门禁只输出摘要/违规）
 
 ## 部署
 
@@ -102,7 +105,7 @@ pnpm probe:provider-cors   # Provider 浏览器直连 CORS 矩阵（无 Key）
 
 1. Cloudflare 控制台 → Workers & Pages → Create → Pages → 连接 `MRMU29/discovery-copilot-web`
 2. 构建命令 `pnpm build`，输出目录 `dist`
-3. 环境变量建议设 `NODE_VERSION=24`、`PNPM_VERSION=12.6`（Cloudflare 构建机默认版本可能偏旧）
+3. 环境变量建议设 `NODE_VERSION=24`、`PNPM_VERSION=12.6`（Cloudflare 构建机默认版本可能偏旧）；最低要求见 `package.json` 的 `engines`（Node ≥ 22、pnpm ≥ 10），CI 使用 Node 22 并固定 pnpm 12.6.0，Cloudflare 推荐 Node 24 / pnpm 12.6
 4. `public/_redirects`（SPA 深链 fallback）与 `public/_headers`（CSP 等安全响应头）随构建自动生效
 
 <details>
@@ -166,8 +169,6 @@ pnpm security:check                                       # 下面四项 + 敏�
 3. 全部文本源码不得包含真实密钥形态（OpenAI/GitHub/AWS/Google/Anthropic Key 长度校验、PEM 私钥头，以及 `apiKey` / `secret` / `token` 等赋值式敏感关键词）
 4. 发布仓库中不得混入内部文档（AGENTS/HANDOFF/验收记录等）
 
-本地构建前还有一道 `scripts/prepare-release.mjs`：重建发布目录时自动校验发布树零内部材料、零用户数据、零密钥形态，任一命中即中止。
-
 GitHub 仓库端：本仓库已配置 `.github/dependabot.yml`（npm / GitHub Actions 周检）。**Secret Scanning、Push Protection 与 Dependabot alerts 属于仓库设置，公开 API 无法读取（仅管理员可见），请在 GitHub → Settings → Code security 中自行确认已开启**，本 README 不对其状态作保证。`.env.example` 仅为命名约定示例——应用运行时不需要环境变量。
 
 ## 浏览器兼容基线
@@ -194,17 +195,58 @@ GitHub 仓库端：本仓库已配置 `.github/dependabot.yml`（npm / GitHub Ac
 
 ## 测试
 
-单元 + 集成 + 组件测试（Vitest，当前 120 文件 / 807 用例；fake-indexeddb 覆盖 IndexedDB 事务与迁移，`@testing-library/react` 覆盖 Dialog / FieldHint / 命令面板的焦点与状态），导入「合法 / 非法 / 损坏 / 旧版本 / 冲突 / 回滚」六类场景均有专测。覆盖率门槛：`schemas`/`db`/`ai`/`plugins` 行覆盖 ≥ 80%，`services` 纳入统计（整体 ≥ 70%，实际约 92%）。
+单元 + 集成 + 组件测试（Vitest，当前 166 文件 / 1192 用例；fake-indexeddb 覆盖 IndexedDB 事务与迁移，`@testing-library/react` 覆盖 Dialog / FieldHint / 命令面板的焦点与状态），导入「合法 / 非法 / 损坏 / 旧版本 / 冲突 / 回滚」六类场景均有专测；`tests/cli/` 覆盖 CLI 参数解析、三个命令与退出码契约，并在测试内构建真实产物、用子进程跑 `dcopilot` 冒烟。覆盖率门槛：`schemas`/`db`/`ai`/`plugins` 行覆盖 ≥ 80%，`lib` 行 ≥ 93%、`services` 行 ≥ 91%、`app/hooks` 行 ≥ 70%，整体行覆盖 ≥ 70% 且全局分支覆盖 ≥ 83%；统计口径为 `src/schemas`、`src/lib`、`src/db`、`src/ai`、`src/services`、`src/plugins`、`src/app/hooks` 七层，**不含** `components` / `pages` 等 UI 层。本次实测七层合计行覆盖 92.43%（语句 91.06% / 分支 85.91% / 函数 89.17%），其中 `lib` 行 94.71%、`services` 行 91.8%、`app/hooks` 行 71.22%。CI 的测试步骤直接执行 `pnpm test:coverage`，阈值不达标即失败。
 
 三层门禁：
 
 | 层 | 命令 | 说明 |
 | --- | --- | --- |
-| 静态 | `pnpm lint` / `pnpm typecheck` / `pnpm arch:check` | ESLint（含 react-hooks）+ `tsc --noEmit` + 分层依赖门禁（`scripts/arch-check.mjs`，基线为空、零豁免） |
+| 静态 | `pnpm lint` / `pnpm ui:check` / `pnpm typecheck` / `pnpm arch:check` | ESLint（含 react-hooks；type-aware 推荐规则作用于 `src/services/**` 与 `src/app/hooks/**`）+ 设计系统门禁（`scripts/ui-check.mjs`：令牌色值 / 字号 / z-index 层级 / 减弱动效）+ `tsc --noEmit` + 分层依赖门禁（`scripts/arch-check.mjs`，9 层依赖矩阵 + 硬规则，任何违规即失败、零豁免） |
 | 回归 | `pnpm test` / `pnpm test:coverage` / `pnpm plugin:check` | 20 MB 导入压测移出默认集（单例耗时随机器负载波动，会拖垮回归），单独 `pnpm test:stress`；插件测试可单独 `pnpm plugin:check` |
-| 端到端 | `pnpm test:e2e` | Playwright + 本机 Edge 十一条冒烟：新建项目 / 录入假设 / 已排除清单 / 导出 `.dcopilot` / 改名归档 / 记录决策 / 数据自检 / 命令面板 / 项目包 / 评审包 + 插件导入停用 |
+| 端到端 | `pnpm test:e2e` | Playwright + 本机 Edge 十四条冒烟：新建项目 / 录入假设 / 已排除清单 / 导出 `.dcopilot` / 改名归档 / 记录决策 / 数据自检 / 命令面板 / 项目包 / 评审包 / 评审回填 / 阶段复盘 / 素材提炼 + 插件导入停用 |
 
-CI（`.github/workflows/ci.yml`）在 push / PR 时依次跑 lint、`arch:check`、typecheck、test、`plugin:check`、build 与 `security:check`（`permissions: contents: read`）；E2E 需浏览器，本地执行。
+首屏体积门禁：`pnpm size:check`（`scripts/size-check.mjs`，零依赖）读取 `dist/index.html` 的入口脚本、全部 `modulepreload`、样式表，以及样式表/内联 `<style>` 中本地 `url(...)` 引用（含 `@font-face` 字体），用 `zlib.gzipSync` 逐文件求和（1 KB = 1024 字节），预算 **260 KB（266240 字节）**，当前 257.5 KB（22 个资源）；另对 `<link rel="icon">` 与 `public/theme-init.js` 等经典首屏脚本各设 **4 KB** 独立预算（当前 `theme-init.js` 0.7 KB、`brand-icon.svg` 0.3 KB，同文件不重复计入主表）；超限 exit 1，缺失 `dist/index.html` 时提示先 `pnpm build`。只被懒加载路由或点按触发的依赖（如 `html-to-image`、`@dnd-kit/*`）不应进入首屏块。
+
+CI（`.github/workflows/ci.yml`）在 push / PR 时依次跑 lint、`ui:check`、`arch:check`、typecheck、`test:coverage`（带覆盖率阈值）、`plugin:check`、build、`size:check` 与 `security:check`（`permissions: contents: read`）；工作流级 `concurrency` 保证同分支只保留最新一次运行（`cancel-in-progress: true`）；`e2e` job 依赖 `verify`，在 `windows-latest` 上执行 `pnpm test:e2e`（托管 Windows 自带 Edge，`webServer` 自行构建并预览应用），失败时上传 `playwright-report/` 与 `test-results/` 工件。CI 使用 Node 22、pnpm 固定 12.6.0。
+
+## 只读 CLI：dcopilot
+
+仓库附带一个只读命令行伴侣 `dcopilot`，让 `.dcopilot` 备份能被脚本或 CI 直接消费：**不写回文件、不读 API Key、不联网、不常驻后台**，也没有 `init` / `new` / `apply` 这类写入命令。它与网页端共用同一套 zod schema、迁移链与健康度计算（`src/services/backup/**`、`src/lib/ost-chain.ts`、`src/lib/discovery-health.ts`），校验实现只有一份（`src/services/backup/import/validate.ts`），不会出现「网页能导入、CLI 说不行」。
+
+```bash
+pnpm install
+pnpm build:cli                  # 构建单文件 CLI → dist-cli/dcopilot.mjs（pnpm build 也会一并构建）
+node dist-cli/dcopilot.mjs --help
+# 等价快捷方式：pnpm cli inspect backup.dcopilot
+# 想直接输入 dcopilot：在仓库里 pnpm link --global（bin 字段指向 dist-cli/dcopilot.mjs）
+```
+
+| 命令 | 作用 |
+| --- | --- |
+| `dcopilot inspect <file.dcopilot> [--json]` | 项目（含各表行数）/ 假设 / 实验 / 决策 / 健康摘要；不带 `--json` 输出可读文本 |
+| `dcopilot health <file.dcopilot> [--fail-under <metric>=<threshold> ...] [--project <id|name>] [--json]` | 健康度比例；任一 `--fail-under` 不达标即退出码 1，可直接进 CI；`--project` 只算该项目并对其应用阈值 |
+| `dcopilot diff <a.dcopilot> <b.dcopilot> [--json]` | 从 a 到 b 的增量：决策新增 / 被推翻、实验结论与状态变化、假设与项目状态变化 |
+| `dcopilot --help` / `dcopilot --version` | 用法与版本（版本取自 `package.json`） |
+
+**健康度指标**（比例 0–1；分母为 0 记 `n/a`；阈值为 0 时 `n/a` 视为不设要求（通过），正阈值仍不通过；定义写在 `--help` 里，与网页端健康摘要同源）：
+
+- `assumptionsWithEvidence` —— 至少有一条「已记录结论」实验支撑的未归档假设占比
+- `experimentsWithThreshold` —— 成功标准里写了数字的实验占比
+- `contestedOpportunities` —— 至少有两个方案在竞争的机会占比
+- `decisionsWithEvidence` —— 关联了至少一条「已记录结论」实验的决策占比
+
+**`health --project <id|name>`**：只针对单个项目计算四项健康比例，`--fail-under` 阈值也只作用于该项目；文本与 `--json` 输出都只含该项目（文本多一行 `Project: <id>  <name>`，JSON 多一个 `project: { id, name }` 且 `projects` 只含该项）。匹配先按项目 **id**，再按项目**名**精确匹配；无匹配或同名多个项目都按用法错误退出 2。不带 `--project` 时行为与之前一致（整文件聚合）。
+
+```bash
+dcopilot health backup.dcopilot --project p1 --fail-under assumptionsWithEvidence=0.5
+dcopilot health backup.dcopilot --project "对账助手" --json
+```
+
+**退出码**：`0` 成功；`1` health 阈值不达标；`2` 用法 / 参数错误（未知命令或选项、文件个数不对、`--fail-under` 写法有误、`--project` 无匹配或同名歧义）；`3` 文件不存在或不可读、JSON 解析失败、不是 `.dcopilot`、校验失败（schema / 重复 id / 引用断裂），以及 `formatVersion` 高于当前支持（明确报错，不静默降级）。
+
+- 支持 `formatVersion` 1 / 2：旧文件在内存里走与网页端相同的迁移链后再校验，**不改动磁盘上的文件**。
+- 体积上限与网页端一致（20 MB）；超过即按校验失败处理（退出码 3）。
+- CLI 源码在 `cli/`（仅参数解析与呈现），构建配置 `vite.cli.config.ts` 复用已有 Vite，不新增依赖；产物是自包含的单个 `.mjs`（zod 已内联）。
 
 ## 插件
 
@@ -212,9 +254,9 @@ CI（`.github/workflows/ci.yml`）在 push / PR 时依次跑 lint、`arch:check`
 
 - **`.dcplugin` 是什么**：一份 UTF-8 JSON 声明式插件包（上限 256 KB，清单契约 `dc-plugin/1`，`apiVersion: 1`）。v1 的声明式插件只包含五类**纯数据贡献**：AI 提示词模板、命令面板命令、报告骨架模板、只读小组件、界面词条（支持 8 语种词条引用）。没有代码执行、没有网络请求、不会读写项目数据；宿主仅按白名单渲染与执行（命令仅限站内导航 / 三个内置动作 / 复制文本，小组件仅限 9 个只读聚合查询与 9 个展示组件）。
 - **内置插件（Tier A，5 个，默认启用）**：随应用发布，只能启停与配置（不可卸载 / 导出）。`export-watermark`（导出页脚 / 水印文本）、`evidence-coverage-widget`（证据覆盖率小组件）、`writing-style-rules`（在 AI 指令开头注入术语表与文风规则，未配置时零影响）、`report-template-pack`（决策评审 / 实验复盘 / 一页纸摘要 3 个报告骨架）、`evidence-first-prompts`（反方审查 / 行为信号 / 最低成本证据 / 证据台账 / 逐字引用 5 个提示词模板）。Tier A 运行时提供 `ai:before-run` / `report:before-export` 事件钩子、effect 自动撤销、配置变更重放与私有 KV（≤ 8 KB/值、≤ 256 KB/插件）。
-- **示例包**：`examples/plugins/ux-research-pack.dcplugin`（副本位于 `public/plugins/samples/ux-research-pack.dcplugin`，插件页空态可直接下载）。导出的包为 canonical JSON，不含启停/配置/插件私有 KV；再次导入的 `integrity` 一致。
+- **示例包**：`public/plugins/samples/ux-research-pack.dcplugin`（插件页空态可直接下载）。导出的包为 canonical JSON，不含启停/配置/插件私有 KV；再次导入的 `integrity` 一致。
 - **数据边界**：插件安装记录、启停/配置与私有 KV 是设备本地状态（IndexedDB 新增 `plugins` / `plugin_prefs` / `plugin_data` 三张表，库版本 v6），**不随 `.dcopilot` 导出/导入**；「清除项目数据」只清插件 KV（保留安装与开关），「初始化应用」全部清除。CSP、旧版本数据库与 `.dcopilot` 格式均不因插件改变。
-- **不做什么**：v1 不做 Tier C（不受信任的任意 JS 执行）、不自动更新、不做遥测。需要代码能力的扩展以内置 Tier A 插件（`src/plugins/bundled/`）随应用发布；静态目录（`public/plugins/catalog.json` + `pnpm plugin:catalog`）仅作为默认关闭的预留设施，界面不暴露入口。
+- **不做什么**：v1 不做 Tier C（不受信任的任意 JS 执行）、不自动更新、不做遥测。需要代码能力的扩展以内置 Tier A 插件（`src/plugins/bundled/`）随应用发布。
 - **注意**：内置插件的报告骨架与提示词模板目前只提供简体中文与英文词条，其余界面语言按回退链显示；默认启用 5 个，均可在插件页停用。
 
 ## 许可证与致谢

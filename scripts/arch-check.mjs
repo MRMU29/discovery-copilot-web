@@ -1,50 +1,41 @@
 #!/usr/bin/env node
 /**
- * Architecture layering gate (B0).
+ * Architecture layering gate.
  *
  * Scans src/**\/*.{ts,tsx}, resolves every internal import specifier (static,
- * type-only, re-export, dynamic import and require), checks the layer
- * allow-matrix and the hard rules, and compares against
- * scripts/arch-baseline.json. Unknown violations fail the run (exit 1);
- * baseline hits are reported but tolerated until their planned batch removes
- * them.
+ * type-only, re-export, dynamic import and require), and checks the layer
+ * allow-matrix and the hard rules. Any violation fails the run (exit 1); there
+ * is no exemption list.
  *
  * Usage:
- *   node scripts/arch-check.mjs                   # check against the baseline
- *   node scripts/arch-check.mjs --verbose         # + layer matrix, all edges, SCC members
- *   node scripts/arch-check.mjs --write-baseline  # initialise the baseline (B0 only)
- *   node scripts/arch-check.mjs --prune-baseline  # drop baseline entries that no longer violate
+ *   node scripts/arch-check.mjs            # check (exit 1 on any violation)
+ *   node scripts/arch-check.mjs --verbose  # + layer matrix, all edges, SCC members
  */
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 
 const ROOT = process.cwd()
 const SRC = join(ROOT, 'src')
-const BASELINE_PATH = join(ROOT, 'scripts', 'arch-baseline.json')
-const FLAGS = new Set(process.argv.slice(2))
-const VERBOSE = FLAGS.has('--verbose')
-const WRITE_BASELINE = FLAGS.has('--write-baseline')
-const PRUNE_BASELINE = FLAGS.has('--prune-baseline')
+const VERBOSE = new Set(process.argv.slice(2)).has('--verbose')
 
-const LAYERS = ['schemas', 'lib', 'domain', 'plugins', 'db', 'ai', 'services', 'app', 'ui', 'dev']
+const LAYERS = ['schemas', 'lib', 'plugins', 'db', 'ai', 'services', 'app', 'ui', 'dev']
 const ALLOWED = {
   schemas: ['schemas'],
   lib: ['schemas', 'lib'],
-  domain: ['schemas', 'lib', 'domain'],
-  // 插件内核只依赖契约/纯库（与 domain 并列，不访问 db/ai/react/dexie）。
-  plugins: ['schemas', 'lib', 'domain', 'plugins'],
+  // 插件内核只依赖契约/纯库（不访问 db/ai/react/dexie）。
+  plugins: ['schemas', 'lib', 'plugins'],
   db: ['schemas', 'lib', 'db'],
   ai: ['schemas', 'lib', 'ai'],
-  services: ['schemas', 'lib', 'domain', 'plugins', 'db', 'ai', 'services'],
-  app: ['schemas', 'lib', 'domain', 'plugins', 'db', 'services', 'app', 'ui', 'dev'],
+  services: ['schemas', 'lib', 'plugins', 'db', 'ai', 'services'],
+  app: ['schemas', 'lib', 'plugins', 'db', 'services', 'app', 'ui', 'dev'],
   // ui → plugins 仅开放到 src/plugins/text.ts（硬规则见下）。
-  ui: ['schemas', 'lib', 'domain', 'services', 'ui'],
-  dev: ['schemas', 'lib', 'domain', 'services', 'ui', 'dev'],
+  ui: ['schemas', 'lib', 'services', 'ui'],
+  dev: ['schemas', 'lib', 'services', 'ui', 'dev'],
 }
 const EXTERNAL_CHECKS = new Set(['dexie', 'dexie-react-hooks', 'react', 'react-dom'])
 /** 插件内核唯一允许的外部包（L0 契约也是 zod）。 */
 const PLUGIN_EXTERNAL_ALLOW = new Set(['zod'])
-/** Registered exceptions that never enter the baseline and must not move. */
+/** Registered exceptions that must not move. */
 const REACT_EXCEPTIONS = new Set(['src/lib/i18n/index.ts', 'src/lib/theme.ts', 'src/lib/pointer-glow.ts'])
 
 const toPosix = (p) => p.split('\\').join('/')
@@ -162,7 +153,7 @@ for (const fromRel of files) {
         const fromLayer = layerOf(fromRel)
         const toLayer = layerOf(toRel)
         const rules = []
-        // B2: `src/app/hooks/**` is the sanctioned bridge the UI consumes for
+        // `src/app/hooks/**` is the sanctioned bridge the UI consumes for
         // Dexie live queries (the only dexie-react-hooks location outside db).
         // UI/dev may import hooks; every other `src/app/**` stays app-only.
         const hooksBridge = toRel.startsWith('src/app/hooks/') && (fromLayer === 'ui' || fromLayer === 'dev')
@@ -212,23 +203,12 @@ if (unresolved.length > 0) {
   process.exit(1)
 }
 
-/** All current violations keyed exactly as in the baseline. */
+/** All current violations, keyed `from -> to`. */
 const violations = new Map()
 for (const [key, edge] of internalEdges) {
-  if (edge.rules.length > 0) violations.set(key, { rules: edge.rules, plan: planFor(key) })
+  if (edge.rules.length > 0) violations.set(key, { rules: edge.rules })
 }
-for (const [key, ext] of externalViolations) violations.set(key, { rules: [ext.rule], plan: planFor(key) })
-
-function planFor(key) {
-  const [from, to] = key.split(' -> ')
-  if (to.startsWith('src/lib/i18n/dictionaries/')) return 'B5'
-  if (from.startsWith('src/ai/')) return 'B1'
-  if (to === 'dexie-react-hooks') return 'B2'
-  if (to === 'src/db/quota.ts') return 'B6'
-  if (to.startsWith('src/db/') || to.startsWith('src/ai/')) return 'B2'
-  if (to.startsWith('src/app/') || to.startsWith('src/pages/')) return 'B3'
-  return 'keep'
-}
+for (const [key, ext] of externalViolations) violations.set(key, { rules: [ext.rule] })
 
 /** Tarjan SCC over the internal graph (type-only edges included); count SCCs with size > 1. */
 function computeSccs() {
@@ -274,49 +254,13 @@ function computeSccs() {
   return groups.sort((a, b) => a[0].localeCompare(b[0]))
 }
 
-function readBaseline() {
-  if (!existsSync(BASELINE_PATH)) return {}
-  return JSON.parse(readFileSync(BASELINE_PATH, 'utf8'))
-}
-
-function writeBaseline(map) {
-  const sorted = Object.fromEntries(Object.entries(map).sort(([a], [b]) => a.localeCompare(b)))
-  writeFileSync(BASELINE_PATH, `${JSON.stringify(sorted, null, 2)}\n`, 'utf8')
-}
-
-if (WRITE_BASELINE) {
-  const map = {}
-  for (const [key, info] of [...violations].sort(([a], [b]) => a.localeCompare(b))) map[key] = info.plan
-  writeBaseline(map)
-  console.log(`baseline written: ${Object.keys(map).length} entries → scripts/arch-baseline.json`)
-  process.exit(0)
-}
-
-let baseline = readBaseline()
-if (PRUNE_BASELINE) {
-  const kept = {}
-  let removed = 0
-  for (const [key, tag] of Object.entries(baseline)) {
-    if (violations.has(key)) kept[key] = tag
-    else removed += 1
-  }
-  writeBaseline(kept)
-  baseline = kept
-  console.log(`baseline pruned: removed ${removed}, kept ${Object.keys(kept).length}`)
-}
-
 const sccs = computeSccs()
-const newViolations = []
-let baselineHits = 0
 
 for (const [key, info] of [...violations].sort(([a], [b]) => a.localeCompare(b))) {
-  if (Object.prototype.hasOwnProperty.call(baseline, key)) {
-    baselineHits += 1
-    console.log(`[baseline] ${key}  (${info.rules.join(', ')}; plan=${baseline[key]})`)
-  } else {
-    newViolations.push(key)
-    console.error(`[NEW] ${key}  (${info.rules.join(', ')})`)
-  }
+  console.error(`[violation] ${key}  (${info.rules.join(', ')})`)
+}
+for (const group of sccs) {
+  console.error(`[cycle] ${group.join(' -> ')}`)
 }
 
 if (VERBOSE) {
@@ -330,7 +274,5 @@ if (VERBOSE) {
   for (const group of sccs) console.log(`  [${group.length}] ${group.join(', ')}`)
 }
 
-console.log(
-  `layers=${LAYERS.length} edges=${edgeCount} violations=new ${newViolations.length} baseline ${baselineHits} scc=${sccs.length}`,
-)
-if (newViolations.length > 0) process.exit(1)
+console.log(`layers=${LAYERS.length} edges=${edgeCount} violations=${violations.size} scc=${sccs.length}`)
+if (violations.size > 0 || sccs.length > 0) process.exit(1)

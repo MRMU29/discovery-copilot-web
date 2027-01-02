@@ -1,4 +1,4 @@
-import { translate } from '@/lib/i18n'
+import type { FileIssue } from './issues'
 import { DCOPILT_FORMAT_VERSION } from './schema'
 
 interface MigrationStep {
@@ -11,6 +11,9 @@ interface MigrationStep {
  * DCOPILT_FORMAT_VERSION. v0 = the command-1 probe-era payload that lacked
  * the reports/settings keys. Register future versions here — never rewrite
  * history, only append.
+ *
+ * Pure on purpose: the offline CLI (`cli/`) runs this same chain, so issues
+ * come back as key + English message instead of a translated string.
  */
 const MIGRATIONS: MigrationStep[] = [
   {
@@ -24,12 +27,18 @@ const MIGRATIONS: MigrationStep[] = [
   },
 ]
 
-export function migrateFile(raw: Record<string, unknown>): { file: Record<string, unknown> } | { issues: string[] } {
+export function migrateFile(
+  raw: Record<string, unknown>,
+): { file: Record<string, unknown> } | { issues: FileIssue[] } {
   const declared = typeof raw.formatVersion === 'number' ? raw.formatVersion : Number.NaN
   if (Number.isInteger(declared) && declared > DCOPILT_FORMAT_VERSION) {
     return {
       issues: [
-        translate('backup.versionTooNew', { declared, supported: DCOPILT_FORMAT_VERSION }),
+        {
+          key: 'backup.versionTooNew',
+          params: { declared, supported: DCOPILT_FORMAT_VERSION },
+          message: `file format version ${declared} is newer than the supported ${DCOPILT_FORMAT_VERSION}; refusing to read it (upgrade the tool)`,
+        },
       ],
     }
   }

@@ -48,7 +48,7 @@ const config: ProviderConfig = {
 }
 
 function makeProvider(fetchImpl: typeof fetch) {
-  return new OpenAICompatibleProvider(config, { fetchImpl, getApiKey: () => 'sk-test' } satisfies AdapterDeps)
+  return new OpenAICompatibleProvider(config, { fetchImpl, getApiKey: () => 'fake-key-test' } satisfies AdapterDeps)
 }
 
 const okChat = (content: string) => ({
@@ -204,6 +204,7 @@ describe('applyIdentifiedAssumptions (command 5)', () => {
       confidence: null,
       priorityScore: 1,
       status: 'open' as const,
+      sources: [],
       createdAt: now,
       updatedAt: now,
     }))

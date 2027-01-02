@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useRef, type ReactNode } from 'react'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeAll, afterAll, describe, expect, it, vi } from 'vitest'
+import { useRef, useState, type ReactNode } from 'react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import { Dialog } from '@/components/ui/Dialog'
+import { escapeLayerDepth } from '@/lib/escape-layer'
 
 afterEach(() => {
   cleanup()
@@ -101,5 +102,145 @@ describe('Dialog', () => {
     expect(root).toHaveAttribute('inert')
     rerender(<Nested outerOpen={false} innerOpen={false} />)
     await waitFor(() => expect(root).not.toHaveAttribute('inert'))
+  })
+
+  it('嵌套时 Esc 只关最上层：内层的 onClose 触发，外层原封不动', async () => {
+    const onOuter = vi.fn()
+    const onInner = vi.fn()
+    renderInRoot(
+      <>
+        <Dialog open title="外层" onClose={onOuter}>
+          <span>外层内容</span>
+        </Dialog>
+        <Dialog open title="内层" onClose={onInner}>
+          <span>内层内容</span>
+        </Dialog>
+      </>,
+    )
+    await userEvent.keyboard('{Escape}')
+    expect(onInner).toHaveBeenCalledTimes(1)
+    expect(onOuter).not.toHaveBeenCalled()
+  })
+
+  it('内层一开始退场就让出 Esc 栈：第二次 Esc 关的是外层，不被淡出的内层吞掉', async () => {
+    const onOuter = vi.fn()
+    function Stack() {
+      const [innerOpen, setInnerOpen] = useState(true)
+      return (
+        <>
+          <Dialog open title="外层" onClose={onOuter}>
+            <span>外层内容</span>
+          </Dialog>
+          <Dialog open={innerOpen} title="内层" onClose={() => setInnerOpen(false)}>
+            <span>内层内容</span>
+          </Dialog>
+        </>
+      )
+    }
+    renderInRoot(<Stack />)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(escapeLayerDepth()).toBe(1))
+    // 内层还在播 170ms 退场动画，但栈里只剩外层
+    expect(screen.getAllByRole('dialog')).toHaveLength(2)
+    await userEvent.keyboard('{Escape}')
+    expect(onOuter).toHaveBeenCalledTimes(1)
+  })
+
+  it('所有弹窗卸载后不残留浮层名单与全局监听', async () => {
+    const { unmount } = renderInRoot(
+      <Dialog open title="单独" onClose={() => undefined}>
+        <span>内容</span>
+      </Dialog>,
+    )
+    expect(escapeLayerDepth()).toBe(1)
+    unmount()
+    expect(escapeLayerDepth()).toBe(0)
+    // 栈空后 Esc 不会碰到已卸载组件的回调，也不抛错
+    await userEvent.keyboard('{Escape}')
+    expect(escapeLayerDepth()).toBe(0)
+  })
+})
+
+/**
+ * JSDOM 不实现布局，`offsetParent` 恒为 null，Dialog 的 `items()` 会恒空、
+ * 焦点陷阱断言会恒真（审查 M11）。这里只在测试里给 offsetParent 一个
+ * 「有父元素就算可见」的实现，不为了测试改产品逻辑。
+ */
+describe('Dialog 焦点陷阱（可见性判定可选中元素）', () => {
+  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent')
+
+  beforeAll(() => {
+    Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.parentElement
+      },
+    })
+  })
+
+  afterAll(() => {
+    if (original) Object.defineProperty(HTMLElement.prototype, 'offsetParent', original)
+    else Reflect.deleteProperty(HTMLElement.prototype, 'offsetParent')
+  })
+
+  it('没有 initialFocus 时初始焦点落到第一个可聚焦元素（关闭按钮）', () => {
+    renderInRoot(
+      <Dialog open title="默认焦点" onClose={() => undefined}>
+        <button type="button">内容按钮</button>
+      </Dialog>,
+    )
+    const dialog = screen.getByRole('dialog')
+    const buttons = within(dialog).getAllByRole('button')
+    expect(buttons.length).toBeGreaterThanOrEqual(2)
+    expect(buttons[0]).toHaveFocus()
+  })
+
+  it('Tab 到最后一个元素后回卷到第一个，Shift+Tab 反向回卷到最后一个', async () => {
+    renderInRoot(<Harness open onClose={() => undefined} />)
+    const dialog = screen.getByRole('dialog')
+    const buttons = within(dialog).getAllByRole('button')
+    const first = buttons[0]
+    const last = buttons[buttons.length - 1]
+    // Harness 的 initialFocus 是「第一个」内容按钮
+    expect(screen.getByRole('button', { name: '第一个' })).toHaveFocus()
+
+    await userEvent.tab()
+    expect(screen.getByRole('button', { name: '第二个' })).toHaveFocus()
+    await userEvent.tab()
+    // 从末尾（第二个）回卷到首个可聚焦元素（关闭按钮），焦点不逃出面板
+    expect(last).toBe(screen.getByRole('button', { name: '第二个' }))
+    expect(first).toHaveFocus()
+    expect(dialog).toContainElement(document.activeElement as HTMLElement)
+
+    await userEvent.tab({ shift: true })
+    // 从首个元素反向回卷到最后一个
+    expect(last).toHaveFocus()
+    await userEvent.tab({ shift: true })
+    expect(screen.getByRole('button', { name: '第一个' })).toHaveFocus()
+  })
+
+  it('关闭后焦点归还给打开对话框的触发元素', async () => {
+    function RestoreHarness() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            打开设置
+          </button>
+          <Dialog open={open} title="归还焦点" onClose={() => setOpen(false)}>
+            <button type="button">确定</button>
+          </Dialog>
+        </>
+      )
+    }
+    renderInRoot(<RestoreHarness />)
+    const trigger = screen.getByRole('button', { name: '打开设置' })
+    await userEvent.click(trigger)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog')).getAllByRole('button')[0]).toHaveFocus()
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(trigger).toHaveFocus())
   })
 })

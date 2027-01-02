@@ -78,6 +78,12 @@ describe('hasNumericThreshold', () => {
     expect(hasNumericThreshold('明显提升')).toBe(false)
     expect(hasNumericThreshold(null)).toBe(false)
   })
+
+  it('全角与非拉丁十进制数字也算数字，中文数字不算', () => {
+    expect(hasNumericThreshold('至少１２人完成')).toBe(true)
+    expect(hasNumericThreshold('٣ 分钟内完成')).toBe(true)
+    expect(hasNumericThreshold('转化率提升三成')).toBe(false)
+  })
 })
 
 describe('discoveryHealth', () => {

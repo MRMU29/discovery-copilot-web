@@ -15,7 +15,6 @@ const Product = lazy(() => import('@/pages/settings/Product'))
 const Terms = lazy(() => import('@/pages/settings/Terms'))
 
 const ExportProbe = lazy(() => import('@/dev/ExportProbe').then((m) => ({ default: m.ExportProbe })))
-const TokensPreview = lazy(() => import('@/app/TokensPreview').then((m) => ({ default: m.TokensPreview })))
 
 /**
  * Development probes are dev-only (§audit P0-2): `import.meta.env.DEV` is a
@@ -30,14 +29,6 @@ const devRoutes = import.meta.env.DEV
         element: (
           <Suspense>
             <ExportProbe />
-          </Suspense>
-        ),
-      },
-      {
-        path: '/dev/tokens',
-        element: (
-          <Suspense>
-            <TokensPreview />
           </Suspense>
         ),
       },

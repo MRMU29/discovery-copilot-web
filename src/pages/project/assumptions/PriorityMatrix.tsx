@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import {
   ReferenceLine,
   ResponsiveContainer,
@@ -57,6 +57,7 @@ function StatusDot({ cx, cy, payload, onSelect }: DotProps) {
   return (
     <g
       className="group cursor-pointer outline-none"
+      data-matrix-dot={a.id}
       onClick={() => onSelect?.(a.id)}
       onKeyDown={(event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return
@@ -160,11 +161,35 @@ export function PriorityMatrix({
   onSelectPoint?: (id: string) => void
 }) {
   const t = useT()
+  const rootRef = useRef<HTMLDivElement>(null)
   const points = useMemo<MatrixPoint[]>(() => groupMatrixPoints(items), [items])
   const overlapping = useMemo(() => overlappingPointCount(points), [points])
 
+  /**
+   * 选中圆点会让上一层重渲染（滚动高亮假设卡片 / 跳到墓地）。recharts
+   * 随之重建圆点的 DOM，旧 <g> 被摘下后焦点掉回 <body>——键盘用户再按
+   * Enter 就落空了，读屏也回到页首。回调返回后的下一拍若焦点确实丢了，
+   * 把它送回同一条假设对应的新圆点。
+   */
+  const handleSelectPoint = useCallback(
+    (id: string) => {
+      onSelectPoint?.(id)
+      queueMicrotask(() => {
+        const active = document.activeElement
+        // 调用方自己把焦点放到了别处（或弹层接管了焦点）：不抢回来。
+        if (active && active !== document.body) return
+        const dot = Array.from(
+          rootRef.current?.querySelectorAll<SVGGElement>('[data-matrix-dot]') ?? [],
+        ).find((el) => el.dataset.matrixDot === id)
+        dot?.focus()
+      })
+    },
+    [onSelectPoint],
+  )
+
   return (
     <div
+      ref={rootRef}
       className="relative"
       role="img"
       aria-label={t('matrix.aria', { count: items.length })}
@@ -197,7 +222,7 @@ export function PriorityMatrix({
             content={<MatrixTooltip />}
             cursor={{ stroke: 'var(--color-hairline-tertiary)', strokeDasharray: '4 4' }}
           />
-          <Scatter data={points} shape={<StatusDot onSelect={onSelectPoint} />} isAnimationActive={false} />
+          <Scatter data={points} shape={<StatusDot onSelect={handleSelectPoint} />} isAnimationActive={false} />
         </ScatterChart>
       </ResponsiveContainer>
 

@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useState } from 'react'
 import { confirmAction } from '@/components/ui/confirm'
 import { useT } from '@/lib/i18n'
@@ -22,7 +23,7 @@ export function useDataHealth() {
     try {
       setReport(await scanDataHealth())
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setScanning(false)
     }
@@ -40,7 +41,7 @@ export function useDataHealth() {
       setReport(await scanDataHealth())
       setNotice(t('settings.dataBackup.healthRepaired'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setRepairingKey(null)
     }

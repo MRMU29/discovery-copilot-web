@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useDashboardReadings } from '@/app/hooks/useDashboardReadings'
@@ -18,6 +19,7 @@ import { ErrorState, PageSkeleton } from '@/components/common/states'
 import { projectPath } from '@/lib/routes'
 import { confirmAction } from '@/components/ui/confirm'
 import { NEXT_ACTION_CTA_KEY, nextActionHref } from '@/lib/next-actions'
+import { PortfolioReviewDialog } from '@/components/dashboard/PortfolioReviewDialog'
 import { useT } from '@/lib/i18n'
 import { PluginWidgets } from '@/components/plugins/PluginWidgets'
 import { usePointerGlow } from '@/lib/pointer-glow'
@@ -130,6 +132,7 @@ export default function Dashboard() {
   const [renameTarget, setRenameTarget] = useState<Project | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [renaming, setRenaming] = useState(false)
+  const [reviewOpen, setReviewOpen] = useState(false)
   const [query, setQuery] = useState('')
   const descRef = useRef<HTMLTextAreaElement>(null)
 
@@ -146,9 +149,9 @@ export default function Dashboard() {
       void markOnboardingDone('fieldHints').catch(() => undefined)
       setName('')
       setDescription('')
-      navigate(projectPath(project.id))
+      void navigate(projectPath(project.id))
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setCreating(false)
     }
@@ -172,16 +175,16 @@ export default function Dashboard() {
       (p) => SAMPLE_PROJECT_NAMES.includes(p.name),
     )
     if (existing) {
-      navigate(projectPath(existing.id))
+      void navigate(projectPath(existing.id))
       return
     }
     setLoadingSample(true)
     setError(null)
     try {
       const refs = await loadSampleProject()
-      navigate(projectPath(refs.project.id))
+      void navigate(projectPath(refs.project.id))
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setLoadingSample(false)
     }
@@ -193,7 +196,7 @@ export default function Dashboard() {
     try {
       await softDeleteProject(id)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 
@@ -203,7 +206,7 @@ export default function Dashboard() {
     try {
       await deleteProjectCascade(id)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 
@@ -224,7 +227,7 @@ export default function Dashboard() {
       await renameProject(target.id, trimmed)
       setRenameTarget(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setRenaming(false)
     }
@@ -235,7 +238,7 @@ export default function Dashboard() {
     try {
       await setProjectArchived(project.id, archived)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 
@@ -256,9 +259,15 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-8 sm:space-y-10">
-      <header>
-        <h1 className="text-headline text-ink sm:text-display-md">{t('dashboard.title')}</h1>
-        <p className="mt-2 max-w-2xl text-body-sm text-ink-muted">{t('dashboard.subtitle')}</p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-headline text-ink sm:text-display-md">{t('dashboard.title')}</h1>
+          <p className="mt-2 max-w-2xl text-body-sm text-ink-muted">{t('dashboard.subtitle')}</p>
+        </div>
+        {/* 跨项目阶段复盘：只读汇总 + 导出，不改下方任何分区。 */}
+        <Button variant="secondary" onClick={() => setReviewOpen(true)}>
+          {t('portfolioReview.open')}
+        </Button>
       </header>
 
       {quota?.low && (
@@ -280,7 +289,12 @@ export default function Dashboard() {
           </h2>
         </div>
 
-        <form onSubmit={handleCreate} className="space-y-5 p-4 sm:p-5">
+        <form
+          onSubmit={(event) => {
+            void handleCreate(event)
+          }}
+          className="space-y-5 p-4 sm:p-5"
+        >
           <div>
             <div className="mb-1.5 flex items-baseline justify-between gap-3">
               <label htmlFor="new-project-name" className="text-body-sm font-semibold text-ink-secondary">
@@ -361,7 +375,20 @@ export default function Dashboard() {
                 className="flex flex-col gap-2 px-4 py-3 transition-colors hover:bg-surface-2/60 sm:flex-row sm:items-center sm:gap-4 sm:px-5"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-caption text-ink-faint">{project.name}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-caption text-ink-faint">{project.name}</p>
+                    {/* 跨项目待办也带上「下一步」的错配徽标：同一份 buildNextActions，不改分。 */}
+                    {action.evidenceMismatch && (
+                      <span
+                        className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-caption text-ink"
+                        title={t('assumption.evidenceMismatchTitle', {
+                          confidence: Math.round((action.assumption.confidence ?? 0) * 100),
+                        })}
+                      >
+                        {t('assumption.evidenceMismatch')}
+                      </span>
+                    )}
+                  </div>
                   <p className="mt-0.5 line-clamp-2 text-body-sm text-ink">
                     {action.assumption.statement}
                   </p>
@@ -530,7 +557,12 @@ export default function Dashboard() {
         title={t('dashboard.renameTitle')}
         onClose={() => setRenameTarget(null)}
       >
-        <form onSubmit={handleRename} className="space-y-3">
+        <form
+          onSubmit={(event) => {
+            void handleRename(event)
+          }}
+          className="space-y-3"
+        >
           <div>
             <label htmlFor="rename-project-name" className="text-caption text-ink-muted">
               {t('dashboard.nameLabel')}
@@ -553,6 +585,8 @@ export default function Dashboard() {
           </div>
         </form>
       </Dialog>
+
+      <PortfolioReviewDialog open={reviewOpen} onClose={() => setReviewOpen(false)} />
     </div>
   )
 }

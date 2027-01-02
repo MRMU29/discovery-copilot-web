@@ -41,8 +41,8 @@ describe('prompt options (1.2.0)', () => {
     expect(bundle.instruction).not.toContain('{{detail}}')
   })
 
-  it('records the effective options for the usage ledger', () => {
-    setLocale('en')
+  it('records the effective options for the usage ledger', async () => {
+    await setLocale('en')
     const bundle = buildReportPrompt({ context: 'x'.repeat(40) }, { tone: 'warm', detail: 'brief' })
     expect(bundle.options).toEqual({ tone: 'warm', detail: 'brief', language: 'en' })
   })

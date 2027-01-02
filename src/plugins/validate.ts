@@ -1,3 +1,4 @@
+import { translate } from '@/lib/i18n'
 import { PROJECT_SECTIONS } from '@/lib/routes'
 import { compareSemver, satisfiesMinApp } from '@/plugins/semver'
 import {
@@ -180,7 +181,7 @@ function validateWidgetView(
         buildProblem(
           pluginId,
           'duplicate-id',
-          `小组件数据别名重复：${entry.key}`,
+          translate('errors.plugins.validate.widgetAliasDuplicate', { key: entry.key }),
           'error',
           `${basePath}.data[${dataIndex}].key`,
         ),
@@ -191,7 +192,7 @@ function validateWidgetView(
         buildProblem(
           pluginId,
           'unknown-query',
-          `未知的数据查询：${entry.query}`,
+          translate('errors.plugins.validate.widgetUnknownQuery', { query: entry.query }),
           'error',
           `${basePath}.data[${dataIndex}].query`,
         ),
@@ -213,29 +214,59 @@ function validateWidgetView(
   ): Shape | null => {
     const trimmed = name.trim()
     if (!trimmed) {
-      problems.push(buildProblem(pluginId, 'unknown-field', '空的数据引用 {{}}', 'error', atPath))
+      problems.push(buildProblem(pluginId, 'unknown-field', translate('errors.plugins.validate.widgetEmptyRef'), 'error', atPath))
       return null
     }
     const segments = trimmed.split('.')
     if (segments.some((s) => s.length === 0)) {
-      problems.push(buildProblem(pluginId, 'unknown-field', `无法解析的数据引用 {{${name}}}`, 'error', atPath))
+      problems.push(
+        buildProblem(
+          pluginId,
+          'unknown-field',
+          translate('errors.plugins.validate.widgetInvalidRef', { ref: `{{${name}}}` }),
+          'error',
+          atPath,
+        ),
+      )
       return null
     }
     if (segments[0] === 'row') {
       if (mode !== 'scalar' || !rowShape) {
         problems.push(
-          buildProblem(pluginId, 'unknown-field', `row 引用只能出现在列表行模板中：{{${name}}}`, 'error', atPath),
+          buildProblem(
+            pluginId,
+            'unknown-field',
+            translate('errors.plugins.validate.widgetRowOutsideList', { ref: `{{${name}}}` }),
+            'error',
+            atPath,
+          ),
         )
         return null
       }
       const fieldSegs = segments.slice(1)
       if (fieldSegs.length === 0) {
-        problems.push(buildProblem(pluginId, 'unknown-field', `row 引用缺少字段：{{${name}}}`, 'error', atPath))
+        problems.push(
+          buildProblem(
+            pluginId,
+            'unknown-field',
+            translate('errors.plugins.validate.widgetRowMissingField', { ref: `{{${name}}}` }),
+            'error',
+            atPath,
+          ),
+        )
         return null
       }
       const resolved = resolveWidgetShape(rowShape, fieldSegs)
       if (!resolved || resolved.kind !== 'primitive') {
-        problems.push(buildProblem(pluginId, 'unknown-field', `列表行不存在字段：{{${name}}}`, 'error', atPath))
+        problems.push(
+          buildProblem(
+            pluginId,
+            'unknown-field',
+            translate('errors.plugins.validate.widgetRowUnknownField', { ref: `{{${name}}}` }),
+            'error',
+            atPath,
+          ),
+        )
         return null
       }
       return resolved
@@ -243,23 +274,55 @@ function validateWidgetView(
     const dataKey = segments[0]
     const query = aliasMap.get(dataKey)
     if (!query) {
-      problems.push(buildProblem(pluginId, 'unknown-field', `未知的数据别名：{{${dataKey}}}`, 'error', atPath))
+      problems.push(
+        buildProblem(
+          pluginId,
+          'unknown-field',
+          translate('errors.plugins.validate.widgetUnknownAlias', { ref: `{{${dataKey}}}` }),
+          'error',
+          atPath,
+        ),
+      )
       return null
     }
     const resolved = resolveWidgetShape(WIDGET_QUERY_SHAPES[query], segments.slice(1))
     if (!resolved) {
-      problems.push(buildProblem(pluginId, 'unknown-field', `查询 ${query} 不存在字段路径：{{${name}}}`, 'error', atPath))
+      problems.push(
+        buildProblem(
+          pluginId,
+          'unknown-field',
+          translate('errors.plugins.validate.widgetUnknownFieldPath', { query, ref: `{{${name}}}` }),
+          'error',
+          atPath,
+        ),
+      )
       return null
     }
     if (mode === 'array') {
       if (resolved.kind !== 'array') {
-        problems.push(buildProblem(pluginId, 'unknown-field', `此处需要数组数据：{{${name}}}`, 'error', atPath))
+        problems.push(
+          buildProblem(
+            pluginId,
+            'unknown-field',
+            translate('errors.plugins.validate.widgetArrayRequired', { ref: `{{${name}}}` }),
+            'error',
+            atPath,
+          ),
+        )
         return null
       }
       return resolved
     }
     if (resolved.kind !== 'primitive') {
-      problems.push(buildProblem(pluginId, 'unknown-field', `插值必须指向标量字段：{{${name}}}`, 'error', atPath))
+      problems.push(
+        buildProblem(
+          pluginId,
+          'unknown-field',
+          translate('errors.plugins.validate.widgetScalarRequired', { ref: `{{${name}}}` }),
+          'error',
+          atPath,
+        ),
+      )
       return null
     }
     return resolved
@@ -278,7 +341,13 @@ function validateWidgetView(
       const match = /^\{\{([^{}]*)\}\}$/.exec(trimmed)
       if (!match) {
         problems.push(
-          buildProblem(pluginId, 'unknown-field', `此处必须是单个 {{...}} 数据引用：${text}`, 'error', atPath),
+          buildProblem(
+            pluginId,
+            'unknown-field',
+            translate('errors.plugins.validate.widgetSingleRefRequired', { text }),
+            'error',
+            atPath,
+          ),
         )
         return null
       }
@@ -300,7 +369,7 @@ function validateWidgetView(
         buildProblem(
           pluginId,
           'limit-exceeded',
-          `小组件视图节点数超过上限（${PLUGIN_LIMITS.widgetNodesMax}）`,
+          translate('errors.plugins.validate.widgetNodesLimit', { max: PLUGIN_LIMITS.widgetNodesMax }),
           'error',
           `${basePath}.view`,
         ),
@@ -312,7 +381,7 @@ function validateWidgetView(
         buildProblem(
           pluginId,
           'limit-exceeded',
-          `小组件视图嵌套深度超过上限（${PLUGIN_LIMITS.widgetDepthMax}）`,
+          translate('errors.plugins.validate.widgetDepthLimit', { max: PLUGIN_LIMITS.widgetDepthMax }),
           'error',
           nodePath,
         ),
@@ -357,7 +426,7 @@ function validateWidgetView(
             buildProblem(
               pluginId,
               'unknown-field',
-              '表格 rows 必须指向对象数组查询',
+              translate('errors.plugins.validate.widgetTableRowsObject'),
               'error',
               `${nodePath}.rows`,
             ),
@@ -371,7 +440,7 @@ function validateWidgetView(
               buildProblem(
                 pluginId,
                 'unknown-field',
-                `表格列字段不存在：${column.field}`,
+                translate('errors.plugins.validate.widgetTableUnknownColumn', { field: column.field }),
                 'error',
                 `${nodePath}.columns[${index}].field`,
               ),
@@ -396,7 +465,7 @@ const PROJECT_TARGET_RE = new RegExp(
 /** 同一插件内同类贡献的 id 去重：重复时追加 `duplicate-id` 并返回检查器，供各列表在循环开头调用。 */
 function duplicateIdFlagger(
   pluginId: string,
-  label: string,
+  labelKey: string,
   section: string,
   problems: PluginProblem[],
 ): (item: { id: string }, index: number) => void {
@@ -407,7 +476,10 @@ function duplicateIdFlagger(
         buildProblem(
           pluginId,
           'duplicate-id',
-          `${label} id 重复：${item.id}`,
+          translate('errors.plugins.validate.duplicateId', {
+            label: translate(labelKey),
+            id: item.id,
+          }),
           'error',
           `contributes.${section}[${index}].id`,
         ),
@@ -435,7 +507,10 @@ function semanticLint(
       buildProblem(
         pluginId,
         'api-unsupported',
-        `插件要求的 apiVersion=${manifest.apiVersion} 高于当前支持的 ${PLUGIN_API_VERSION}`,
+        translate('errors.plugins.validate.apiVersionUnsupported', {
+          requested: manifest.apiVersion,
+          supported: PLUGIN_API_VERSION,
+        }),
         'error',
         'apiVersion',
       ),
@@ -445,12 +520,24 @@ function semanticLint(
   // 保留前缀 & 与内置插件撞 id
   if (PLUGIN_RESERVED_PREFIXES.some((prefix) => manifest.id.startsWith(prefix))) {
     problems.push(
-      buildProblem(pluginId, 'id-reserved', `插件 id 不能使用保留前缀（dc- / core-）：${manifest.id}`, 'error', 'id'),
+      buildProblem(
+        pluginId,
+        'id-reserved',
+        translate('errors.plugins.validate.idReserved', { id: manifest.id }),
+        'error',
+        'id',
+      ),
     )
   }
   if (ctx.bundledIds.includes(manifest.id)) {
     problems.push(
-      buildProblem(pluginId, 'duplicate-id', `插件 id 与内置插件冲突：${manifest.id}`, 'error', 'id'),
+      buildProblem(
+        pluginId,
+        'duplicate-id',
+        translate('errors.plugins.validate.idBundledConflict', { id: manifest.id }),
+        'error',
+        'id',
+      ),
     )
   }
 
@@ -461,7 +548,11 @@ function semanticLint(
       buildProblem(
         pluginId,
         'version-not-newer',
-        `已安装 ${manifest.id} v${existing.version}；升级版本必须更高（收到 v${manifest.version}）`,
+        translate('errors.plugins.validate.versionNotNewer', {
+          id: manifest.id,
+          existing: existing.version,
+          received: manifest.version,
+        }),
         'error',
         'version',
       ),
@@ -474,7 +565,10 @@ function semanticLint(
       buildProblem(
         pluginId,
         'incompatible',
-        `插件需要应用 ≥ ${manifest.minAppVersion}（当前 ${ctx.appVersion}）`,
+        translate('errors.plugins.validate.minAppIncompatible', {
+          required: manifest.minAppVersion,
+          current: ctx.appVersion,
+        }),
         'warning',
         'minAppVersion',
       ),
@@ -488,7 +582,7 @@ function semanticLint(
         buildProblem(
           pluginId,
           'capability-unknown',
-          `未知能力声明：${capability}`,
+          translate('errors.plugins.validate.capabilityUnknown', { capability }),
           'error',
           `capabilities[${index}]`,
         ),
@@ -511,7 +605,7 @@ function semanticLint(
       buildProblem(
         pluginId,
         'unsupported-config',
-        '声明式插件包不支持 configSchema / settings（仅内置代码插件可用）',
+        translate('errors.plugins.validate.unsupportedConfig'),
         'error',
         'configSchema',
       ),
@@ -526,7 +620,7 @@ function semanticLint(
         buildProblem(
           pluginId,
           'capability-missing',
-          `贡献需要 capabilities 声明 "${capability}"`,
+          translate('errors.plugins.validate.capabilityMissing', { capability }),
           'error',
           path,
         ),
@@ -544,7 +638,7 @@ function semanticLint(
   requireCapability(i18nLocaleKeys.length > 0, 'i18n', 'capabilities')
 
   // 贡献 id 重复（同一插件内）
-  const flagPromptDuplicate = duplicateIdFlagger(pluginId, '提示词模板', 'prompts', problems)
+  const flagPromptDuplicate = duplicateIdFlagger(pluginId, 'errors.plugins.label.prompts', 'prompts', problems)
   prompts.forEach((prompt, index) => {
     flagPromptDuplicate(prompt, index)
     for (const placeholder of extractPlaceholders(prompt.instruction)) {
@@ -554,7 +648,10 @@ function semanticLint(
           buildProblem(
             pluginId,
             'placeholder-not-allowed',
-            `提示词模板只允许 {{language}} / {{tone}} / {{detail}}，发现 {{${placeholder.name}}}`,
+            translate('errors.plugins.validate.promptPlaceholderNotAllowed', {
+              allowed: '{{language}} / {{tone}} / {{detail}}',
+              ref: `{{${placeholder.name}}}`,
+            }),
             'error',
             `contributes.prompts[${index}].instruction`,
           ),
@@ -563,7 +660,7 @@ function semanticLint(
     }
   })
 
-  const flagCommandDuplicate = duplicateIdFlagger(pluginId, '命令', 'commands', problems)
+  const flagCommandDuplicate = duplicateIdFlagger(pluginId, 'errors.plugins.label.commands', 'commands', problems)
   commands.forEach((command, index) => {
     flagCommandDuplicate(command, index)
     if (command.action.kind === 'navigate' && !isValidNavigateTarget(command.action.to)) {
@@ -571,7 +668,7 @@ function semanticLint(
         buildProblem(
           pluginId,
           'invalid-command-target',
-          `命令跳转目标不在白名单内：${command.action.to}`,
+          translate('errors.plugins.validate.commandTargetNotAllowed', { target: command.action.to }),
           'error',
           `contributes.commands[${index}].action.to`,
         ),
@@ -584,7 +681,11 @@ function semanticLint(
             buildProblem(
               pluginId,
               'placeholder-not-allowed',
-              `copy 命令只允许 {{project.name}} / {{project.id}} / {{project.description}} / {{today}}，发现 {{${placeholder.name}}}`,
+              translate('errors.plugins.validate.copyPlaceholderNotAllowed', {
+                allowed:
+                  '{{project.name}} / {{project.id}} / {{project.description}} / {{today}}',
+                ref: `{{${placeholder.name}}}`,
+              }),
               'error',
               `contributes.commands[${index}].action.text`,
             ),
@@ -594,9 +695,16 @@ function semanticLint(
     }
   })
 
-  reportTemplates.forEach(duplicateIdFlagger(pluginId, '报告模板', 'reportTemplates', problems))
+  reportTemplates.forEach(
+    duplicateIdFlagger(pluginId, 'errors.plugins.label.reportTemplates', 'reportTemplates', problems),
+  )
 
-  const flagWidgetDuplicate = duplicateIdFlagger(pluginId, '小组件', 'panelWidgets', problems)
+  const flagWidgetDuplicate = duplicateIdFlagger(
+    pluginId,
+    'errors.plugins.label.widgets',
+    'panelWidgets',
+    problems,
+  )
   panelWidgets.forEach((widget, index) => {
     flagWidgetDuplicate(widget, index)
     validateWidgetView(pluginId, index, widget, problems)
@@ -612,7 +720,10 @@ function semanticLint(
           buildProblem(
             pluginId,
             'limit-exceeded',
-            `i18n.${locale} 词条数超过上限（${PLUGIN_LIMITS.i18nKeysPerLocaleMax}）`,
+            translate('errors.plugins.validate.i18nKeysLimit', {
+              locale,
+              max: PLUGIN_LIMITS.i18nKeysPerLocaleMax,
+            }),
             'error',
             `contributes.i18n.${locale}`,
           ),
@@ -626,7 +737,7 @@ function semanticLint(
         buildProblem(
           pluginId,
           'manifest-invalid',
-          'i18n 缺少 zh-Hans 或 en 基础语言词条，$key 文本会退化为原 key',
+          translate('errors.plugins.validate.i18nBaseMissing'),
           'warning',
           'contributes.i18n',
         ),
@@ -639,19 +750,26 @@ export function validatePluginPackage(text: string, ctx: ValidatePluginContext):
   const problems: PluginProblem[] = []
   try {
     if (typeof text !== 'string') {
-      problems.push(buildProblem('', 'manifest-invalid', '插件包内容必须是文本', 'error'))
+      problems.push(buildProblem('', 'manifest-invalid', translate('errors.plugins.validate.packageMustBeText'), 'error'))
       return { ok: false, problems }
     }
     let raw = text
     if (raw.startsWith('\uFEFF')) {
       raw = raw.slice(1)
-      problems.push(buildProblem('', 'bom-stripped', '已忽略文件开头的 UTF-8 BOM', 'warning'))
+      problems.push(
+        buildProblem('', 'bom-stripped', translate('errors.plugins.validate.bomStripped'), 'warning'),
+      )
     }
     // 字符数先短路，避免为明显超限的文本编码；字节数再判一次覆盖多字节字符。
     if (raw.length > PLUGIN_MAX_BYTES || new TextEncoder().encode(raw).length > PLUGIN_MAX_BYTES) {
       const id = peekPluginId(raw)
       problems.push(
-        buildProblem(id, 'limit-exceeded', `插件包超过大小上限（${PLUGIN_MAX_BYTES} 字节）`, 'error'),
+        buildProblem(
+          id,
+          'limit-exceeded',
+          translate('errors.plugins.validate.packageTooLarge', { max: PLUGIN_MAX_BYTES }),
+          'error',
+        ),
       )
       return { ok: false, problems }
     }
@@ -661,7 +779,9 @@ export function validatePluginPackage(text: string, ctx: ValidatePluginContext):
       parsed = JSON.parse(raw)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      problems.push(buildProblem('', 'manifest-invalid', `JSON 解析失败：${message}`, 'error'))
+      problems.push(
+        buildProblem('', 'manifest-invalid', translate('errors.plugins.validate.jsonParseFailed', { message }), 'error'),
+      )
       return { ok: false, problems }
     }
 
@@ -676,7 +796,9 @@ export function validatePluginPackage(text: string, ctx: ValidatePluginContext):
         const path = issue.path.length > 0 ? issue.path.map(String).join('.') : undefined
         const extra =
           issue.code === 'unrecognized_keys'
-            ? `（未知字段：${(issue as { keys?: string[] }).keys?.join(', ') ?? ''}）`
+            ? translate('errors.plugins.validate.unknownKeysSuffix', {
+                keys: (issue as { keys?: string[] }).keys?.join(', ') ?? '',
+              })
             : ''
         problems.push(
           buildProblem(rawId, code, `${issue.message}${extra}`, 'error', path),
@@ -695,7 +817,9 @@ export function validatePluginPackage(text: string, ctx: ValidatePluginContext):
     return ok ? { ok: true, manifest, problems } : { ok: false, problems }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    problems.push(buildProblem('', 'manifest-invalid', `校验过程出现未预期错误：${message}`, 'error'))
+    problems.push(
+      buildProblem('', 'manifest-invalid', translate('errors.plugins.validate.unexpectedError', { message }), 'error'),
+    )
     return { ok: false, problems }
   }
 }

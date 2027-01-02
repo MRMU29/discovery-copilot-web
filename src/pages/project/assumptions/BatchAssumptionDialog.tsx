@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
@@ -79,7 +80,7 @@ export function BatchAssumptionDialog({
       )
       onDone(applicable.length)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setApplying(false)
     }

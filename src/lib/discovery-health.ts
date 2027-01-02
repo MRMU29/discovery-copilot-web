@@ -23,9 +23,13 @@ export interface DiscoveryHealth {
   decisionsTotal: number
 }
 
-/** 阈值必须含数字；「明显提升」这类形容不算。 */
+/**
+ * 阈值必须含十进制数字；「明显提升」这类形容不算。
+ * `\p{Nd}` 覆盖所有 Unicode 十进制数字（含全角 ０-９、阿拉伯-印度数字等）；
+ * 中文数字（「三成」「三人」）不是 Nd，不算阈值。
+ */
 export function hasNumericThreshold(criteria: string | null): boolean {
-  return criteria !== null && /\d/.test(criteria)
+  return criteria !== null && /\p{Nd}/u.test(criteria)
 }
 
 export function discoveryHealth(input: {

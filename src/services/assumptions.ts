@@ -6,6 +6,7 @@ import { DomainError } from '@/lib/errors'
 import { CAPS } from '@/lib/limits'
 import { computePriorityScore } from '@/lib/priority'
 import { assumptionSchema, type Assumption, type ScoreEvent } from '@/schemas/entities'
+import { readRow, readRows } from './row-codec'
 
 export type AssumptionInput = Omit<
   z.input<typeof assumptionSchema>,
@@ -24,15 +25,6 @@ const snapshotOf = (a: Assumption) => ({
   priorityScore: a.priorityScore,
 })
 
-/** Read path: zod defaults normalize legacy rows (missing confidence/status/priorityScore). */
-function normalize(row: Assumption): Assumption {
-  try {
-    return assumptionSchema.parse(row)
-  } catch {
-    throw new DomainError('CORRUPT_ROW', `假设数据损坏且无法规范化: ${row?.id ?? '(unknown id)'}`)
-  }
-}
-
 export async function createAssumption(
   projectId: string,
   input: AssumptionInput,
@@ -41,11 +33,17 @@ export async function createAssumption(
   return db.transaction('rw', [db.projects, db.assumptions, db.score_events], async () => {
     const project = await projectsRepo.get(projectId)
     if (!project || project.deletedAt) {
-      throw new DomainError('NOT_FOUND', `项目不存在或已在回收站: ${projectId}`)
+      throw new DomainError('NOT_FOUND', `项目不存在或已在回收站: ${projectId}`, {
+        key: 'errors.project.notFoundOrTrashed',
+        params: { id: projectId },
+      })
     }
     const count = await assumptionsRepo.countByProject(projectId)
     if (count >= CAPS.assumptions) {
-      throw new DomainError('CAPACITY_LIMIT', `单项目假设数已达上限 ${CAPS.assumptions}`)
+      throw new DomainError('CAPACITY_LIMIT', `单项目假设数已达上限 ${CAPS.assumptions}`, {
+        key: 'errors.assumption.capacity',
+        params: { max: CAPS.assumptions },
+      })
     }
     const ts = nowIso()
     const base = assumptionSchema
@@ -79,13 +77,20 @@ export async function createAssumptions(
   return db.transaction('rw', [db.projects, db.assumptions, db.score_events], async () => {
     const project = await projectsRepo.get(projectId)
     if (!project || project.deletedAt) {
-      throw new DomainError('NOT_FOUND', `项目不存在或已在回收站: ${projectId}`)
+      throw new DomainError('NOT_FOUND', `项目不存在或已在回收站: ${projectId}`, {
+        key: 'errors.project.notFoundOrTrashed',
+        params: { id: projectId },
+      })
     }
     const count = await assumptionsRepo.countByProject(projectId)
     if (count + inputs.length > CAPS.assumptions) {
       throw new DomainError(
         'CAPACITY_LIMIT',
         `单项目假设数将超过上限（现有 ${count}，上限 ${CAPS.assumptions}）`,
+        {
+          key: 'errors.assumption.capacityExceeded',
+          params: { existing: count, max: CAPS.assumptions },
+        },
       )
     }
     const ts = nowIso()
@@ -110,16 +115,34 @@ export async function createAssumptions(
   })
 }
 
-export async function updateAssumption(  id: string,
+/**
+ * 只改 sources（挂/删/摘要素材）不是「验证/证伪」事件：保留原 updatedAt，
+ * 否则阶段复盘按 updatedAt 计窗时会把旧事件重新算进当前窗口（H3）。
+ */
+function isSourcesOnlyPatch(patch: AssumptionPatch): boolean {
+  const keys = Object.keys(patch)
+  return keys.length === 1 && keys[0] === 'sources' && patch.sources !== undefined
+}
+
+export async function updateAssumption(
+  id: string,
   patch: AssumptionPatch,
   opts: { changedBy?: ScoreChangeActor } = {},
 ): Promise<Assumption> {
   return db.transaction('rw', [db.assumptions, db.score_events], async () => {
     const raw = await assumptionsRepo.get(id)
-    if (!raw) throw new DomainError('NOT_FOUND', `假设不存在: ${id}`)
-    const current = normalize(raw)
+    if (!raw) {
+      throw new DomainError('NOT_FOUND', `假设不存在: ${id}`, {
+        key: 'errors.assumption.notFound',
+        params: { id },
+      })
+    }
+    const current = readRow(assumptionSchema, 'errors.rowCodec.corruptRow.assumption', raw)
     const ts = nowIso()
-    const base = assumptionSchema.omit({ priorityScore: true }).parse({ ...current, ...patch, updatedAt: ts })
+    const updatedAt = isSourcesOnlyPatch(patch) ? current.updatedAt : ts
+    const base = assumptionSchema
+      .omit({ priorityScore: true })
+      .parse({ ...current, ...patch, updatedAt })
     const scoreChanged =
       base.impact !== current.impact ||
       base.risk !== current.risk ||
@@ -147,14 +170,14 @@ export async function updateAssumption(  id: string,
 export async function listAssumptionsByProject(projectId: string): Promise<Assumption[]> {
   const rows = await assumptionsRepo.byProject(projectId)
   return rows
-    .map(normalize)
+    .map((row) => readRow(assumptionSchema, 'errors.rowCodec.corruptRow.assumption', row))
     .sort((a, b) => b.priorityScore - a.priorityScore || b.updatedAt.localeCompare(a.updatedAt))
 }
 
 /** 命令面板跨项目搜索用；调用方自行按状态过滤（归档不参与搜索）。 */
 export async function listAllAssumptions(): Promise<Assumption[]> {
   const rows = await db.assumptions.toArray()
-  return rows.map(normalize)
+  return readRows(assumptionSchema, 'errors.rowCodec.corruptRow.assumption', rows)
 }
 
 /** §5.2 audit trail rows for one assumption (ordering is a view concern). */
@@ -169,7 +192,12 @@ export async function deleteAssumption(id: string): Promise<void> {
     [db.assumptions, db.score_events, db.experiments, db.ost_nodes, db.decisions],
     async () => {
       const raw = await assumptionsRepo.get(id)
-      if (!raw) throw new DomainError('NOT_FOUND', `假设不存在: ${id}`)
+      if (!raw) {
+        throw new DomainError('NOT_FOUND', `假设不存在: ${id}`, {
+          key: 'errors.assumption.notFound',
+          params: { id },
+        })
+      }
       await assumptionsRepo.delete(id)
       await scoreEventsRepo.deleteByAssumption(id)
       await assumptionsRepo.unlinkAssumption(id)

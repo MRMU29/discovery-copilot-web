@@ -6,7 +6,6 @@ import { downloadFile } from '@/lib/download'
 import { getLocale, useT } from '@/lib/i18n'
 import { groupUsageByPrompt, summarizeUsage, usageCsv, usageWindow } from '@/services/ai-usage'
 import type { AiRequest } from '@/schemas/entities'
-import type { PluginLocale } from '@/schemas/plugin'
 import { PROMPT_LABEL_KEYS, fmtUsd } from './shared'
 
 export interface UsagePanelProps {
@@ -23,7 +22,7 @@ export interface UsagePanelProps {
 export function UsagePanel({ rows, projects, monthUsage, monthlyBudgetUsd }: UsagePanelProps) {
   const t = useT()
   const pluginSnapshot = usePlugins()
-  const locale = getLocale() as PluginLocale
+  const locale = getLocale()
   function promptLabel(promptId: string): string {
     return resolvePluginPromptTitle(pluginSnapshot, promptId, locale) ?? t(PROMPT_LABEL_KEYS[promptId] ?? promptId)
   }

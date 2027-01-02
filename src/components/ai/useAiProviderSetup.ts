@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useEffect, useState } from 'react'
 import type { AiMode } from '@/lib/ai-mode'
 import { requestCustomEndpointConfirm } from '@/components/ai/endpoint-guard'
@@ -110,7 +111,7 @@ export function useAiProviderSetup({ onError }: { onError: (message: string | nu
       setTestState('ok')
     } catch (err) {
       setTestState('fail')
-      onError(err instanceof Error ? err.message : String(err))
+      onError(describeError(err, t))
     } finally {
       setTestBusy(false)
     }
@@ -128,7 +129,7 @@ export function useAiProviderSetup({ onError }: { onError: (message: string | nu
       setNewProviderOpen(false)
       return true
     } catch (err) {
-      onError(err instanceof Error ? err.message : String(err))
+      onError(describeError(err, t))
       return false
     }
   }

@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useState } from 'react'
 import { useActiveProjects } from '@/app/hooks/useProjects'
 import { useProviders } from '@/app/hooks/useProviders'
@@ -66,7 +67,7 @@ export default function AiProvider() {
     try {
       await updateSettings({ aiMode: mode })
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 
@@ -118,7 +119,7 @@ export default function AiProvider() {
       setModel('')
       setNewKey('')
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 
@@ -128,7 +129,7 @@ export default function AiProvider() {
     try {
       await deleteProvider(id)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 
@@ -158,7 +159,7 @@ export default function AiProvider() {
       setKeyTesting((prev) => ({ ...prev, [row.id]: 'ok' }))
     } catch (err) {
       setKeyTesting((prev) => ({ ...prev, [row.id]: 'fail' }))
-      setError(err instanceof AIError ? err.message : err instanceof Error ? err.message : String(err))
+      setError(err instanceof AIError ? err.message : describeError(err, t))
     }
   }
 

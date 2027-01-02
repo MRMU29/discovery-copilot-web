@@ -97,11 +97,6 @@ export function iconSize(form: keyof typeof ICON_SIZES, dark: boolean): number {
   return ICON_SIZES[form][dark ? 'moon' : 'sun']
 }
 
-/** 点阵静止时的墨迹外沿，px。knob 为滑块（图标框）边长。 */
-export function particleInk(knob: number): number {
-  return FORMATION_SPAN * (knob / BOX) + 2 * 0.8
-}
-
 /**
  * 把点集等比缩放到给定跨度并居中。
  * 不做这一步，点阵会按 24×24 全框铺开（约 17px），比静态图标明显大一圈，

@@ -14,6 +14,7 @@ import {
   PLUGIN_LIMITS,
   pluginManifestSchema,
 } from '@/schemas/plugin'
+import { translate } from '@/lib/i18n'
 import type { PluginHookBus, PluginHookHandler, PluginHookName } from '@/plugins/hooks'
 import { canonicalJson, resolvePluginText } from '@/plugins/text'
 
@@ -173,13 +174,25 @@ export class PluginRuntime {
   private makeStorage(pluginId: string, inject: readonly PluginInject[], manifest: PluginManifest): PluginStorage {
     const guard = (): void => {
       if (!manifest.capabilities.includes('storage')) {
-        throw new PluginContributionError(pluginId, 'capability-missing', '缺少能力 storage：插件私有 KV')
+        throw new PluginContributionError(
+          pluginId,
+          'capability-missing',
+          translate('errors.plugins.runtime.storageCapabilityMissing'),
+        )
       }
       if (!inject.includes('storage')) {
-        throw new PluginContributionError(pluginId, 'inject-missing', '未注入 storage：插件私有 KV')
+        throw new PluginContributionError(
+          pluginId,
+          'inject-missing',
+          translate('errors.plugins.runtime.storageInjectMissing'),
+        )
       }
       if (!this.deps.storage) {
-        throw new PluginContributionError(pluginId, 'capability-missing', '宿主未提供 storage 端口')
+        throw new PluginContributionError(
+          pluginId,
+          'capability-missing',
+          translate('errors.plugins.runtime.storagePortMissing'),
+        )
       }
     }
     const load = async (): Promise<Record<string, unknown>> => {
@@ -197,7 +210,11 @@ export class PluginRuntime {
     }
     const assertKey = (key: string): void => {
       if (!PLUGIN_STORAGE_LIMITS.keyPattern.test(key)) {
-        throw new PluginContributionError(pluginId, 'invalid-storage-key', `非法存储 key：${key}`)
+        throw new PluginContributionError(
+          pluginId,
+          'invalid-storage-key',
+          translate('errors.plugins.runtime.invalidStorageKey', { key }),
+        )
       }
     }
     const totalBytes = (data: Record<string, unknown>): number =>
@@ -212,15 +229,27 @@ export class PluginRuntime {
         const data = await load()
         const serialized = JSON.stringify(value)
         if (serialized === undefined) {
-          throw new PluginContributionError(pluginId, 'storage-quota', '存储值必须可 JSON 序列化')
+          throw new PluginContributionError(
+            pluginId,
+            'storage-quota',
+            translate('errors.plugins.runtime.storageNotSerializable'),
+          )
         }
         const bytes = new TextEncoder().encode(serialized).length
         if (bytes > PLUGIN_STORAGE_LIMITS.valueBytes) {
-          throw new PluginContributionError(pluginId, 'storage-quota', '单个存储值超过 8 KB')
+          throw new PluginContributionError(
+            pluginId,
+            'storage-quota',
+            translate('errors.plugins.runtime.storageValueTooLarge'),
+          )
         }
         const next = { ...data, [key]: JSON.parse(serialized) as unknown }
         if (totalBytes(next) > PLUGIN_STORAGE_LIMITS.pluginBytes) {
-          throw new PluginContributionError(pluginId, 'storage-quota', '插件私有数据总量超过 256 KB')
+          throw new PluginContributionError(
+            pluginId,
+            'storage-quota',
+            translate('errors.plugins.runtime.storageTotalTooLarge'),
+          )
         }
         await persist(next)
       },
@@ -247,12 +276,20 @@ export class PluginRuntime {
     const pluginId = manifest.id
     const needCapability = (cap: string, what: string): void => {
       if (!manifest.capabilities.includes(cap)) {
-        throw new PluginContributionError(pluginId, 'capability-missing', `缺少能力 ${cap}：${what}`)
+        throw new PluginContributionError(
+          pluginId,
+          'capability-missing',
+          translate('errors.plugins.runtime.capabilityMissing', { capability: cap, what }),
+        )
       }
     }
     const needInject = (name: PluginInject, what: string): void => {
       if (!inject.includes(name)) {
-        throw new PluginContributionError(pluginId, 'inject-missing', `未注入 ${name}：${what}`)
+        throw new PluginContributionError(
+          pluginId,
+          'inject-missing',
+          translate('errors.plugins.runtime.injectMissing', { name, what }),
+        )
       }
     }
     const storage = this.makeStorage(pluginId, inject, manifest)
@@ -304,7 +341,8 @@ export class PluginRuntime {
     for (const def of defs) {
       const parsed = pluginManifestSchema.safeParse(def.manifest)
       if (!parsed.success) {
-        const id = String((def.manifest as { id?: unknown }).id ?? 'unknown')
+        const rawId = (def.manifest as { id?: unknown }).id
+        const id = typeof rawId === 'string' ? rawId : 'unknown'
         this.deps.onError?.(id, 'manifest', parsed.error)
         continue
       }

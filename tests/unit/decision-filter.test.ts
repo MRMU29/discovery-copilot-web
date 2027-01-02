@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  EMPTY_DECISION_FILTER,
-  filterDecisions,
-  hasActiveFilter,
-  parseDecisionFilter,
-} from '@/lib/decision-filter'
+import { filterDecisions, hasActiveFilter, parseDecisionFilter } from '@/lib/decision-filter'
 import type { Assumption, Decision } from '@/schemas/entities'
 
 const NOW = Date.parse('2026-12-01T00:00:00.000Z')
@@ -42,17 +37,18 @@ function assumption(id: string, type: Assumption['type']): Assumption {
 }
 
 const rows: Assumption[] = [assumption('a1', 'value'), assumption('a2', 'feasibility')]
+const EMPTY_FILTER = { status: '', type: '', windowDays: 0 } as const
 
 describe('decision-filter', () => {
   it('不设条件时原样返回', () => {
     const list = [decision(), decision({ id: 'd2', status: 'superseded' })]
-    expect(filterDecisions(list, rows, EMPTY_DECISION_FILTER, NOW)).toHaveLength(2)
-    expect(hasActiveFilter(EMPTY_DECISION_FILTER)).toBe(false)
+    expect(filterDecisions(list, rows, EMPTY_FILTER, NOW)).toHaveLength(2)
+    expect(hasActiveFilter(EMPTY_FILTER)).toBe(false)
   })
 
   it('按状态筛：只留当前有效', () => {
     const list = [decision(), decision({ id: 'd2', status: 'superseded' })]
-    const out = filterDecisions(list, rows, { ...EMPTY_DECISION_FILTER, status: 'active' }, NOW)
+    const out = filterDecisions(list, rows, { ...EMPTY_FILTER, status: 'active' }, NOW)
     expect(out.map((d) => d.id)).toEqual(['d1'])
   })
 
@@ -63,7 +59,7 @@ describe('decision-filter', () => {
       decision({ id: 'feas', linkedAssumptionIds: ['a2'] }),
       decision({ id: 'none' }),
     ]
-    const out = filterDecisions(list, rows, { ...EMPTY_DECISION_FILTER, type: 'value' }, NOW)
+    const out = filterDecisions(list, rows, { ...EMPTY_FILTER, type: 'value' }, NOW)
     expect(out.map((d) => d.id)).toEqual(['value', 'mixed'])
   })
 
@@ -74,7 +70,7 @@ describe('decision-filter', () => {
       decision({ id: 'old', decidedAt: new Date(NOW - 45 * DAY).toISOString() }),
       decision({ id: 'broken', decidedAt: 'not-a-date' }),
     ]
-    const out = filterDecisions(list, rows, { ...EMPTY_DECISION_FILTER, windowDays: 30 }, NOW)
+    const out = filterDecisions(list, rows, { ...EMPTY_FILTER, windowDays: 30 }, NOW)
     expect(out.map((d) => d.id)).toEqual(['recent', 'edge'])
   })
 
@@ -99,8 +95,8 @@ describe('decision-filter', () => {
   })
 
   it('URL 参数解析：非法值退回「不筛这一维」', () => {
-    expect(parseDecisionFilter(new URLSearchParams(''))).toEqual(EMPTY_DECISION_FILTER)
-    expect(parseDecisionFilter(new URLSearchParams('dstatus=weird&dwindow=-3'))).toEqual(EMPTY_DECISION_FILTER)
+    expect(parseDecisionFilter(new URLSearchParams(''))).toEqual(EMPTY_FILTER)
+    expect(parseDecisionFilter(new URLSearchParams('dstatus=weird&dwindow=-3'))).toEqual(EMPTY_FILTER)
     expect(parseDecisionFilter(new URLSearchParams('dstatus=superseded&dtype=value&dwindow=90'))).toEqual({
       status: 'superseded',
       type: 'value',

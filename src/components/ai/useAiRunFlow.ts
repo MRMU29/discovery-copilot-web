@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useEffect, useRef, useState } from 'react'
 import { AIError } from '@/services/ai-gateway'
 import { useT } from '@/lib/i18n'
@@ -66,7 +67,7 @@ export function useAiRunFlow(): AiRunFlow {
       } else if (err instanceof AIError && err.code === 'BUDGET') {
         setBudgetError(err.message)
       } else {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(describeError(err, t))
       }
     } finally {
       abortRef.current = null

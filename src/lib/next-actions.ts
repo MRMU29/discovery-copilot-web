@@ -1,3 +1,4 @@
+import { isConfidenceEvidenceMismatch, strongestEvidenceByAssumption } from '@/lib/evidence-signal'
 import { projectPath } from '@/lib/routes'
 import type { Assumption, Decision, Experiment } from '@/schemas/entities'
 
@@ -5,7 +6,8 @@ import type { Assumption, Decision, Experiment } from '@/schemas/entities'
  * 「下一步」推荐（v0.2.5）：把已经算好的优先分变成可执行动作。
  *
  * 纯函数：输入三张表，输出按优先分排序的动作列表。不读库、不看 UI，
- * 因此可以直接用单测钉住判定规则。
+ * 因此可以直接用单测钉住判定规则。每条动作附带 `evidenceMismatch`
+ * （证据错配信号）仅供徽标显示——不改 priorityScore，也不参与排序。
  *
  * 判定顺序（每条假设取第一个命中的）：
  *   1. 无（未丢弃的）实验        → design-experiment
@@ -25,6 +27,11 @@ export interface NextAction {
   assumption: Assumption
   /** record-result / record-decision 时指向触发它的那条实验。 */
   experiment: Experiment | null
+  /**
+   * 「置信度高、证据弱」的错配信号（口径同假设卡的徽标：取该假设名下最强的
+   * 一条带结论实验）。只用于显示徽标——**不参与 priorityScore、不参与排序**。
+   */
+  evidenceMismatch?: boolean
 }
 
 export interface NextActionInput {
@@ -88,7 +95,18 @@ export function buildNextActions({
     actions.push({ kind: 'run-experiment', assumption, experiment: related[0] })
   }
 
+  // 错配信号与假设卡同一口径：用整张实验表（含 dropped）里带结论的那些，
+  // 取最强的一条。这里只附加显示标记，下面的排序公式保持原样。
+  const strongestEvidence = strongestEvidenceByAssumption(experiments)
+
   return actions
+    .map((action) => ({
+      ...action,
+      evidenceMismatch: isConfidenceEvidenceMismatch(
+        action.assumption.confidence,
+        strongestEvidence.get(action.assumption.id),
+      ),
+    }))
     .sort(
       (a, b) =>
         b.assumption.priorityScore - a.assumption.priorityScore ||

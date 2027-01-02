@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { translate } from '@/lib/i18n'
 import { AIError } from '../errors'
 import type { ChatMessage, GenerateJSONResult, Usage } from '../types'
 import { extractJson } from './http'
@@ -54,7 +55,7 @@ export async function runJsonRepairLoop<T>(options: {
     }
   }
 
-  const failure = new AIError('PARSE', 'AI 输出两次均未通过 Schema 校验')
+  const failure = new AIError('PARSE', translate('errors.ai.jsonRepairExhausted'))
   failure.usage = usage
   throw failure
 }

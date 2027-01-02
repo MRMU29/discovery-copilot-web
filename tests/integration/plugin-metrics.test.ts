@@ -138,3 +138,107 @@ describe('plugin-metrics 九大白名单查询（P3）', () => {
     expect(failed).toBeNull()
   })
 })
+
+describe('plugin-metrics 旧行归一化（H4）与 dashboard.summary 同一口径', () => {
+  it('legacy rows without evidence/outcome/priorityScore are normalized before counting', async () => {
+    await resetDb()
+    const ts = '2026-01-01T00:00:00.000Z'
+    await db.projects.add({
+      id: 'legacy-p',
+      name: '旧库项目',
+      createdAt: ts,
+      updatedAt: ts,
+    } as never)
+    await db.assumptions.add({
+      id: 'legacy-a',
+      projectId: 'legacy-p',
+      type: 'value',
+      statement: '旧假设缺优先分与状态',
+      impact: 4,
+      risk: 3,
+      createdAt: ts,
+      updatedAt: ts,
+    } as never)
+    await db.experiments.add({
+      id: 'legacy-e',
+      projectId: 'legacy-p',
+      hypothesis: '旧实验缺证据与结论',
+      method: '访谈',
+      createdAt: ts,
+      updatedAt: ts,
+    } as never)
+    await db.decisions.add({
+      id: 'legacy-d',
+      projectId: 'legacy-p',
+      statement: '旧决策',
+      decidedAt: ts,
+      createdAt: ts,
+      updatedAt: ts,
+    } as never)
+    await db.ost_nodes.add({
+      id: 'legacy-o',
+      projectId: 'legacy-p',
+      type: 'outcome',
+      title: '旧节点',
+      createdAt: ts,
+    } as never)
+    await db.reports.add({
+      id: 'legacy-r',
+      projectId: 'legacy-p',
+      title: '旧报告',
+      createdAt: ts,
+      updatedAt: ts,
+    } as never)
+
+    const legacyScope = { kind: 'project', projectId: 'legacy-p' } as const
+
+    // evidence.coverage：旧行 evidenceType/evidenceStrength 缺席 → 未标注，不是「已标注」
+    const coverage = (await runWidgetQuery('evidence.coverage', {}, legacyScope)) as {
+      total: number
+      labeled: number
+      ratio: number
+      byType: { type: string; count: number }[]
+      byStrength: { strength: string; count: number }[]
+    }
+    expect(coverage.total).toBe(1)
+    expect(coverage.labeled).toBe(0)
+    expect(coverage.ratio).toBe(0)
+    expect(coverage.byType.every((row) => row.count === 0)).toBe(true)
+    expect(coverage.byStrength.every((row) => row.count === 0)).toBe(true)
+
+    // experiments.outcomes：缺 outcome 的旧行计入 unlabeled，四项之和 == 总数
+    const outcomes = (await runWidgetQuery('experiments.outcomes', {}, legacyScope)) as Record<string, number>
+    expect(outcomes).toEqual({ supported: 0, refuted: 0, inconclusive: 0, unlabeled: 1 })
+
+    // assumptions.topPriority：排序不产生 NaN，输出字段补齐
+    const top = (await runWidgetQuery('assumptions.topPriority', { limit: 5 }, legacyScope)) as {
+      id: string
+      priorityScore: number
+      confidence: number | null
+      status: string
+    }[]
+    expect(top).toHaveLength(1)
+    expect(top[0]).toMatchObject({ id: 'legacy-a', priorityScore: 0, confidence: null, status: 'open' })
+    expect(Number.isNaN(top[0].priorityScore)).toBe(false)
+
+    const counts = (await runWidgetQuery('project.counts', {}, legacyScope)) as Record<string, number>
+    expect(counts).toEqual({
+      assumptions: 1,
+      openAssumptions: 1,
+      testingAssumptions: 0,
+      validatedAssumptions: 0,
+      invalidatedAssumptions: 0,
+      experiments: 1,
+      decisions: 1,
+      ostNodes: 1,
+      reports: 1,
+    })
+
+    // 与 dashboard.summary（走 discovery-readings 归一化入口）口径一致
+    const summary = (await runWidgetQuery('dashboard.summary', {}, { kind: 'dashboard' })) as Record<string, number>
+    expect(summary.projects).toBe(1)
+    expect(summary.activeProjects).toBe(1)
+    expect(summary.assumptions).toBe(counts.assumptions)
+    expect(summary.openAssumptions).toBe(counts.openAssumptions)
+  })
+})

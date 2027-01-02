@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { OstNode } from '@/schemas/entities'
 import {
+  CANVAS_HEIGHT,
+  CANVAS_WIDTH,
   NODE_GAP,
   NODE_HEIGHT,
   NODE_WIDTH,
@@ -9,7 +11,6 @@ import {
   fitToNodes,
   freeSlot,
   ostTableRows,
-  requiredParentType,
   snapPosition,
   tidyLayout,
   visibleNodes,
@@ -27,18 +28,10 @@ function node(partial: Partial<OstNode> & { id: string; type: OstNode['type'] })
     importance: partial.importance ?? null,
     satisfaction: partial.satisfaction ?? null,
     linkedExperimentId: partial.linkedExperimentId ?? null,
+    sources: partial.sources ?? [],
     createdAt: '2026-10-03T00:00:00.000Z',
   }
 }
-
-describe('requiredParentType', () => {
-  it('maps the §5.3 chain and roots outcome', () => {
-    expect(requiredParentType('outcome')).toBeNull()
-    expect(requiredParentType('opportunity')).toBe('outcome')
-    expect(requiredParentType('solution')).toBe('opportunity')
-    expect(requiredParentType('experiment')).toBe('solution')
-  })
-})
 
 describe('visibleNodes (§5.4 viewport culling)', () => {
   const nodes = [
@@ -371,12 +364,21 @@ describe('snapPosition（拖拽落点吸附 8px 网格）', () => {
     expect(snapPosition(-1000, -0.4)).toEqual({ x: 0, y: 0 })
   })
 
-  it('大坐标不溢出，结果仍落在网格上', () => {
+  it('大坐标钳制在画布内，结果仍落在网格上', () => {
     const big = snapPosition(1_000_000, 12_345_678.9)
     expect(Number.isFinite(big.x) && Number.isFinite(big.y)).toBe(true)
-    expect(big.x).toBe(1_000_000)
-    expect(big.y).toBe(12_345_680)
+    expect(big.x).toBeLessThanOrEqual(CANVAS_WIDTH - NODE_WIDTH)
+    expect(big.y).toBeLessThanOrEqual(CANVAS_HEIGHT - NODE_HEIGHT)
+    expect(big.x % 8).toBe(0)
     expect(big.y % 8).toBe(0)
+
+    const extreme = snapPosition(1e9, 1e9)
+    expect(extreme).toEqual({ x: 2176, y: 1304 })
+    expect(extreme.x).toBeLessThanOrEqual(CANVAS_WIDTH - NODE_WIDTH)
+    expect(extreme.y).toBeLessThanOrEqual(CANVAS_HEIGHT - NODE_HEIGHT)
+    expect(extreme.x % 8).toBe(0)
+    expect(extreme.y % 8).toBe(0)
+
     // 非有限输入退到原点，不把 NaN 写进库
     expect(snapPosition(Number.NaN, Number.POSITIVE_INFINITY)).toEqual({ x: 0, y: 0 })
   })

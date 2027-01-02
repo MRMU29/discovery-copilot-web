@@ -29,7 +29,7 @@ export function NextActions({ projectId, actions }: { projectId: string; actions
         </h2>
       </div>
       <ul className="divide-y divide-hairline">
-        {actions.map(({ kind, assumption, experiment }, index) => {
+        {actions.map(({ kind, assumption, experiment, evidenceMismatch }, index) => {
           const type = ASSUMPTION_TYPE_META[assumption.type]
           const reason = t(NEXT_ACTION_REASON_KEY[kind])
           const outcome = experiment?.outcome ? t(`experiments.outcome.${experiment.outcome}`) : null
@@ -51,6 +51,17 @@ export function NextActions({ projectId, actions }: { projectId: string; actions
                     {reason}
                     {outcome ? `（${outcome}）` : ''}
                   </span>
+                  {/* 与假设卡同一枚徽标：只显示，不改优先分与排序。 */}
+                  {evidenceMismatch && (
+                    <span
+                      className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-caption text-ink"
+                      title={t('assumption.evidenceMismatchTitle', {
+                        confidence: Math.round((assumption.confidence ?? 0) * 100),
+                      })}
+                    >
+                      {t('assumption.evidenceMismatch')}
+                    </span>
+                  )}
                 </div>
                 <p className="mt-1.5 line-clamp-2 text-body-sm text-ink">{assumption.statement}</p>
               </div>

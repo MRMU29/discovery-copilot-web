@@ -43,7 +43,7 @@ export function groupMatrixPoints(items: Assumption[]): MatrixPoint[] {
     const group = [...bucket].sort(
       (a, b) => STATUS_PRIORITY[b.status] - STATUS_PRIORITY[a.status] || b.priorityScore - a.priorityScore,
     )
-    const lead = group[0]!
+    const lead = group[0]
     return {
       x: lead.impact,
       y: lead.risk,

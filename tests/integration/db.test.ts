@@ -192,7 +192,7 @@ describe('reports & settings', () => {
     expect((await settings.getSettings()).theme).toBe('system')
     await settings.updateSettings({ theme: 'light' })
     expect((await settings.getSettings()).theme).toBe('light')
-    await expect(settings.updateSettings({ apiKey: 'sk-x' })).rejects.toMatchObject({
+    await expect(settings.updateSettings({ apiKey: 'fake-key-x' })).rejects.toMatchObject({
       code: 'SECRET_REJECTED',
     })
     await expect(settings.updateSettings({ bogus: 1 })).rejects.toMatchObject({

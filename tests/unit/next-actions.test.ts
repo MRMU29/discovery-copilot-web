@@ -14,6 +14,7 @@ function assumption(over: Partial<Assumption> & { id: string }): Assumption {
     confidence: null,
     priorityScore: 9,
     status: 'open',
+    sources: [],
     createdAt: T0,
     updatedAt: T0,
     ...over,
@@ -149,6 +150,75 @@ describe('buildNextActions', () => {
   })
 })
 
+describe('buildNextActions — evidenceMismatch 只显示，不改分不改序', () => {
+  it('置信度高且没有带结论的中等以上证据 → 标记错配', () => {
+    const actions = run([assumption({ id: 'a1', confidence: 0.8 })])
+    expect(actions[0].kind).toBe('design-experiment')
+    expect(actions[0].evidenceMismatch).toBe(true)
+  })
+
+  it('有中等以上强度的结论实验 → 不算错配', () => {
+    const actions = run(
+      [assumption({ id: 'a1', confidence: 0.8 })],
+      [experiment({ id: 'e1', assumptionId: 'a1', status: 'completed', outcome: 'supported', evidenceStrength: 'strong' })],
+    )
+    expect(actions[0].evidenceMismatch).toBe(false)
+  })
+
+  it('置信度低于阈值或未评估 → 不算错配', () => {
+    expect(run([assumption({ id: 'a1', confidence: 0.6 })])[0].evidenceMismatch).toBe(false)
+    expect(run([assumption({ id: 'a1', confidence: null })])[0].evidenceMismatch).toBe(false)
+  })
+
+  it('实验还没结论（没有证据强度）→ 高置信仍算错配', () => {
+    const actions = run(
+      [assumption({ id: 'a1', confidence: 0.9 })],
+      [experiment({ id: 'e1', assumptionId: 'a1', status: 'planned' })],
+    )
+    expect(actions[0].kind).toBe('run-experiment')
+    expect(actions[0].evidenceMismatch).toBe(true)
+  })
+
+  it('多条实验取最强的一条：medium 抵消 weak', () => {
+    const actions = run(
+      [assumption({ id: 'a1', confidence: 0.8 })],
+      [
+        experiment({ id: 'e1', assumptionId: 'a1', status: 'completed', outcome: 'refuted', evidenceStrength: 'weak' }),
+        experiment({ id: 'e2', assumptionId: 'a1', status: 'completed', outcome: 'supported', evidenceStrength: 'medium' }),
+      ],
+    )
+    expect(actions[0].evidenceMismatch).toBe(false)
+  })
+
+  it('排序不变：错配的高优先分仍排在未错配的低分之前', () => {
+    const actions = run(
+      [
+        assumption({ id: 'high-mismatch', priorityScore: 20, confidence: 0.9 }),
+        assumption({ id: 'low-strong', priorityScore: 5, confidence: 0.9 }),
+      ],
+      [
+        experiment({
+          id: 'e1',
+          assumptionId: 'low-strong',
+          status: 'completed',
+          outcome: 'supported',
+          evidenceStrength: 'strong',
+        }),
+      ],
+    )
+    expect(actions.map((a) => a.assumption.id)).toEqual(['high-mismatch', 'low-strong'])
+    expect(actions.map((a) => a.evidenceMismatch)).toEqual([true, false])
+  })
+
+  it('同分时仍按更新时间，不受错配影响', () => {
+    const actions = run([
+      assumption({ id: 'older-mismatch', priorityScore: 9, updatedAt: T0, confidence: 0.9 }),
+      assumption({ id: 'newer-plain', priorityScore: 9, updatedAt: '2026-02-01T00:00:00.000Z' }),
+    ])
+    expect(actions.map((a) => a.assumption.id)).toEqual(['newer-plain', 'older-mismatch'])
+  })
+})
+
 describe('summarizePending', () => {
   it('按项目统计待办数，并给出一条跨项目 Top', () => {
     const summary = summarizePending(
@@ -200,5 +270,15 @@ describe('summarizePending', () => {
     )
     expect(summary.countsByProject.get('p1')).toBe(0)
     expect(summary.top).toHaveLength(0)
+  })
+
+  it('跨项目 Top 的动作同样带上 evidenceMismatch', () => {
+    const summary = summarizePending(
+      [{ id: 'p1', name: '甲' }],
+      [assumption({ id: 'a1', projectId: 'p1', priorityScore: 20, confidence: 0.9 })],
+      [],
+      [],
+    )
+    expect(summary.top[0].action.evidenceMismatch).toBe(true)
   })
 })

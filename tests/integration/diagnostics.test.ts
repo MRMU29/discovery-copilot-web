@@ -1,11 +1,19 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { clearSessionKeys, setSessionKey } from '@/ai/session'
 import { db, resetDb } from '@/db/db'
 import { buildDiagnosticReport, diagnosticsFileName } from '@/services/diagnostics'
+import { APP_VERSION } from '../plugins/helpers'
 
 beforeEach(async () => {
   await resetDb()
 })
+
+afterEach(() => {
+  clearSessionKeys()
+})
+
+const FAKE_KEY = 'diag-fake-key-9f3a7c'
 
 const aiRequestRow = {
   id: 1,
@@ -28,7 +36,7 @@ describe('buildDiagnosticReport (§6.4)', () => {
   it('returns env + storage + empty window on a fresh install', async () => {
     const report = await buildDiagnosticReport()
     expect(report.kind).toBe('discovery-copilot-diagnostics')
-    expect(report.appVersion.length).toBeGreaterThan(0)
+    expect(report.appVersion).toBe(APP_VERSION)
     expect(report.formatVersion).toBe(2)
     expect(report.generatedAt).toBeTruthy()
     expect(typeof report.userAgent).toBe('string')
@@ -76,9 +84,10 @@ describe('buildDiagnosticReport (§6.4)', () => {
   })
 
   it('never embeds secrets or product data in the serialized report', async () => {
+    setSessionKey('prov-1', FAKE_KEY)
     await db.ai_requests.bulkPut([aiRequestRow])
     const text = JSON.stringify(await buildDiagnosticReport())
-    expect(text).not.toContain('sk-')
+    expect(text).not.toContain(FAKE_KEY)
     expect(text).not.toContain('api_key')
     // 产品六表零接触：项目名/假设陈述不可能出现
     expect(text).not.toContain('statement')

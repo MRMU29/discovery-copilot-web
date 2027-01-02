@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useState } from 'react'
 import { useSettings } from '@/app/hooks/useSettings'
 import type { ThemePref } from '@/lib/theme'
@@ -33,7 +34,7 @@ export default function Appearance() {
     try {
       await updateSettings({ theme })
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 
@@ -42,7 +43,7 @@ export default function Appearance() {
     try {
       await updateSettings({ language })
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 

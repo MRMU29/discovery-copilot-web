@@ -3,6 +3,7 @@ import { CAPS } from '@/lib/limits'
 import { nowIso } from '@/lib/clock'
 import { DomainError } from '@/lib/errors'
 import { decisionSchema, experimentSchema, ostNodeSchema } from '@/schemas/entities'
+import { readRow } from './row-codec'
 
 /**
  * Local data self-check (§roadmap 3.3). The browser holds the only copy, so a
@@ -288,19 +289,34 @@ export async function repairHealthIssue(issue: HealthIssue): Promise<void> {
     case 'cycle':
       await db.transaction('rw', db.ost_nodes, async () => {
         const raw = await db.ost_nodes.get(issue.entityId)
-        if (!raw) throw new DomainError('NOT_FOUND', `OST 节点不存在: ${issue.entityId}`)
-        const row = ostNodeSchema.parse({ ...raw, parentId: null, updatedAt: nowIso() })
+        if (!raw) {
+          throw new DomainError('NOT_FOUND', `OST 节点不存在: ${issue.entityId}`, {
+            key: 'errors.ost.nodeNotFound',
+            params: { id: issue.entityId },
+          })
+        }
+        // ostNodeSchema has no updatedAt: repair only clears the cycle edge.
+        const row = readRow(ostNodeSchema, 'errors.rowCodec.corruptRow.ostNode', { ...raw, parentId: null })
         await db.ost_nodes.put(row)
       })
       return
 
     case 'broken-link': {
       const field = issue.detail?.field
-      if (!field) throw new DomainError('INVALID_INPUT', '断链问题缺少引用字段')
+      if (!field) {
+        throw new DomainError('INVALID_INPUT', '断链问题缺少引用字段', {
+          key: 'errors.health.missingBrokenLinkField',
+        })
+      }
       if (issue.table === 'experiments' && field === 'assumptionId') {
         await db.transaction('rw', db.experiments, async () => {
           const raw = await db.experiments.get(issue.entityId)
-          if (!raw) throw new DomainError('NOT_FOUND', `实验不存在: ${issue.entityId}`)
+          if (!raw) {
+            throw new DomainError('NOT_FOUND', `实验不存在: ${issue.entityId}`, {
+              key: 'errors.experiment.notFound',
+              params: { id: issue.entityId },
+            })
+          }
           const row = experimentSchema.parse({ ...raw, assumptionId: null, updatedAt: nowIso() })
           await db.experiments.put(row)
         })
@@ -309,24 +325,38 @@ export async function repairHealthIssue(issue: HealthIssue): Promise<void> {
       if (issue.table === 'ost_nodes') {
         await db.transaction('rw', db.ost_nodes, async () => {
           const raw = await db.ost_nodes.get(issue.entityId)
-          if (!raw) throw new DomainError('NOT_FOUND', `OST 节点不存在: ${issue.entityId}`)
+          if (!raw) {
+            throw new DomainError('NOT_FOUND', `OST 节点不存在: ${issue.entityId}`, {
+              key: 'errors.ost.nodeNotFound',
+              params: { id: issue.entityId },
+            })
+          }
           const patch =
             field === 'parentId'
               ? { parentId: null }
               : field === 'linkedAssumptionId'
                 ? { linkedAssumptionId: null }
                 : { linkedExperimentId: null }
-          const row = ostNodeSchema.parse({ ...raw, ...patch, updatedAt: nowIso() })
+          const row = readRow(ostNodeSchema, 'errors.rowCodec.corruptRow.ostNode', { ...raw, ...patch })
           await db.ost_nodes.put(row)
         })
         return
       }
       if (issue.table === 'decisions') {
         const refId = issue.detail?.refId
-        if (!refId) throw new DomainError('INVALID_INPUT', '断链问题缺少引用 id')
+        if (!refId) {
+          throw new DomainError('INVALID_INPUT', '断链问题缺少引用 id', {
+            key: 'errors.health.missingBrokenLinkRefId',
+          })
+        }
         await db.transaction('rw', db.decisions, async () => {
           const raw = await db.decisions.get(issue.entityId)
-          if (!raw) throw new DomainError('NOT_FOUND', `决策不存在: ${issue.entityId}`)
+          if (!raw) {
+            throw new DomainError('NOT_FOUND', `决策不存在: ${issue.entityId}`, {
+              key: 'errors.decision.notFound',
+              params: { id: issue.entityId },
+            })
+          }
           const patch =
             field === 'linkedAssumptionIds'
               ? { linkedAssumptionIds: raw.linkedAssumptionIds.filter((id) => id !== refId) }
@@ -336,14 +366,20 @@ export async function repairHealthIssue(issue: HealthIssue): Promise<void> {
         })
         return
       }
-      throw new DomainError('INVALID_INPUT', '该断链类型暂不支持修复')
+      throw new DomainError('INVALID_INPUT', '该断链类型暂不支持修复', {
+        key: 'errors.health.unsupportedBrokenLink',
+      })
     }
 
     case 'over-capacity':
-      throw new DomainError('INVALID_INPUT', '超出容量只能手动清理，工具不会代删数据')
+      throw new DomainError('INVALID_INPUT', '超出容量只能手动清理，工具不会代删数据', {
+        key: 'errors.health.overCapacityManual',
+      })
 
     default:
-      throw new DomainError('INVALID_INPUT', '未知的问题类型')
+      throw new DomainError('INVALID_INPUT', '未知的问题类型', {
+        key: 'errors.health.unknownIssue',
+      })
   }
 }
 

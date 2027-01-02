@@ -68,26 +68,26 @@ const okChat = (content: string, usage?: { prompt_tokens?: number; completion_to
 describe('provider adapters — error classification (§6.2)', () => {
   it('testConnection resolves on 200', async () => {
     const { fetchImpl } = mockFetch([{ status: 200, body: { data: [] } }])
-    setSessionKey(openaiConfig.id, 'sk-test')
-    const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'sk-test' })
+    setSessionKey(openaiConfig.id, 'fake-key-test')
+    const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'fake-key-test' })
     await expect(provider.testConnection()).resolves.toBeUndefined()
   })
 
   it('maps 401 → UNAUTHORIZED, 429 → RATE_LIMITED, TypeError → NETWORK', async () => {
-    setSessionKey(openaiConfig.id, 'sk-bad')
+    setSessionKey(openaiConfig.id, 'fake-key-bad')
     for (const [scripted, code] of [
       [{ status: 401, body: { error: 'bad key' } }, 'UNAUTHORIZED'],
       [{ status: 429, body: { error: 'slow down' } }, 'RATE_LIMITED'],
     ] as const) {
       const { fetchImpl } = mockFetch([scripted])
-      const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'sk-bad' })
+      const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'fake-key-bad' })
       await expect(provider.testConnection()).rejects.toMatchObject({ code, status: scripted.status })
     }
     const provider = createProvider(openaiConfig, {
       fetchImpl: (async () => {
         throw new TypeError('Failed to fetch')
       }) as typeof fetch,
-      getApiKey: () => 'sk-x',
+      getApiKey: () => 'fake-key-x',
     })
     await expect(provider.testConnection()).rejects.toMatchObject({ code: 'NETWORK' })
   })
@@ -103,7 +103,7 @@ describe('provider adapters — error classification (§6.2)', () => {
 describe('runAi — usage ledger + repair retry (§6.4)', () => {
   it('records a successful text request with tokens and estimated cost', async () => {
     const { fetchImpl, calls } = mockFetch([okChat('你好', { prompt_tokens: 10, completion_tokens: 5 })])
-    const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'sk-ok' })
+    const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'fake-key-ok' })
     const result = await runAiWithLedger(provider, {
       kind: 'text',
       messages: [{ role: 'user', content: '打个招呼' }],
@@ -135,7 +135,7 @@ describe('runAi — usage ledger + repair retry (§6.4)', () => {
       okChat('```json\n{"wrong": true}\n```', { prompt_tokens: 10, completion_tokens: 5 }),
       okChat('{"answer": 42}', { prompt_tokens: 20, completion_tokens: 8 }),
     ])
-    const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'sk-ok' })
+    const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'fake-key-ok' })
     const result = await runAiWithLedger(provider, {
       kind: 'json',
       schema,
@@ -154,7 +154,7 @@ describe('runAi — usage ledger + repair retry (§6.4)', () => {
   it('surfaces PARSE after two failed attempts and logs the error row', async () => {
     const schema = z.object({ answer: z.number() })
     const { fetchImpl, calls } = mockFetch([okChat('not json at all'), okChat('still not json')])
-    const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'sk-ok' })
+    const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'fake-key-ok' })
     await expect(
       runAiWithLedger(provider, { kind: 'json', schema, messages: [{ role: 'user', content: 'x' }] }),
     ).rejects.toMatchObject({ code: 'PARSE' })
@@ -166,7 +166,7 @@ describe('runAi — usage ledger + repair retry (§6.4)', () => {
 
   it('maps user abort to ABORTED and records the error row', async () => {
     const { fetchImpl } = mockFetch([])
-    const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'sk-ok' })
+    const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'fake-key-ok' })
     const controller = new AbortController()
     controller.abort()
     await expect(
@@ -185,7 +185,7 @@ describe('budget circuit breaker (§6.4)', () => {
     await updateSettings({ perRequestBudgetUsd: 0.000001 })
     const before = await db.ai_requests.count()
     const { fetchImpl } = mockFetch([okChat('hi', { prompt_tokens: 10, completion_tokens: 5 })])
-    const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'sk-ok' })
+    const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'fake-key-ok' })
     await expect(
       runAiWithLedger(provider, { kind: 'text', messages: [{ role: 'user', content: 'x' }], pricing }),
     ).rejects.toMatchObject({ code: 'BUDGET' })
@@ -220,7 +220,7 @@ describe('budget circuit breaker (§6.4)', () => {
       createdAt: new Date().toISOString(),
     })
     const { fetchImpl } = mockFetch([okChat('hi')])
-    const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'sk-ok' })
+    const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'fake-key-ok' })
     await expect(
       runAiWithLedger(provider, { kind: 'text', messages: [{ role: 'user', content: 'x' }], pricing }),
     ).rejects.toMatchObject({ code: 'BUDGET' })
@@ -229,7 +229,7 @@ describe('budget circuit breaker (§6.4)', () => {
 
   it('wraps unknown throwables as AIError (never leaks raw errors)', async () => {
     const { fetchImpl } = mockFetch([{ status: 500, body: { error: 'boom' } }])
-    const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'sk-ok' })
+    const provider = createProvider(openaiConfig, { fetchImpl, getApiKey: () => 'fake-key-ok' })
     await expect(provider.testConnection()).rejects.toBeInstanceOf(AIError)
   })
 })

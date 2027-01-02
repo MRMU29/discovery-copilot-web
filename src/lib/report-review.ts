@@ -150,7 +150,7 @@ export function mergeSections(before: string, after: string, picks: boolean[]): 
 
 /** Same rule as `applyReportDraft`: actual `## ` headings, deduped, 1–60 chars, max 12. */
 export function deriveSections(content: string): string[] {
-  const headings = [...content.matchAll(/^##\s+(.+?)\s*$/gm)].map((match) => match[1]!.trim())
+  const headings = [...content.matchAll(/^##\s+(.+?)\s*$/gm)].map((match) => match[1].trim())
   return [...new Set(headings)].filter((section) => section.length > 0 && section.length <= 60).slice(0, 12)
 }
 

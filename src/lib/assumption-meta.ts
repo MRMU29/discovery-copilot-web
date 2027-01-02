@@ -29,20 +29,6 @@ export const STATUS_META: Record<AssumptionStatus, { labelKey: string; badgeClas
 
 export type Quadrant = 'experiment' | 'implement' | 'reject' | 'defer'
 
-/**
- * Prioritize-assumptions quadrant split: ≥4 counts as high on the 1–5 scale.
- * experiment = high impact × high risk → test now; implement = high impact ×
- * low risk; reject = low impact × high risk; defer = the rest.
- */
-export function quadrantOf(impact: number, risk: number): Quadrant {
-  const highImpact = impact >= 4
-  const highRisk = risk >= 4
-  if (highImpact && highRisk) return 'experiment'
-  if (highImpact) return 'implement'
-  if (highRisk) return 'reject'
-  return 'defer'
-}
-
 export const QUADRANT_META: Record<Quadrant, { labelKey: string; hintKey: string }> = {
   experiment: { labelKey: 'quadrant.experiment', hintKey: 'quadrant.experimentHint' },
   implement: { labelKey: 'quadrant.implement', hintKey: 'quadrant.implementHint' },

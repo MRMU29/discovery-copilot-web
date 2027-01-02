@@ -10,6 +10,7 @@ import { evidenceFirstPromptsPlugin } from '@/plugins/bundled/evidence-first-pro
 import { reportTemplatePackPlugin } from '@/plugins/bundled/report-template-pack'
 import { composeWritingRules, writingStyleRulesPlugin } from '@/plugins/bundled/writing-style-rules'
 import { validatePluginPackage } from '@/plugins/validate'
+import { APP_VERSION } from './helpers'
 
 describe('writing-style-rules：纯函数 composeWritingRules', () => {
   it('两项为空或只有空白时返回空串', () => {
@@ -52,7 +53,7 @@ describe('writing-style-rules：bundled manifest', () => {
     expect(manifest.configSchema?.terms).toMatchObject({ type: 'string', maxLength: 500, default: '' })
     expect(manifest.configSchema?.style).toMatchObject({ type: 'string', maxLength: 500, default: '' })
     const result = validatePluginPackage(JSON.stringify(manifest), {
-      appVersion: '0.2.8',
+      appVersion: APP_VERSION,
       bundledIds: [],
       installed: [],
       tier: 'bundled',
@@ -64,7 +65,7 @@ describe('writing-style-rules：bundled manifest', () => {
 
 describe('report-template-pack：bundled manifest', () => {
   const ctx = {
-    appVersion: '0.2.8',
+    appVersion: APP_VERSION,
     bundledIds: [],
     installed: [],
     tier: 'bundled' as const,
@@ -113,7 +114,7 @@ describe('report-template-pack：bundled manifest', () => {
 
 describe('evidence-first-prompts：bundled manifest 与四个 builder', () => {
   const ctx = {
-    appVersion: '0.2.8',
+    appVersion: APP_VERSION,
     bundledIds: [],
     installed: [],
     tier: 'bundled' as const,

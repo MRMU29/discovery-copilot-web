@@ -5,7 +5,7 @@ import { pluginManifestSchema } from '@/schemas/plugin'
 import { validatePluginPackage } from '@/plugins/validate'
 import { checkManifest, codes, ctx, makeManifest } from './helpers'
 
-const EXAMPLE = readFileSync(resolve('examples/plugins/ux-research-pack.dcplugin'), 'utf8')
+const EXAMPLE = readFileSync(resolve('public/plugins/samples/ux-research-pack.dcplugin'), 'utf8')
 
 describe('pluginManifestSchema — dc-plugin/1 契约', () => {
   it('accepts the example package and fills defaults', () => {

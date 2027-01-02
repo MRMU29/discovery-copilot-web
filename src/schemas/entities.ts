@@ -18,6 +18,40 @@ export const ASSUMPTION_TYPES = [
   'legal',
 ] as const
 
+/**
+ * 参考资料（v0.2.8）：为某条实验收集的本地素材与 AI 摘要。
+ * v0.3.1 起同一形状也挂在假设与 OST 机会节点上（证据溯源：谁说的、原话是什么）。
+ *
+ * 刻意不做联网检索：摘录由用户粘贴，AI 只在**给定文本内**做摘要，
+ * 每条要点必须附一段原文引用（quote），保证结论可核对。
+ * 不单独建表、不升 formatVersion：素材随 owner 一起导出，旧数据由 zod 默认值补齐 `[]`。
+ */
+export const RESEARCH_SOURCE_MAX = 20
+
+export const researchSourceSchema = z.object({
+  id: z.string(),
+  title: z.string().min(1).max(300),
+  /** 原文出处链接，可空（很多素材是线下访谈或截图）。 */
+  url: z.string().max(2000).default(''),
+  /** 用户粘贴的原文，AI 只读这一段。 */
+  excerpt: z.string().max(20000).default(''),
+  /** AI 摘要：null = 还没生成。 */
+  summary: z.string().max(4000).nullable().default(null),
+  /** 要点 + 逐字引用；quote 为空表示该要点没有原文支撑（Prompt 要求避免）。 */
+  keyPoints: z
+    .array(
+      z.object({
+        text: z.string().min(1).max(600),
+        quote: z.string().max(600).default(''),
+      }),
+    )
+    .max(12)
+    .default([]),
+  addedAt: z.string(),
+})
+
+export type ResearchSource = z.infer<typeof researchSourceSchema>
+
 export const projectSchema = z.object({
   id: z.string(),
   name: z.string().min(1).max(120),
@@ -41,6 +75,8 @@ export const assumptionSchema = z.object({
   /** Derived on write via computePriorityScore; default(0) only normalizes legacy rows on read. */
   priorityScore: z.number().default(0),
   status: z.enum(['open', 'testing', 'validated', 'invalidated', 'archived']).default('open'),
+  /** 参考资料（v0.3.1）：支撑这条假设的访谈/观察素材，默认空数组，旧数据不需要迁移。 */
+  sources: z.array(researchSourceSchema).max(RESEARCH_SOURCE_MAX).default([]),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
@@ -72,39 +108,6 @@ export const EVIDENCE_TYPES = ['quote', 'behavioral', 'secondary'] as const
 
 /** 证据强度：结论有多站得住。刻意只做三档，五档在单人使用场景里分不出来。 */
 export const EVIDENCE_STRENGTHS = ['weak', 'medium', 'strong'] as const
-
-/**
- * 参考资料（v0.2.8）：为某条实验收集的本地素材与 AI 摘要。
- *
- * 刻意不做联网检索：摘录由用户粘贴，AI 只在**给定文本内**做摘要，
- * 每条要点必须附一段原文引用（quote），保证结论可核对。
- * 挂在实验上而不是单独建表：素材天然属于「这次验证」，且随实验一起导出。
- */
-export const RESEARCH_SOURCE_MAX = 20
-
-export const researchSourceSchema = z.object({
-  id: z.string(),
-  title: z.string().min(1).max(300),
-  /** 原文出处链接，可空（很多素材是线下访谈或截图）。 */
-  url: z.string().max(2000).default(''),
-  /** 用户粘贴的原文，AI 只读这一段。 */
-  excerpt: z.string().max(20000).default(''),
-  /** AI 摘要：null = 还没生成。 */
-  summary: z.string().max(4000).nullable().default(null),
-  /** 要点 + 逐字引用；quote 为空表示该要点没有原文支撑（Prompt 要求避免）。 */
-  keyPoints: z
-    .array(
-      z.object({
-        text: z.string().min(1).max(600),
-        quote: z.string().max(600).default(''),
-      }),
-    )
-    .max(12)
-    .default([]),
-  addedAt: z.string(),
-})
-
-export type ResearchSource = z.infer<typeof researchSourceSchema>
 
 export const experimentSchema = z.object({
   id: z.string(),
@@ -152,6 +155,11 @@ export const ostNodeSchema = z.object({
   /** 机会层量化（v0.2.7）：重要度 / 满足度各 1–5，null = 未评分。只对 opportunity 有意义。 */
   importance: z.number().int().min(1).max(5).nullable().default(null),
   satisfaction: z.number().int().min(1).max(5).nullable().default(null),
+  /**
+   * 参考资料（v0.3.1）：字段对所有节点通用，UI 只给 opportunity 开放入口。
+   * 旧数据/旧备份由 default 补齐 `[]`，不升 formatVersion。
+   */
+  sources: z.array(researchSourceSchema).max(RESEARCH_SOURCE_MAX).default([]),
   createdAt: z.string(),
 })
 

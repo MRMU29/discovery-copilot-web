@@ -4,7 +4,6 @@ import type { Report } from '@/schemas/entities'
 import type { ReportBeforeExportPayload } from '@/plugins/hooks'
 import {
   exportReportText,
-  prepareReportTextExport,
   REPORT_TEXT_EXPORT_FORMATS,
   type ReportTextExportAdapters,
   type ReportTextExportSwitches,
@@ -199,13 +198,6 @@ describe('report-export orchestration', () => {
           tokens,
         },
         memory.adapters,
-      ),
-    ).rejects.toThrow(/Unsupported report text export format: png/)
-    await expect(
-      prepareReportTextExport(
-        { title: report.title, content: report.content },
-        { format: 'png' as never, switches: defaultSwitches, tokens },
-        { runHook: memory.adapters.runHook },
       ),
     ).rejects.toThrow(/Unsupported report text export format: png/)
     expect(memory.hookCalls).toEqual([])

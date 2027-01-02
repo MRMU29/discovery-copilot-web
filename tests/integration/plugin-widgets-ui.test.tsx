@@ -5,7 +5,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PluginWidgets } from '@/components/plugins/PluginWidgets'
 import { resetDb } from '@/db/db'
-import { reloadPlugins } from '@/services/plugins'
+import { ensurePluginsReady } from '@/services/plugins'
 
 vi.mock('@/app/hooks/usePluginMetrics', () => ({
   usePluginMetrics: () => ({ labeled: 2, total: 4, ratio: 0.5 }),
@@ -13,7 +13,7 @@ vi.mock('@/app/hooks/usePluginMetrics', () => ({
 
 beforeEach(async () => {
   await resetDb()
-  await reloadPlugins()
+  await ensurePluginsReady()
 })
 
 afterEach(cleanup)

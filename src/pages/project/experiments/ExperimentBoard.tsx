@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useState, type ReactNode } from 'react'
 import {
   DndContext,
@@ -55,7 +56,7 @@ export function ExperimentBoard({
     try {
       await updateExperiment(experiment.id, { status })
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 

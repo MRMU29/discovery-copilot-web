@@ -1,16 +1,22 @@
 {
   "name": "discovery-copilot-web",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "engines": {
     "node": ">=22.0.0",
     "pnpm": ">=10"
   },
   "type": "module",
   "description": "Local-first, file-portable, BYOK product discovery workbench",
+  "bin": {
+    "dcopilot": "./dist-cli/dcopilot.mjs"
+  },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "build": "tsc --noEmit -p tsconfig.json && vite build && vite build --config vite.cli.config.ts",
+    "size:check": "node scripts/size-check.mjs",
+    "build:cli": "vite build --config vite.cli.config.ts",
+    "cli": "node dist-cli/dcopilot.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --exclude tests/integration/import-stress.test.ts",
@@ -23,8 +29,7 @@
     "plugin:check": "vitest run tests/plugins",
     "probe:provider-cors": "node scripts/probe/provider-cors.mjs",
     "test:stress": "vitest run tests/integration/import-stress.test.ts --testTimeout=600000",
-    "test:e2e": "playwright test",
-    "plugin:catalog": "node scripts/build-plugin-catalog.mjs"
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

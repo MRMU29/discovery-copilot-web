@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { ASSUMPTION_TYPE_META, STATUS_META, type AssumptionStatus } from '@/lib/assumption-meta'
@@ -6,10 +7,12 @@ import type { Assumption } from '@/schemas/entities'
 import { confirmAction } from '@/components/ui/confirm'
 import { useT } from '@/lib/i18n'
 import { deleteAssumption, updateAssumption } from '@/services/assumptions'
+import { assumptionOwner } from '@/services/research'
+import { ResearchPane } from '@/pages/project/experiments/ResearchPane'
 import { AssumptionAudit } from './AssumptionAudit'
 import { AssumptionForm } from './AssumptionForm'
 
-type Pane = 'none' | 'edit' | 'audit'
+type Pane = 'none' | 'edit' | 'audit' | 'sources'
 
 const STATUS_OPTIONS = Object.entries(STATUS_META)
 
@@ -45,7 +48,7 @@ export function AssumptionCard({
       await updateAssumption(assumption.id, { status }, { changedBy: 'user' })
       if (status === 'invalidated') onInvalidated?.()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 
@@ -56,7 +59,7 @@ export function AssumptionCard({
     try {
       await deleteAssumption(assumption.id)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setDeleting(false)
     }
@@ -143,7 +146,10 @@ export function AssumptionCard({
         <Button variant="ghost" aria-expanded={pane === 'audit'} onClick={() => toggle('audit')}>
           {t('assumption.history')}
         </Button>
-        <Button variant="dangerQuiet" onClick={handleDelete} disabled={deleting}>
+        <Button variant="ghost" aria-expanded={pane === 'sources'} onClick={() => toggle('sources')}>
+          {t('research.count', { count: assumption.sources.length })}
+        </Button>
+        <Button variant="dangerQuiet" onClick={() => { void handleDelete() }} disabled={deleting}>
           {t('common.delete')}
         </Button>
       </div>
@@ -162,6 +168,11 @@ export function AssumptionCard({
       {pane === 'audit' && (
         <div className="mt-4 border-t border-hairline pt-4">
           <AssumptionAudit assumptionId={assumption.id} />
+        </div>
+      )}
+      {pane === 'sources' && (
+        <div className="mt-4 border-t border-hairline pt-4">
+          <ResearchPane owner={assumptionOwner(assumption)} />
         </div>
       )}
     </article>

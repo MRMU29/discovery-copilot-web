@@ -4,6 +4,7 @@ import { nowIso } from '@/lib/clock'
 import { DomainError } from '@/lib/errors'
 import { CAPS } from '@/lib/limits'
 import { decisionSchema, type Decision } from '@/schemas/entities'
+import { readRow, readRows } from './row-codec'
 
 /**
  * 决策日志服务（v0.2.3-C）：只追加、可标注被推翻，不提供编辑/删除。
@@ -18,18 +19,10 @@ export interface DecisionInput {
   linkedExperimentIds?: string[]
 }
 
-function normalize(row: Decision): Decision {
-  try {
-    return decisionSchema.parse(row)
-  } catch {
-    throw new DomainError('CORRUPT_ROW', `决策数据损坏且无法规范化: ${row?.id ?? '(unknown id)'}`)
-  }
-}
-
 /** active 在前，其余按 decidedAt 倒序（同组）。 */
 export async function listDecisionsByProject(projectId: string): Promise<Decision[]> {
   const rows = await decisionsRepo.byProject(projectId)
-  return rows.map(normalize).sort((a, b) => {
+  return readRows(decisionSchema, 'errors.rowCodec.corruptRow.decision', rows).sort((a, b) => {
     if (a.status !== b.status) return a.status === 'active' ? -1 : 1
     return b.decidedAt.localeCompare(a.decidedAt)
   })
@@ -38,7 +31,7 @@ export async function listDecisionsByProject(projectId: string): Promise<Decisio
 /** 工作台跨项目待办用；顺序无关，由调用方分组。 */
 export async function listAllDecisions(): Promise<Decision[]> {
   const rows = await db.decisions.toArray()
-  return rows.map(normalize)
+  return readRows(decisionSchema, 'errors.rowCodec.corruptRow.decision', rows)
 }
 
 async function filterSameProjectAssumptions(projectId: string, ids: string[]): Promise<string[]> {
@@ -60,10 +53,16 @@ export async function createDecision(projectId: string, input: DecisionInput): P
     async () => {
       const project = await projectsRepo.get(projectId)
       if (!project || project.deletedAt) {
-        throw new DomainError('NOT_FOUND', `项目不存在或已在回收站: ${projectId}`)
+        throw new DomainError('NOT_FOUND', `项目不存在或已在回收站: ${projectId}`, {
+          key: 'errors.project.notFoundOrTrashed',
+          params: { id: projectId },
+        })
       }
       if ((await decisionsRepo.countByProject(projectId)) >= CAPS.decisions) {
-        throw new DomainError('CAPACITY_LIMIT', `单项目决策日志已达上限 ${CAPS.decisions}`)
+        throw new DomainError('CAPACITY_LIMIT', `单项目决策日志已达上限 ${CAPS.decisions}`, {
+          key: 'errors.decision.capacity',
+          params: { max: CAPS.decisions },
+        })
       }
       const linkedAssumptionIds = await filterSameProjectAssumptions(
         projectId,
@@ -97,8 +96,13 @@ export async function createDecision(projectId: string, input: DecisionInput): P
 export async function supersedeDecision(id: string): Promise<Decision> {
   return db.transaction('rw', [db.decisions], async () => {
     const raw = await decisionsRepo.get(id)
-    if (!raw) throw new DomainError('NOT_FOUND', `决策不存在: ${id}`)
-    const current = normalize(raw)
+    if (!raw) {
+      throw new DomainError('NOT_FOUND', `决策不存在: ${id}`, {
+        key: 'errors.decision.notFound',
+        params: { id },
+      })
+    }
+    const current = readRow(decisionSchema, 'errors.rowCodec.corruptRow.decision', raw)
     if (current.status === 'superseded') return current
     const ts = nowIso()
     const row = decisionSchema.parse({

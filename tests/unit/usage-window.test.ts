@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AiRequest } from '@/schemas/entities'
 import {
   groupUsageByPrompt,
+  summarizeUsage,
   usageCsv,
   usageSinceIso,
   usageWindow,
@@ -51,6 +52,23 @@ describe('usageWindow', () => {
     const today = days.at(-1)
     expect(today).toMatchObject({ date: '2026-11-25', count: 2, inputTokens: 15 })
     expect(today?.estimatedUsd).toBe(0.03)
+  })
+})
+
+describe('summarizeUsage × usageWindow（同一份 bucketByDay）', () => {
+  it('窗口内非空日逐日与 summarizeUsage.days 完全一致（倒序）', () => {
+    const now = new Date('2026-11-25T12:00:00.000Z')
+    const rows = [
+      row({ createdAt: '2026-11-25T01:00:00.000Z', estimatedUsd: 0.001 }),
+      row({ createdAt: '2026-11-25T23:00:00.000Z', inputTokens: 5, estimatedUsd: 0.02 }),
+      row({ createdAt: '2026-11-20T00:00:00.000Z', outputTokens: 7, estimatedUsd: null }),
+    ]
+    const summarized = summarizeUsage(rows)
+    expect(summarized.days.map((day) => day.date)).toEqual(['2026-11-25', '2026-11-20'])
+    const windowed = usageWindow(rows, now, 30)
+      .filter((day) => day.count > 0)
+      .reverse()
+    expect(windowed).toEqual(summarized.days)
   })
 })
 

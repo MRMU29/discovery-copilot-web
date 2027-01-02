@@ -113,7 +113,7 @@ export async function runAiWithLedger(
   provider: AIProvider,
   rawOptions: PluginRunAiOptions,
 ): Promise<GenerateTextResult | GenerateJSONResult<unknown>> {
-  const options = (await applyBeforeRunHook(rawOptions)) as PluginRunAiOptions
+  const options = await applyBeforeRunHook(rawOptions)
   const { promptTask: _task, ...runOptions } = options
   void _task
   const budget: BudgetGuard = {

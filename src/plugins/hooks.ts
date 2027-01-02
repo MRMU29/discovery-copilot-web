@@ -47,7 +47,7 @@ export class PluginHookBus {
       this.handlers.set(pluginId, byEvent)
     }
     const list = byEvent.get(event) ?? []
-    list.push(handler as unknown as AnyHookHandler)
+    list.push(handler)
     byEvent.set(event, list)
   }
 
@@ -77,7 +77,7 @@ export async function runHookChain<N extends PluginHookName>(
   let current = payload
   for (const handler of handlers) {
     try {
-      const result = (await (handler as unknown as (p: PluginHookMap[N]) => unknown)(current)) as unknown
+      const result = (await (handler as unknown as (p: PluginHookMap[N]) => unknown)(current))
       if (result !== null && typeof result === 'object') {
         current = result as PluginHookMap[N]
       }

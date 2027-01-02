@@ -12,6 +12,7 @@ import { nowIso } from '@/lib/clock'
 import { DomainError } from '@/lib/errors'
 import { providerConfigSchema, providerConfigWriteSchema, settingsRowSchema, type ProviderConfigRow } from '@/schemas/entities'
 import { getSettings, updateSettings } from './settings'
+import { readRow, readRows } from './row-codec'
 
 /**
  * CRUD for persisted provider configs (§6.1). API keys never pass through
@@ -21,18 +22,10 @@ import { getSettings, updateSettings } from './settings'
 
 type ProviderInput = Omit<z.input<typeof providerConfigWriteSchema>, 'id' | 'createdAt'>
 
-function normalize(row: ProviderConfigRow): ProviderConfigRow {
-  try {
-    return providerConfigSchema.parse(row)
-  } catch {
-    throw new DomainError('CORRUPT_ROW', `Provider 配置损坏且无法规范化: ${row?.id ?? '(unknown id)'}`)
-  }
-}
-
 /** Oldest first — stable ordering for the picker as providers accumulate. */
 export async function listProviders(): Promise<ProviderConfigRow[]> {
   const rows = await db.ai_providers.toArray()
-  return rows.map(normalize).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  return readRows(providerConfigSchema, 'errors.rowCodec.corruptRow.provider', rows).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
 }
 
 export async function createProvider(input: ProviderInput): Promise<ProviderConfigRow> {
@@ -49,7 +42,12 @@ export async function createProvider(input: ProviderInput): Promise<ProviderConf
 export async function deleteProvider(id: string): Promise<void> {
   await db.transaction('rw', [db.ai_providers, db.settings], async () => {
     const existing = await db.ai_providers.get(id)
-    if (!existing) throw new DomainError('NOT_FOUND', `Provider 不存在: ${id}`)
+    if (!existing) {
+      throw new DomainError('NOT_FOUND', `Provider 不存在: ${id}`, {
+        key: 'errors.aiProvider.notFound',
+        params: { id },
+      })
+    }
     await db.ai_providers.delete(id)
     const settings = await db.settings.get('app')
     if (settings && settings.defaultProviderId === id) {
@@ -64,7 +62,10 @@ export async function deleteProvider(id: string): Promise<void> {
 
 export async function setDefaultProvider(id: string | null): Promise<void> {
   if (id !== null && !(await db.ai_providers.get(id))) {
-    throw new DomainError('NOT_FOUND', `Provider 不存在: ${id}`)
+    throw new DomainError('NOT_FOUND', `Provider 不存在: ${id}`, {
+      key: 'errors.aiProvider.notFound',
+      params: { id },
+    })
   }
   await updateSettings({ defaultProviderId: id })
 }
@@ -74,7 +75,7 @@ export async function resolveDefaultProvider(): Promise<ProviderConfigRow | null
   const { defaultProviderId } = await getSettings()
   if (!defaultProviderId) return null
   const row = await db.ai_providers.get(defaultProviderId)
-  return row ? normalize(row) : null
+  return row ? readRow(providerConfigSchema, 'errors.rowCodec.corruptRow.provider', row) : null
 }
 
 /* ------------------------------------------------------------------ */

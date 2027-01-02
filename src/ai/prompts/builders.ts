@@ -1,6 +1,8 @@
 import { getBaseDictionary, getLocale, type Locale } from '@/lib/i18n'
+import { truncate } from '@/lib/text'
 import {
   DESIGN_EXPERIMENTS_PROMPT_V4,
+  EXTRACT_SOURCE_PROMPT,
   SUMMARIZE_SOURCE_PROMPT,
   GENERATE_REPORT_PROMPT,
   IDENTIFY_ASSUMPTIONS_PROMPT,
@@ -262,6 +264,68 @@ export function buildSourceSummaryPrompt(
       instruction,
       parts.join('\n\n'),
       '{"summary":"这段访谈说明用户愿意付费，但对价格敏感。","points":[{"text":"可接受价格上限约 330 元","quote":"超过 330 我就不会续了"}]}',
+    ),
+    options: optionValues(options),
+  }
+}
+
+/**
+ * 素材提炼的输入：一条素材原文 + 项目上下文 + 去重参考清单。
+ * 每段都有截断上限——素材最长可到 2 万字，直接塞进 Prompt 会挤爆预算；
+ * 超出部分是明确丢弃（与摘要的 SUMMARY_EXCERPT_LIMIT 同一口径）。
+ */
+export const EXTRACT_EXCERPT_LIMIT = 8000
+export const EXTRACT_EXISTING_MAX = 40
+export const EXTRACT_EXISTING_TEXT_LIMIT = 120
+export const EXTRACT_DESCRIPTION_LIMIT = 1200
+
+export interface ExtractSourcePromptInput {
+  projectName?: string
+  projectDescription?: string
+  source: { title: string; url?: string; excerpt: string }
+  /** 项目已有机会标题：作为去重参考写进输入，不要求在素材里出现。 */
+  existingOpportunityTitles?: readonly string[]
+  /** 项目已有假设陈述：同上。 */
+  existingAssumptionStatements?: readonly string[]
+}
+
+function bulletList(items: readonly string[] | undefined): string {
+  const lines = (items ?? [])
+    .map((text) => text.trim())
+    .filter(Boolean)
+    .slice(0, EXTRACT_EXISTING_MAX)
+    .map((text) => `- ${truncate(text, EXTRACT_EXISTING_TEXT_LIMIT)}`)
+  return lines.length > 0 ? lines.join('\n') : '（暂无）'
+}
+
+export function buildExtractSourcePrompt(
+  input: ExtractSourcePromptInput,
+  options: PromptOptions = DEFAULT_PROMPT_OPTIONS,
+  template?: PluginPromptTemplate,
+): PromptBundle {
+  const resolved = resolveInstruction('extract-source', EXTRACT_SOURCE_PROMPT, options, template)
+  const instruction = resolved.instruction
+  const parts: string[] = []
+  if (input.projectName) parts.push(`项目名称：${input.projectName}`)
+  if (input.projectDescription?.trim()) {
+    parts.push(`## 项目背景\n${input.projectDescription.trim().slice(0, EXTRACT_DESCRIPTION_LIMIT)}`)
+  }
+  const sourceParts = [`## 素材标题\n${input.source.title}`]
+  if (input.source.url?.trim()) sourceParts.push(`## 素材出处\n${input.source.url.trim()}`)
+  sourceParts.push(`## 素材原文\n${input.source.excerpt.trim().slice(0, EXTRACT_EXCERPT_LIMIT)}`)
+  parts.push(sourceParts.join('\n\n'))
+  parts.push(`## 项目已有机会标题（去重参考）\n${bulletList(input.existingOpportunityTitles)}`)
+  parts.push(`## 项目已有假设陈述（去重参考）\n${bulletList(input.existingAssumptionStatements)}`)
+  const inputBlock = parts.join('\n\n')
+  return {
+    id: resolved.id,
+    version: resolved.version,
+    instruction,
+    inputBlock,
+    relayText: composeRelayText(
+      instruction,
+      inputBlock,
+      '{"opportunities":[{"title":"想喂鲜食但没时间每周备餐"}],"assumptions":[{"statement":"养宠家庭愿意为按周配送的鲜食支付每月 300 元","type":"value","impact":4,"risk":4}]}',
     ),
     options: optionValues(options),
   }

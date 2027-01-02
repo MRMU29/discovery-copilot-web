@@ -11,6 +11,7 @@ import type { PluginStorePort } from '@/plugins/ports'
 import type { BundledPlugin } from '@/plugins/host'
 import { PluginRegistry } from '@/plugins/registry'
 import { definePlugin } from '@/plugins/runtime'
+import { APP_VERSION } from '../plugins/helpers'
 
 function memoryPorts(): PluginStorePort & { rows: { installs: Map<string, PluginInstallRow>; prefs: Map<string, PluginPrefRow>; data: Map<string, PluginDataRow> } } {
   const installs = new Map<string, PluginInstallRow>()
@@ -127,7 +128,7 @@ function setup(locale: { value: PluginLocale } = { value: 'zh-Hans' }) {
   const errors = vi.fn()
   const registry = new PluginRegistry({
     ports,
-    appVersion: '0.2.8',
+    appVersion: APP_VERSION,
     getLocale: () => locale.value,
     bundled: [bundledDemo],
     onError: errors,
@@ -358,7 +359,7 @@ describe('PluginRegistry — 安装上限与未知插件', () => {
     }
     const registry = new PluginRegistry({
       ports,
-      appVersion: '0.2.8',
+      appVersion: APP_VERSION,
       getLocale: () => 'zh-Hans',
       bundled: [bad],
     })
@@ -377,7 +378,7 @@ describe('PluginRegistry — 安装上限与未知插件', () => {
     })
     const registry = new PluginRegistry({
       ports,
-      appVersion: '0.2.8',
+      appVersion: APP_VERSION,
       getLocale: () => 'zh-Hans',
       bundled: [{ manifest, plugin: broken }],
       onError: errors,

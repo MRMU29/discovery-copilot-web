@@ -14,6 +14,7 @@ import { ShortcutsDialog } from '@/components/ui/ShortcutsDialog'
 import { ThemeSwitch } from '@/components/layout/ThemeSwitch'
 import { SidebarNav } from '@/components/layout/SidebarNav'
 import { SETTINGS_PATHS } from '@/lib/routes'
+import { pushEscapeLayer } from '@/lib/escape-layer'
 import { applyThemePreference, useResolvedTheme } from '@/lib/theme'
 import { CloseIcon, CompassIcon, MenuIcon, SettingsIcon } from '@/components/ui/icons'
 import { setLocale, useT } from '@/lib/i18n'
@@ -31,10 +32,9 @@ export default function AppShell() {
   const t = useT()
   const onboarding = useOnboarding()
   const settings = useSettings()
-  // 侧栏的项目列表：只列未归档、按更新时间倒序（与工作台同一口径）。
-  const projectRows = useProjects()
-  const sidebarProjects = (projectRows?.active ?? [])
-    .filter((row) => row.status !== 'archived')
+  // 侧栏的项目列表：只用 live（未归档、未删除）桶，按更新时间倒序（与工作台同一口径）。
+  const projectIndex = useProjects()
+  const sidebarProjects = [...(projectIndex?.active ?? [])]
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .map((row) => ({ id: row.id, name: row.name }))
   const location = useLocation()
@@ -113,13 +113,10 @@ export default function AppShell() {
     setMenuOpen(false)
   }
 
+  // 抽屉的 Esc 走浮层栈：与命令面板 / 确认框同开时只关最上面那层。
   useEffect(() => {
     if (!menuOpen) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return pushEscapeLayer(() => setMenuOpen(false))
   }, [menuOpen])
 
   // ⌘/Ctrl+K: skip while any dialog is open (its own Esc/Tab trap owns the keyboard).
@@ -198,7 +195,7 @@ export default function AppShell() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* 移动端顶栏：汉堡开抽屉 + 品牌 + 主题/设置快捷键；状态栏安全区见 dc-safe-top */}
-        <header className="dc-safe-top sticky top-0 z-[var(--z-sticky)] border-b border-hairline bg-canvas/85 backdrop-blur md:hidden">
+        <header className="dc-safe-top dc-glass-chrome sticky top-0 z-[var(--z-sticky)] border-b border-hairline md:hidden">
           <div className="flex h-16 items-center gap-1 px-2">
             <button
               type="button"
@@ -257,7 +254,7 @@ export default function AppShell() {
       {menuOpen && (
         <div className="fixed inset-0 z-[var(--z-drawer)] md:hidden">
           <div
-            className="dc-app-enter absolute inset-0 bg-scrim/55 backdrop-blur-sm"
+            className="dc-app-enter dc-glass-scrim absolute inset-0"
             onClick={() => setMenuOpen(false)}
             aria-hidden="true"
           />

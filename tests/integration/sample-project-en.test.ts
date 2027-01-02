@@ -34,5 +34,27 @@ describe('示例项目 · 英文界面', () => {
     expect(assumptions).toHaveLength(10)
     expect(await db.experiments.where('projectId').equals(pid).count()).toBe(5)
     expect(await db.ost_nodes.where('projectId').equals(pid).count()).toBe(8)
+
+    // 证据溯源示例同样走英文：假设与机会节点的素材标题、摘录与引用都不夹中文。
+    const sourcedAssumption = assumptions.find((a) => a.sources.length > 0)
+    expect(sourcedAssumption).toBeDefined()
+    const nodes = await db.ost_nodes.where('projectId').equals(pid).toArray()
+    const sourcedNode = nodes.find((n) => n.type === 'opportunity' && n.sources.length > 0)
+    expect(sourcedNode).toBeDefined()
+    const texts = [
+      ...sourcedAssumption!.sources.flatMap((source) => [
+        source.title,
+        source.excerpt,
+        source.summary ?? '',
+        ...source.keyPoints.flatMap((point) => [point.text, point.quote]),
+      ]),
+      ...sourcedNode!.sources.flatMap((source) => [
+        source.title,
+        source.excerpt,
+        source.summary ?? '',
+        ...source.keyPoints.flatMap((point) => [point.text, point.quote]),
+      ]),
+    ]
+    expect(texts.some((text) => /[\u4e00-\u9fff]/.test(text))).toBe(false)
   })
 })

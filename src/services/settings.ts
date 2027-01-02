@@ -37,7 +37,10 @@ export async function getSettings(): Promise<Settings> {
 export async function updateSettings(patch: Record<string, unknown>): Promise<Settings> {
   for (const key of Object.keys(patch)) {
     if (looksLikeSecretKey(key)) {
-      throw new DomainError('SECRET_REJECTED', `设置不允许携带疑似密钥字段: ${key}`)
+      throw new DomainError('SECRET_REJECTED', `设置不允许携带疑似密钥字段: ${key}`, {
+        key: 'errors.settings.secretFieldRejected',
+        params: { key },
+      })
     }
   }
   return db.transaction('rw', db.settings, async () => {
@@ -49,7 +52,10 @@ export async function updateSettings(patch: Record<string, unknown>): Promise<Se
     } catch (err) {
       if (err instanceof ZodError) {
         const paths = err.issues.map((i) => i.path.join('.')).join(', ')
-        throw new DomainError('INVALID_INPUT', `设置项校验失败: ${paths}`)
+        throw new DomainError('INVALID_INPUT', `设置项校验失败: ${paths}`, {
+          key: 'errors.settings.validationFailed',
+          params: { paths },
+        })
       }
       throw err
     }

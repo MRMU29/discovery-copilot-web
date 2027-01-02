@@ -65,7 +65,7 @@ describe('ai-providers service (command 5)', () => {
   it('delete clears the default pointer and the session key', async () => {
     const provider = await createProvider(baseInput)
     await setDefaultProvider(provider.id)
-    setSessionKey(provider.id, 'sk-test')
+    setSessionKey(provider.id, 'fake-key-test')
     expect((await getSettings()).defaultProviderId).toBe(provider.id)
     expect(hasSessionKey(provider.id)).toBe(true)
 

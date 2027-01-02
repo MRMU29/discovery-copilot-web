@@ -1,3 +1,4 @@
+import { translate } from '@/lib/i18n'
 import {
   PLUGIN_LIMITS,
   PluginConfigError,
@@ -88,6 +89,12 @@ function stripBom(text: string): string {
   return text.startsWith('\uFEFF') ? text.slice(1) : text
 }
 
+function rawManifestId(manifest: unknown): string | null {
+  if (typeof manifest !== 'object' || manifest === null) return null
+  const id = (manifest as { id?: unknown }).id
+  return typeof id === 'string' ? id : null
+}
+
 async function sha256Hex(text: string): Promise<string> {
   const subtle = globalThis.crypto?.subtle
   if (!subtle) return 'sha256:unavailable'
@@ -126,53 +133,81 @@ function validateConfigValue(
   switch (field.type) {
     case 'string':
       if (typeof value !== 'string') {
-        throw new PluginConfigError('stringType', `插件 ${pluginId} 配置项 ${key} 必须是字符串`, {
-          key,
-          params: { key },
-        })
+        throw new PluginConfigError(
+          'stringType',
+          translate('errors.plugins.registry.configStringType', { pluginId, key }),
+          {
+            key,
+            params: { key },
+          },
+        )
       }
       if (value.length > (field.maxLength ?? 2000)) {
         const max = field.maxLength ?? 2000
-        throw new PluginConfigError('stringTooLong', `插件 ${pluginId} 配置项 ${key} 超过长度上限 ${max}`, {
-          key,
-          params: { key, max },
-        })
+        throw new PluginConfigError(
+          'stringTooLong',
+          translate('errors.plugins.registry.configStringTooLong', { pluginId, key, max }),
+          {
+            key,
+            params: { key, max },
+          },
+        )
       }
       return value
     case 'number':
       if (typeof value !== 'number' || !Number.isFinite(value)) {
-        throw new PluginConfigError('numberType', `插件 ${pluginId} 配置项 ${key} 必须是数字`, {
-          key,
-          params: { key },
-        })
+        throw new PluginConfigError(
+          'numberType',
+          translate('errors.plugins.registry.configNumberType', { pluginId, key }),
+          {
+            key,
+            params: { key },
+          },
+        )
       }
       if (field.min !== undefined && value < field.min) {
-        throw new PluginConfigError('numberMin', `插件 ${pluginId} 配置项 ${key} 不能小于 ${field.min}`, {
-          key,
-          params: { key, min: field.min },
-        })
+        throw new PluginConfigError(
+          'numberMin',
+          translate('errors.plugins.registry.configNumberMin', { pluginId, key, min: field.min }),
+          {
+            key,
+            params: { key, min: field.min },
+          },
+        )
       }
       if (field.max !== undefined && value > field.max) {
-        throw new PluginConfigError('numberMax', `插件 ${pluginId} 配置项 ${key} 不能大于 ${field.max}`, {
-          key,
-          params: { key, max: field.max },
-        })
+        throw new PluginConfigError(
+          'numberMax',
+          translate('errors.plugins.registry.configNumberMax', { pluginId, key, max: field.max }),
+          {
+            key,
+            params: { key, max: field.max },
+          },
+        )
       }
       return value
     case 'boolean':
       if (typeof value !== 'boolean') {
-        throw new PluginConfigError('booleanType', `插件 ${pluginId} 配置项 ${key} 必须是布尔值`, {
-          key,
-          params: { key },
-        })
+        throw new PluginConfigError(
+          'booleanType',
+          translate('errors.plugins.registry.configBooleanType', { pluginId, key }),
+          {
+            key,
+            params: { key },
+          },
+        )
       }
       return value
     case 'enum':
       if (typeof value !== 'string' || !field.options.some((option) => option.value === value)) {
-        throw new PluginConfigError('enumValue', `插件 ${pluginId} 配置项 ${key} 不在可选值范围内`, {
-          key,
-          params: { key },
-        })
+        throw new PluginConfigError(
+          'enumValue',
+          translate('errors.plugins.registry.configEnumValue', { pluginId, key }),
+          {
+            key,
+            params: { key },
+          },
+        )
       }
       return value
   }
@@ -247,7 +282,7 @@ export class PluginRegistry {
 
   private loadBundled(): void {
     const defs = this.bundledDefs
-    const allIds = defs.map((def) => String((def.manifest as { id?: unknown }).id ?? ''))
+    const allIds = defs.map((def) => rawManifestId(def.manifest) ?? '')
     this.bundledManifests = new Map()
     this.codeContribs = new Map()
     this.hooks.clear()
@@ -258,7 +293,7 @@ export class PluginRegistry {
     const configsInput: Record<string, PluginConfigValues> = {}
     const incompatibleInput: Record<string, boolean> = {}
     for (const def of defs) {
-      const id = String((def.manifest as { id?: unknown }).id ?? '')
+      const id = rawManifestId(def.manifest) ?? ''
       const result = validatePluginPackage(JSON.stringify(def.manifest), {
         appVersion: this.appVersion,
         bundledIds: allIds.filter((other) => other !== id),
@@ -268,7 +303,9 @@ export class PluginRegistry {
       })
       if (!result.ok || !result.manifest) {
         const detail = result.problems.map((problem) => `${problem.code}: ${problem.message}`).join('; ')
-        throw new Error(`内置插件 ${id || '(unknown)'} 清单无效：${detail}`)
+        throw new Error(
+          translate('errors.plugins.registry.bundledInvalid', { id: id || '(unknown)', detail }),
+        )
       }
       const manifest = result.manifest
       this.bundledManifests.set(manifest.id, manifest)
@@ -482,7 +519,7 @@ export class PluginRegistry {
         buildProblem(
           manifest.id,
           'limit-exceeded',
-          `最多安装 ${PLUGIN_LIMITS.installedPluginsMax} 个外部插件`,
+          translate('errors.plugins.registry.installLimit', { max: PLUGIN_LIMITS.installedPluginsMax }),
           'error',
         ),
       )
@@ -522,7 +559,14 @@ export class PluginRegistry {
     if (!parsed || !this.installs.has(parsed)) {
       return {
         ok: false,
-        problems: [buildProblem(parsed, 'manifest-invalid', `未安装插件 ${parsed || '(unknown)'}，无法升级`, 'error')],
+        problems: [
+          buildProblem(
+            parsed,
+            'manifest-invalid',
+            translate('errors.plugins.registry.upgradeNotInstalled', { id: parsed || '(unknown)' }),
+            'error',
+          ),
+        ],
       }
     }
     return this.install(text, { ...opts, source: opts.source ?? 'upgrade' })
@@ -541,7 +585,7 @@ export class PluginRegistry {
 
   async setEnabled(id: string, enabled: boolean): Promise<void> {
     const manifest = this.manifestOf(id)
-    if (!manifest) throw new Error(`未知插件：${id}`)
+    if (!manifest) throw new Error(translate('errors.plugins.registry.unknownPlugin', { id }))
     const existing = this.prefs.get(id)
     const row: PluginPrefRow = {
       pluginId: id,
@@ -558,17 +602,23 @@ export class PluginRegistry {
   async setConfig(id: string, patch: Record<string, unknown>): Promise<void> {
     const manifest = this.manifestOf(id)
     if (!manifest) {
-      throw new PluginConfigError('unknownPlugin', `未知插件：${id}`, { params: { pluginId: id } })
+      throw new PluginConfigError('unknownPlugin', translate('errors.plugins.registry.unknownPlugin', { id }), {
+        params: { pluginId: id },
+      })
     }
     const current = this.configOf(id, manifest)
     const next: PluginConfigValues = { ...current }
     for (const [key, value] of Object.entries(patch)) {
       const field = manifest.configSchema[key]
       if (!field) {
-        throw new PluginConfigError('unknownKey', `插件 ${id} 未声明配置项：${key}`, {
-          key,
-          params: { key },
-        })
+        throw new PluginConfigError(
+          'unknownKey',
+          translate('errors.plugins.registry.unknownConfigKey', { id, key }),
+          {
+            key,
+            params: { key },
+          },
+        )
       }
       next[key] = validateConfigValue(id, key, field, value)
     }

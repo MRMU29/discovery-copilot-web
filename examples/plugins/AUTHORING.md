@@ -1,6 +1,6 @@
 # Discovery Copilot 插件作者指南（v1）
 
-适用版本：Discovery Copilot Web v0.2.8（`dc-plugin/1`，`apiVersion: 1`）
+适用版本：Discovery Copilot Web v0.3.1（`dc-plugin/1`，`apiVersion: 1`）
 
 本文档面向两类插件作者：
 
@@ -13,14 +13,14 @@
 
 ## 1. 快速开始
 
-1. 复制 `examples/plugins/ux-research-pack.dcplugin`（与 `public/plugins/samples/ux-research-pack.dcplugin` 内容一致）作为起点，修改 `id`、`name`、`version` 与贡献内容。
+1. 复制 `public/plugins/samples/ux-research-pack.dcplugin` 作为起点，修改 `id`、`name`、`version` 与贡献内容。
 2. 本地校验：
 
    ```bash
    pnpm plugin:check
    ```
 
-   也可以在宿主中通过 `validatePluginPackage(text, { appVersion: '0.2.8', bundledIds: [...], installed: [] })` 获得 `{ ok, manifest?, problems }`。
+   也可以在宿主中通过 `validatePluginPackage(text, { appVersion: '0.3.1', bundledIds: [...], installed: [] })` 获得 `{ ok, manifest?, problems }`。
 3. 打开应用「设置 → 插件 → 导入插件」，选择文件 / 拖拽 / 粘贴 JSON，点击「校验」。校验通过后确认安装；升级时若新增能力，需要重新勾选「我同意新增能力」。
 4. 在 AI 对话框（假设识别 / 实验设计 / 报告生成）的模板选择、命令面板、报告新建入口、Dashboard / 项目总览小组件区查看效果。
 
@@ -73,7 +73,7 @@
 
 | 字段 | 约束 |
 | --- | --- |
-| `task` | 必填，枚举：`identify-assumptions` / `design-experiments` / `generate-report` / `summarize-source` |
+| `task` | 必填，枚举：`identify-assumptions` / `design-experiments` / `generate-report` / `summarize-source` / `extract-source` |
 | `id` | 贡献项 id 正则 |
 | `version` | 普通 `x.y.z`；写入 AI 账本的 `promptVersion` |
 | `title` | 1–120 字符 |
@@ -184,6 +184,8 @@
 
 所有字段都有 `label`（1–120）与可选 `description`（≤300），二者都支持 `$key`。`settings` 可作为首次生效的默认配置值。
 
+保存配置时宿主（`PluginRegistry.setConfig`）会按 `configSchema` 校验：类型、长度/范围或枚举值不符、出现未声明的配置键、或插件不存在时抛出 `PluginConfigError`，其 `code` 取自 `PLUGIN_CONFIG_ERROR_CODES`（`stringType` / `stringTooLong` / `numberType` / `numberMin` / `numberMax` / `booleanType` / `enumValue` / `unknownKey` / `unknownPlugin`）；配置表单按 `code` 显示对应错误。
+
 ### 2.4 完整示例（`ux-research-pack.dcplugin` 精简版）
 
 ```json
@@ -266,7 +268,7 @@
 }
 ```
 
-> 注意：上面的组合示例同时声明了 `panelWidgets`，因此还需要在 `capabilities` 中加入 `"ui.widget"`。完整可运行示例见 `examples/plugins/ux-research-pack.dcplugin`。
+> 注意：上面的组合示例同时声明了 `panelWidgets`，因此还需要在 `capabilities` 中加入 `"ui.widget"`。完整可运行示例见 `public/plugins/samples/ux-research-pack.dcplugin`。
 
 ---
 
@@ -329,7 +331,6 @@ export const myPlugin = definePlugin({
 | `effect(fn)` | 注册副作用；`fn` 可返回清理函数。禁用、配置重放、`apply` 失败回滚时按**逆序**执行清理 |
 | `on(event, handler)` | 订阅宿主事件：`ai:before-run`（waterfall，可返回新载荷）、`report:before-export`（waterfall，载荷含 `content` / `title` / 可选 `format: 'html' \| 'md' \| 'json'`） |
 | `contributePrompt` / `contributeCommand` / `contributeReportTemplate` / `contributeWidget` | 运行时注册贡献；需要清单 `capabilities` 声明对应能力，否则抛 `PluginContributionError`（`capability-missing`） |
-| `emit(event, payload?)` | 向宿主侧自定义事件监听器广播（`runtime.onEvent` 订阅；监听器抛错会被隔离）；宿主白名单 hook 仍走 `ctx.on` |
 | `storage` | 插件私有 KV（`get` / `set` / `remove`），落在 `plugin_data` 表 |
 
 `inject` 可声明 `config` / `events` / `storage`；未声明就访问对应上下文能力会抛 `inject-missing`。`storage` 是特例：除 `inject: ['storage']` 外，还必须在清单的 `capabilities` 中声明 `"storage"`（缺能力抛 `capability-missing`）；KV 的 key 需匹配 `^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$`（与声明式插件数据 key 同一规则，不含冒号），单值 ≤ 8 KB、单插件总量 ≤ 256 KB。
@@ -358,7 +359,7 @@ export const myPlugin = definePlugin({
 | `version-not-newer` | error | 升级时新 `version` ≤ 已安装版本 | 提升 `version`（例如 `1.0.0` → `1.0.1`）；同版本不能重装覆盖 |
 | `api-unsupported` | error | `apiVersion` > 1 | 改为 `1` |
 | `incompatible` | warning | `minAppVersion` 高于宿主版本 | 降低 `minAppVersion` 或升级宿主；该状态下插件不会激活 |
-| `capability-missing` | error | `contributes` 中有 prompts/commands/reportTemplates/panelWidgets/i18n，但 `capabilities` 未声明对应能力；或 Tier A 插件访问 `ctx.storage` 但 `capabilities` 缺 `"storage"` | 按 §2.1 能力表补全（Tier A 运行时由 `ctx.contribute*` 校验也会报 `capability-missing`） |
+| `capability-missing` | error | `contributes` 中有 prompts/commands/reportTemplates/panelWidgets/i18n，但 `capabilities` 未声明对应能力；或 Tier A 插件访问 `ctx.storage` 但 `capabilities` 缺 `"storage"` | 按 §2.1 能力表补全（Tier A 运行时由 `ctx.contributePrompt` 等 `contribute*` 方法校验也会报 `capability-missing`） |
 | `capability-unknown` | error | 声明了白名单外的能力名 | 只用 `ai.prompt` / `ui.palette` / `ui.widget` / `report.template` / `i18n` / `storage` |
 | `unsupported-config` | error | 声明式包里 `configSchema` 或 `settings` 非空 | 删除这两个字段或改为 `{}`；配置表单仅内置插件支持 |
 | `placeholder-not-allowed` | error | prompt `instruction` 用了 `{{language}} / {{tone}} / {{detail}}` 之外的占位符；或 copy 命令用了 `{{project.name}} / {{project.id}} / {{project.description}} / {{today}}` 之外的变量 | 改为允许的占位符；普通花括号文本避免写成 `{{...}}` |
@@ -381,5 +382,5 @@ export const myPlugin = definePlugin({
 - [ ] navigate 目标在白名单内；`when: "project"` 的命令已考虑无项目上下文。
 - [ ] 小组件的 query、字段路径、数组/标量位置、组件深度与节点数均合法。
 - [ ] 所有 `$key` 至少在 `zh-Hans` 或 `en` 中有词条。
-- [ ] 文件 ≤ 256 KB；`pnpm plugin:check` 通过；示例包与 `public/plugins/samples/` 副本一致。
+- [ ] 文件 ≤ 256 KB；`pnpm plugin:check` 通过；示例包唯一来源为 `public/plugins/samples/ux-research-pack.dcplugin`（`examples/plugins/` 不再保留重复副本）。
 - [ ] Tier A 插件：副作用放进 `ctx.effect` 并返回清理函数；已跑 `pnpm arch:check`、`pnpm lint`、`pnpm typecheck`、`pnpm test`。

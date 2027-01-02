@@ -448,6 +448,88 @@ p {
   padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.75rem);
 }
 
+/* ── 半透明表面（prefers-reduced-transparency 兜底）───────────────────
+ * 移动顶栏、抽屉/弹窗遮罩、画布缩放条是半透明底 + 背景模糊，叠在内容上。
+ * 用户开启「降低透明度」时改用现有语义令牌的不透明等价并关掉背景模糊：
+ * 底下的文字不再透出来干扰阅读。默认外观与原来的 bg-xxx/NN + backdrop-blur
+ * 等价（同一组色值/模糊半径）。
+ * ─────────────────────────────────────────────────────────────────── */
+.dc-glass-chrome {
+  background-color: color-mix(in oklab, var(--color-canvas) 85%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.dc-glass-surface {
+  background-color: color-mix(in oklab, var(--color-surface-1) 95%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.dc-glass-scrim {
+  background-color: color-mix(in oklab, var(--color-scrim) 55%, transparent);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dc-glass-chrome {
+    background-color: var(--color-canvas);
+  }
+  .dc-glass-surface {
+    background-color: var(--color-surface-1);
+  }
+  .dc-glass-scrim {
+    background-color: var(--color-scrim);
+  }
+  .dc-glass-chrome,
+  .dc-glass-surface,
+  .dc-glass-scrim {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ── OST 节点操作区：低缩放时不再跟着画布一起缩小 ───────────────────
+ * 画布用 transform: scale() 缩放；缩到 40% 时卡片里的「编辑/换父/删除」
+ * 只剩 ~14px 高、4.8px 字，点不中也读不出。低缩放（ost-meta 的
+ * OST_COMPACT_ACTIONS_BELOW）时操作区脱离卡片流，悬停/聚焦时按 1:1 屏幕
+ * 像素浮在卡片下方（--dc-ost-actions-scale 由 OstNodeCard 写入 1/zoom）。
+ * 触屏没有 hover，保持原样留在卡片里，不把唯一入口藏起来。
+ * ─────────────────────────────────────────────────────────────────── */
+.dc-ost-actions-compact {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  z-index: var(--z-raised);
+  display: none;
+  width: max-content;
+  padding: 4px;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-btn);
+  background-color: var(--color-surface-1);
+  box-shadow: var(--shadow-pop);
+  transform: scale(var(--dc-ost-actions-scale, 1));
+  transform-origin: top left;
+}
+.group:hover > .dc-ost-actions-compact,
+.group:focus-within > .dc-ost-actions-compact {
+  display: flex;
+}
+
+@media (hover: none) {
+  .dc-ost-actions-compact {
+    position: static;
+    display: flex;
+    width: auto;
+    margin-top: 6px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+    box-shadow: none;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dc-drawer-panel {
     animation: none;

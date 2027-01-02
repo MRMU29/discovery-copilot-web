@@ -41,7 +41,13 @@ export function WelcomeDialog({ onClose }: WelcomeDialogProps) {
   }
 
   return (
-    <Dialog open title={step === 0 ? t('welcome.title1') : step === 1 ? t('welcome.title2') : t('welcome.title3')} onClose={finish}>
+    <Dialog
+      open
+      title={step === 0 ? t('welcome.title1') : step === 1 ? t('welcome.title2') : t('welcome.title3')}
+      onClose={() => {
+        void finish()
+      }}
+    >
       <div className="space-y-5">
         {step === 0 && (
           <>
@@ -112,7 +118,7 @@ export function WelcomeDialog({ onClose }: WelcomeDialogProps) {
               <Button className="w-full sm:w-auto" onClick={() => setStep((s) => s + 1)}>{t('welcome.next')}</Button>
               <button
                 type="button"
-                onClick={finish}
+                onClick={() => { void finish() }}
                 className="min-h-11 w-full rounded-btn px-3 text-center text-caption text-ink-faint hover:text-ink sm:ml-auto sm:w-auto"
               >
                 {t('welcome.skip')}
@@ -120,8 +126,8 @@ export function WelcomeDialog({ onClose }: WelcomeDialogProps) {
             </>
           ) : (
             <>
-              <Button className="w-full sm:w-auto" onClick={finish}>{t('welcome.start')}</Button>
-              <Button variant="secondary" className="w-full sm:w-auto" onClick={finish}>
+              <Button className="w-full sm:w-auto" onClick={() => { void finish() }}>{t('welcome.start')}</Button>
+              <Button variant="secondary" className="w-full sm:w-auto" onClick={() => { void finish() }}>
                 {t('welcome.explore')}
               </Button>
             </>

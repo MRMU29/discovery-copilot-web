@@ -144,7 +144,14 @@ export function RelayPanel<T>({
         <div className="flex flex-wrap items-center gap-3">
           <label className="inline-flex min-h-11 cursor-pointer items-center rounded-btn border border-hairline-strong bg-surface-2 px-4 py-2.5 text-button text-ink hover:bg-surface-3">
             {t('relay.importFile')}
-            <input type="file" accept=".json,.txt" onChange={handleFile} className="sr-only" />
+            <input
+              type="file"
+              accept=".json,.txt"
+              onChange={(event) => {
+                void handleFile(event)
+              }}
+              className="sr-only"
+            />
           </label>
           <Button variant="ghost" onClick={() => setStage('prompt')}>
             {t('relay.backToPrompt')}
@@ -239,7 +246,7 @@ export function RelayPanel<T>({
         </pre>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" onClick={handleCopy}>
+        <Button variant="secondary" onClick={() => { void handleCopy() }}>
           {copied ? t('relay.copied') : t('relay.copy')}
         </Button>
         <Button variant="ghost" onClick={() => setEditing((v) => !v)}>

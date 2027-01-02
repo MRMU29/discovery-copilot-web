@@ -81,6 +81,28 @@ describe('loadSampleProject (command 7)', () => {
     }
   })
 
+  it('seeds sources with verbatim quotes on one assumption and one opportunity', async () => {
+    const refs = await loadSampleProject()
+    const pid = refs.project.id
+
+    const assumption = (await db.assumptions.get(refs.assumptionIds['value-convenience']))!
+    expect(assumption.sources).toHaveLength(1)
+    expect(assumption.sources[0].excerpt.length).toBeGreaterThan(0)
+    expect(assumption.sources[0].keyPoints.length).toBeGreaterThan(0)
+    expect(assumption.sources[0].keyPoints.every((point) => point.quote.length > 0)).toBe(true)
+
+    const nodes = await db.ost_nodes.where('projectId').equals(pid).toArray()
+    const demand = nodes.find(
+      (n) => n.type === 'opportunity' && n.linkedAssumptionId === refs.assumptionIds['value-convenience'],
+    )!
+    expect(demand.sources).toHaveLength(1)
+    expect(demand.sources[0].excerpt.length).toBeGreaterThan(0)
+    expect(demand.sources[0].keyPoints.some((point) => point.quote.length > 0)).toBe(true)
+    // 其它节点（含另一个机会）保持空素材，入口只给示例中的一个机会。
+    const others = nodes.filter((n) => n.id !== demand.id)
+    expect(others.every((n) => n.sources.length === 0)).toBe(true)
+  })
+
   it('can load the sample twice — independent copies coexist', async () => {
     await loadSampleProject()
     const second = await loadSampleProject()

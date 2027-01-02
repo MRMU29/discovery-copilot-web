@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useState } from 'react'
 import { useOnboarding } from '@/app/hooks/useOnboarding'
 import { DEFAULT_PROMPT_OPTIONS, type PromptOptions } from '@/services/ai-gateway'
@@ -15,6 +16,7 @@ import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { FieldHint } from '@/components/onboarding/FieldHint'
 import { resolveAiRoute } from '@/lib/ai-mode'
+import { truncate } from '@/lib/text'
 import { ASSUMPTION_TYPE_META } from '@/lib/assumption-meta'
 import type { Assumption } from '@/schemas/entities'
 import {
@@ -143,7 +145,7 @@ export function AIExperimentDialog({
       onApplied(result.created, result.skipped)
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setApplying(false)
     }
@@ -193,7 +195,7 @@ export function AIExperimentDialog({
               {assumptions.map((a) => (
                 <option key={a.id} value={a.id}>
                   [{t(ASSUMPTION_TYPE_META[a.type].labelKey)}]{' '}
-                  {a.statement.length > 32 ? `${a.statement.slice(0, 32)}…` : a.statement}
+                  {truncate(a.statement, 32)}
                 </option>
               ))}
             </select>
@@ -206,18 +208,7 @@ export function AIExperimentDialog({
           </div>
 
           {route === 'byok' && (
-            <AiProviderPicker
-              idPrefix="experiment"
-              providerLabel={t('settings.aiProvider.title')}
-              providers={provider.providers}
-              selectedId={provider.selectedId}
-              onSelect={provider.select}
-              apiKey={provider.apiKey}
-              onApiKeyChange={provider.updateApiKey}
-              testState={provider.testState}
-              testBusy={provider.testBusy}
-              running={busy}
-            />
+            <AiProviderPicker idPrefix="experiment" setup={provider} running={busy} canManage={false} />
           )}
 
           <div>
@@ -305,7 +296,7 @@ export function AIExperimentDialog({
           <ul className="space-y-3">
             {picks.map((pick, i) => (
               <li key={i} className="rounded-lg border border-hairline bg-surface-2 p-3">
-                <label className="flex min-h-9 items-center gap-2 text-body-sm text-ink">
+                <label className="flex min-h-11 items-center gap-2 text-body-sm text-ink">
                   <input
                     type="checkbox"
                     checked={checked[i] ?? false}

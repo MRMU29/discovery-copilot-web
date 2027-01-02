@@ -201,6 +201,10 @@ export const aiRequestsRepo = {
   recent(limit: number) {
     return db.ai_requests.orderBy('createdAt').reverse().limit(limit).toArray()
   },
+  /** 项目级清理：删除某项目的全部用量行（projectId 为 null 的全局行不受影响）。 */
+  deleteByProject(projectId: string) {
+    return db.ai_requests.where('projectId').equals(projectId).delete()
+  },
 }
 
 export const settingsRepo = {

@@ -1,10 +1,4 @@
-import {
-  assumptionsRepo,
-  experimentsRepo,
-  ostRepo,
-  projectsRepo,
-  reportsRepo,
-} from '@/db/repositories'
+import { projectsRepo } from '@/db/repositories'
 import {
   PACKAGE_MAX_BYTES,
   buildProjectPackageDocument,
@@ -13,6 +7,10 @@ import {
   type ProjectPackageInput,
 } from '@/lib/project-export'
 import { loadBrandLogoDataUrl } from '@/lib/report-export'
+import { listAssumptionsByProject } from './assumptions'
+import { listExperimentsByProject } from './experiments'
+import { listOstNodesByProject } from './ost'
+import { listReportsByProject } from './reports'
 
 /**
  * Aggregates one project into the read-only package (§v0.2.4). The 2 MB limit
@@ -31,11 +29,13 @@ export async function buildProjectPackage(
   const project = await projectsRepo.get(projectId)
   if (!project || project.deletedAt) return { ok: false, reason: 'not-found', bytes: 0 }
 
+  // Read through the normalized service paths (readRow + zod defaults), never
+  // the raw repos: legacy rows without `sources` would crash the renderer.
   const [assumptions, experiments, ostNodes, reports] = await Promise.all([
-    assumptionsRepo.byProject(projectId),
-    experimentsRepo.byProject(projectId),
-    ostRepo.byProject(projectId),
-    reportsRepo.byProject(projectId),
+    listAssumptionsByProject(projectId),
+    listExperimentsByProject(projectId),
+    listOstNodesByProject(projectId),
+    listReportsByProject(projectId),
   ])
 
   const input: ProjectPackageInput = { project, assumptions, experiments, ostNodes, reports }

@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useMemo, useState } from 'react'
 import { usePlugins } from '@/app/hooks/usePlugins'
 import { useProject } from '@/app/hooks/useProjects'
@@ -12,7 +13,6 @@ import type { Report } from '@/schemas/entities'
 import { createReport, deleteReport } from '@/services/reports'
 import { confirmAction } from '@/components/ui/confirm'
 import { getLocale, useT } from '@/lib/i18n'
-import type { PluginLocale } from '@/schemas/plugin'
 import { AIReportDialog } from './report/AIReportDialog'
 import { ReportDetail } from './report/ReportDetail'
 import { inputClass, textareaMonoClass } from '@/components/ui/field'
@@ -22,7 +22,7 @@ export default function Report({ projectId }: { projectId: string }) {
   const reports = useReports(projectId)
   const project = useProject(projectId)
   const pluginSnapshot = usePlugins()
-  const locale = getLocale() as PluginLocale
+  const locale = getLocale()
   const templates = useMemo(() => reportTemplateOptions(pluginSnapshot, locale), [pluginSnapshot, locale])
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -77,7 +77,7 @@ export default function Report({ projectId }: { projectId: string }) {
       setNewTemplateRef('')
       setNotice(t('report.createdNotice'))
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : String(err))
+      setFormError(describeError(err, t))
     } finally {
       setCreating(false)
     }
@@ -88,7 +88,7 @@ export default function Report({ projectId }: { projectId: string }) {
     try {
       await deleteReport(report.id)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 

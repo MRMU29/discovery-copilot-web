@@ -45,7 +45,7 @@ export function AIReviewActions({
   return (
     <div className="space-y-3">
       {selectable && (
-        <label className="flex min-h-9 items-center gap-2 text-body-sm text-ink">
+        <label className="flex min-h-11 items-center gap-2 text-body-sm text-ink">
           <input
             type="checkbox"
             checked={allChecked}

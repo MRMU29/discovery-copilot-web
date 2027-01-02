@@ -3,12 +3,9 @@ import { getLocale } from '@/lib/i18n'
 import { BUNDLED_PLUGINS } from '@/plugins/bundled'
 import type { PluginHookMap, PluginHookName } from '@/plugins/hooks'
 import type { PluginStorePort } from '@/plugins/ports'
-import {
-  PluginRegistry,
-  type PluginRegistrySnapshot,
-} from '@/plugins/registry'
+import { PluginRegistry } from '@/plugins/registry'
 import type { ValidatePluginResult } from '@/plugins/validate'
-import type { PluginConfigValues, PluginLocale } from '@/schemas/plugin'
+import type { PluginConfigValues } from '@/schemas/plugin'
 
 /**
  * 插件框架服务层入口：把 Dexie 三张表装配成注册表的窄端口，并暴露给 UI/其他
@@ -63,7 +60,7 @@ export function getPluginRegistry(): PluginRegistry {
     registryInstance = new PluginRegistry({
       ports: dexiePorts,
       appVersion: __APP_VERSION__,
-      getLocale: () => getLocale() as PluginLocale,
+      getLocale: () => getLocale(),
       bundled: BUNDLED_PLUGINS,
       onError: (pluginId, context, error) => {
         console.warn(`[plugin:${pluginId}] ${context}`, error)
@@ -79,14 +76,6 @@ export function getPluginRegistry(): PluginRegistry {
  */
 export async function ensurePluginsReady(): Promise<void> {
   await getPluginRegistry().hydrate()
-}
-
-export async function reloadPlugins(): Promise<void> {
-  await ensurePluginsReady()
-}
-
-export function getPluginSnapshot(): PluginRegistrySnapshot {
-  return getPluginRegistry().getSnapshot()
 }
 
 export async function previewPluginPackage(text: string, source = 'file'): Promise<ValidatePluginResult> {

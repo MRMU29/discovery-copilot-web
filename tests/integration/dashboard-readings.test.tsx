@@ -327,6 +327,40 @@ describe('useDashboardReadings · 首页读数聚合接缝', () => {
     })
   })
 
+  it('旧行缺可选字段：归一化口径下首页待办/脉搏与 dashboard.summary 一致', async () => {
+    await db.projects.put(projectRow({ id: 'p1', name: '活跃项目' }))
+    // 绕过 zod 直接写一条旧版 assumption 行：缺 confidence / status / priorityScore / sources。
+    await db.assumptions.put({
+      id: 'a-legacy',
+      projectId: 'p1',
+      type: 'value',
+      statement: '旧行假设',
+      impact: 5,
+      risk: 4,
+      createdAt: NOW_ISO,
+      updatedAt: NOW_ISO,
+    } as never)
+    await seedSettings(NOW_ISO)
+
+    const readings = await renderReadings()
+    // 归一化补出 status=open：首页待办与脉搏都看到这条旧行（未归一化的 raw 读法会算成 0）。
+    expect(readings.current.pulse?.openAssumptions).toBe(1)
+    expect(readings.current.pending?.countsByProject.get('p1')).toBe(1)
+
+    const widget = (await runWidgetQuery('dashboard.summary', {}, { kind: 'dashboard' })) as Record<
+      string,
+      number
+    >
+    expect(widget).toEqual({
+      projects: readings.current.pulse?.projects,
+      activeProjects: readings.current.pulse?.activeProjects,
+      assumptions: 1,
+      openAssumptions: readings.current.pulse?.openAssumptions,
+      experimentsRunning: readings.current.pulse?.experimentsRunning,
+      staleExperiments: readings.current.pulse?.staleExperiments,
+    })
+  })
+
   it('deleted daysLeft：按保留期向上取整，过期钳到 0，且不进入 active/archived/pulse', async () => {
     await db.projects.bulkPut([
       projectRow({ id: 'p1', name: '活跃项目' }),

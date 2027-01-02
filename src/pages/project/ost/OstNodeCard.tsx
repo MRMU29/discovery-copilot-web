@@ -1,9 +1,20 @@
+import type { CSSProperties } from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import { BlocksIcon, FlaskIcon, MessageIcon, TargetIcon } from '@/components/ui/icons'
 import type { Assumption, Experiment, OstNode } from '@/schemas/entities'
-import { NODE_HEIGHT, NODE_WIDTH, OST_TYPE_META, type OstNodeType } from './ost-meta'
+import {
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  OST_GRID,
+  OST_TYPE_META,
+  isCompactOstZoom,
+  ostActionsScale,
+  snapPosition,
+  type OstNodeType,
+} from './ost-meta'
 import { opportunityScore } from '@/lib/opportunity'
 import { useT } from '@/lib/i18n'
+import { truncate } from '@/lib/text'
 
 const TYPE_ICONS: Record<OstNodeType, typeof TargetIcon> = {
   outcome: TargetIcon,
@@ -53,25 +64,32 @@ export function OstNodeCard({
   const meta = OST_TYPE_META[node.type]
   const TypeIcon = TYPE_ICONS[node.type]
   const score = opportunityScore(node)
+  // 画布缩得太小时，操作区改为悬停/聚焦时按 1:1 屏幕尺寸浮出（见 tokens.css）。
+  const compactActions = isCompactOstZoom(zoom)
+  const actionsScale = ostActionsScale(zoom)
 
   const x = node.position.x + (transform?.x ?? 0) / zoom
   const y = node.position.y + (transform?.y ?? 0) / zoom
 
   function handleKeyDown(event: React.KeyboardEvent) {
     if (event.target !== event.currentTarget) return
-    const STEP = 20
+    const STEP = OST_GRID * 2
+    const move = (dx: number, dy: number) => {
+      const next = snapPosition(node.position.x + dx, node.position.y + dy)
+      onPosition(node.id, next.x, next.y)
+    }
     switch (event.key) {
       case 'ArrowLeft':
-        onPosition(node.id, Math.max(0, node.position.x - STEP), node.position.y)
+        move(-STEP, 0)
         break
       case 'ArrowRight':
-        onPosition(node.id, node.position.x + STEP, node.position.y)
+        move(STEP, 0)
         break
       case 'ArrowUp':
-        onPosition(node.id, node.position.x, Math.max(0, node.position.y - STEP))
+        move(0, -STEP)
         break
       case 'ArrowDown':
-        onPosition(node.id, node.position.x, node.position.y + STEP)
+        move(0, STEP)
         break
       case 'x':
       case 'X':
@@ -95,10 +113,11 @@ export function OstNodeCard({
       ref={setNodeRef}
       role="group"
       aria-label={t('ost.nodeAria', { type: t(meta.labelKey), title: node.title })}
+      title={compactActions ? node.title : undefined}
       tabIndex={0}
       onKeyDown={handleKeyDown}
       style={{ left: x, top: y, width: NODE_WIDTH, minHeight: NODE_HEIGHT, touchAction: 'none' }}
-      className={`absolute rounded-lg border bg-surface-1 p-2.5 shadow-card transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink ${
+      className={`group absolute rounded-lg border bg-surface-1 p-2.5 shadow-card transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink ${
         cutting ? 'border-dashed border-accent-ink ring-1 ring-accent-ink' : 'border-hairline'
       } ${isDragging ? 'z-[var(--z-raised)] opacity-80' : ''}`}
     >
@@ -120,6 +139,14 @@ export function OstNodeCard({
             {t('ost.scoreBadge', { score })}
           </span>
         )}
+        {node.type === 'opportunity' && node.sources.length > 0 && (
+          <span
+            className="rounded-full border border-hairline bg-surface-2 px-1.5 py-0.5 text-caption text-ink-muted"
+            title={t('research.count', { count: node.sources.length })}
+          >
+            <span aria-hidden="true">📎</span> {node.sources.length}
+          </span>
+        )}
         <span className="ml-auto text-caption text-ink-faint" aria-hidden>
           ⠿
         </span>
@@ -129,12 +156,16 @@ export function OstNodeCard({
 
       {(assumption || experiment) && (
         <div className="mt-1.5 space-y-0.5 text-caption text-ink-faint">
-          {assumption && <p title={assumption.statement}>⇄ {assumption.statement.slice(0, 18)}…</p>}
-          {experiment && <p title={experiment.hypothesis}>⚗ {experiment.hypothesis.slice(0, 18)}…</p>}
+          {assumption && <p title={assumption.statement}>⇄ {truncate(assumption.statement, 18)}</p>}
+          {experiment && <p title={experiment.hypothesis}>⚗ {truncate(experiment.hypothesis, 18)}</p>}
         </div>
       )}
 
-      <div className="mt-1.5 flex gap-1">
+      <div
+        data-ost-actions={compactActions ? 'compact' : 'inline'}
+        style={compactActions ? ({ '--dc-ost-actions-scale': String(actionsScale) } as CSSProperties) : undefined}
+        className={compactActions ? 'dc-ost-actions-compact gap-1' : 'mt-1.5 flex gap-1'}
+      >
         <button
           type="button"
           onClick={() => onEdit(node)}

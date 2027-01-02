@@ -39,7 +39,9 @@ export function ExportProbe() {
         </div>
         <button
           type="button"
-          onClick={capture}
+          onClick={() => {
+            void capture()
+          }}
           disabled={status === 'working'}
           className="rounded-btn bg-accent px-4 py-2 text-button text-white disabled:opacity-60"
         >

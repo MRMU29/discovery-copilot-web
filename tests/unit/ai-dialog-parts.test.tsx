@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
-import { RunStatus } from '@/components/ai/AiDialogParts'
+import { BudgetNotice, ErrorLine, RunStatus } from '@/components/ai/AiDialogParts'
 
 afterEach(cleanup)
 
@@ -39,5 +39,34 @@ describe('RunStatus', () => {
       />,
     )
     expect(screen.getByRole('status')).toHaveTextContent('1200')
+  })
+})
+
+describe('常驻 live region', () => {
+  it('ErrorLine 空消息时保留 role=alert 空容器，填入文案后同一节点原地播报', () => {
+    const { rerender } = render(<ErrorLine message={null} />)
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toBe('')
+    expect(alert).toHaveClass('sr-only')
+    rerender(<ErrorLine message="生成失败" />)
+    expect(screen.getByRole('alert')).toBe(alert)
+    expect(alert).toHaveTextContent('生成失败')
+    expect(alert).not.toHaveClass('sr-only')
+  })
+
+  it('BudgetNotice 空消息时常驻 role=alert 且无操作按钮，有消息时显示说明与继续按钮', async () => {
+    const onContinue = vi.fn()
+    const { rerender } = render(<BudgetNotice message={null} onContinue={onContinue} />)
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toBe('')
+    expect(alert).toHaveClass('sr-only')
+    expect(screen.queryByRole('button')).toBeNull()
+
+    rerender(<BudgetNotice message="达到预算上限" onContinue={onContinue} />)
+    expect(screen.getByRole('alert')).toBe(alert)
+    expect(alert).toHaveTextContent('达到预算上限')
+    expect(alert).not.toHaveClass('sr-only')
+    await userEvent.click(screen.getByRole('button', { name: '本次继续（预算内确认）' }))
+    expect(onContinue).toHaveBeenCalledTimes(1)
   })
 })

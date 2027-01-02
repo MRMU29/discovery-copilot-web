@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { assumptionSchema, experimentSchema, projectSchema, settingsRowSchema } from '@/schemas/entities'
+import {
+  assumptionSchema,
+  experimentSchema,
+  ostNodeSchema,
+  projectSchema,
+  settingsRowSchema,
+} from '@/schemas/entities'
 
 const baseAssumption = {
   id: 'a1',
@@ -46,7 +52,7 @@ describe('entity schemas — §9.2 类型与 Schema 同步', () => {
     expect(ok.theme).toBe('system')
     expect(ok.language).toBe('zh-Hans')
     expect(() =>
-      settingsRowSchema.parse({ key: 'app', updatedAt: '2026-10-03T00:00:00.000Z', apiKey: 'sk-x' }),
+      settingsRowSchema.parse({ key: 'app', updatedAt: '2026-10-03T00:00:00.000Z', apiKey: 'fake-key-x' }),
     ).toThrow()
     expect(() =>
       settingsRowSchema.parse({ key: 'app', updatedAt: '2026-10-03T00:00:00.000Z', bogus: 1 }),
@@ -84,5 +90,45 @@ describe('experimentSchema — 证据标注（v0.2.7）', () => {
   it('拒绝枚举之外的值', () => {
     expect(() => experimentSchema.parse({ ...baseExperiment, evidenceType: 'rumor' })).toThrow()
     expect(() => experimentSchema.parse({ ...baseExperiment, evidenceStrength: 'extreme' })).toThrow()
+  })
+})
+
+describe('assumptionSchema / ostNodeSchema — 参考资料出处（v0.3.1）', () => {
+  const source = {
+    id: 's1',
+    title: '访谈 07：价格敏感',
+    url: 'https://example.com/07',
+    excerpt: '超过 330 我就不会续了。',
+    summary: '价格敏感。',
+    keyPoints: [{ text: '可接受上限约 330 元', quote: '超过 330 我就不会续了' }],
+    addedAt: '2026-12-01T00:00:00.000Z',
+  }
+  const baseOstNode = {
+    id: 'n1',
+    projectId: 'p1',
+    type: 'opportunity',
+    parentId: 'o1',
+    title: '养宠家庭想喂鲜食但没时间做',
+    createdAt: '2026-12-01T00:00:00.000Z',
+  } as const
+
+  it('旧数据没有 sources 时补空数组（假设与 OST 节点），不要求迁移', () => {
+    expect(assumptionSchema.parse(baseAssumption).sources).toEqual([])
+    expect(ostNodeSchema.parse(baseOstNode).sources).toEqual([])
+  })
+
+  it('带 sources 的数据往返后字段完整保留', () => {
+    const assumption = assumptionSchema.parse({ ...baseAssumption, sources: [source] })
+    expect(assumptionSchema.parse(JSON.parse(JSON.stringify(assumption)))).toEqual(assumption)
+    expect(assumption.sources[0].keyPoints[0].quote).toBe('超过 330 我就不会续了')
+
+    const node = ostNodeSchema.parse({ ...baseOstNode, sources: [source] })
+    expect(ostNodeSchema.parse(JSON.parse(JSON.stringify(node)))).toEqual(node)
+  })
+
+  it('沿用同一上限：不允许超过 20 条素材', () => {
+    const many = Array.from({ length: 21 }, (_, index) => ({ ...source, id: `s${index}` }))
+    expect(() => assumptionSchema.parse({ ...baseAssumption, sources: many })).toThrow()
+    expect(() => ostNodeSchema.parse({ ...baseOstNode, sources: many })).toThrow()
   })
 })

@@ -60,7 +60,7 @@ const DICT_EXPORT: Record<Locale, string> = {
 }
 
 const LOADERS: Record<Locale, () => Promise<Record<string, unknown>>> = {
-  'zh-Hans': async () => ({ zhHans }),
+  'zh-Hans': () => Promise.resolve({ zhHans }),
   'zh-Hant': () => import('./dictionaries/zh-Hant'),
   en: () => import('./dictionaries/en'),
   ja: () => import('./dictionaries/ja'),
@@ -100,17 +100,19 @@ function notify(): void {
 }
 
 /**
- * AppShell keeps this in sync with settings.language (liveQuery-driven). Awaits
- * the dictionary chunk so callers/tests can rely on translations being present
- * right after the call; the current locale is applied immediately either way.
+ * AppShell keeps this in sync with settings.language (liveQuery-driven). Loads
+ * the dictionary chunk first and only then switches the active locale, so
+ * `<html lang>`, exported documents and the UI never observe a half-switched
+ * state (new locale with zh-Hans fallback text). Notifies once after the
+ * dictionary is resident.
  */
 export async function setLocale(locale: Locale): Promise<void> {
+  if (!LOADED[locale]) await loadLocale(locale)
   if (locale !== currentLocale) {
     currentLocale = locale
     if (typeof document !== 'undefined') document.documentElement.lang = LOCALE_TAGS[locale]
     notify()
   }
-  await loadLocale(locale)
 }
 
 function subscribe(listener: () => void): () => void {
@@ -127,7 +129,7 @@ function subscribe(listener: () => void): () => void {
  * may touch dictionary files). Read-only by convention — never mutate.
  */
 export function getBaseDictionary(): Record<string, string> {
-  return zhHans as unknown as Record<string, string>
+  return zhHans
 }
 
 /** {name} interpolation; unknown params are left untouched. */
@@ -136,9 +138,10 @@ export function translate(key: string, params?: TParams): string {
   const base = zhHans as unknown as Record<string, string>
   let text: string = active[key] ?? base[key] ?? key
   if (params) {
-    for (const [name, value] of Object.entries(params)) {
-      text = text.replaceAll(`{${name}}`, String(value))
-    }
+    // 单次扫描：参数值里若含 `{其它参数}`，不会被当成模板再次插值（L8）。
+    text = text.replace(/\{(\w+)\}/g, (match, name: string) =>
+      name in params ? String(params[name]) : match,
+    )
   }
   return text
 }

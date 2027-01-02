@@ -5,10 +5,10 @@ import type { AIProvider, GenerateOptions } from '@/ai/types'
 import { HOST_OUTPUT_CONTRACTS } from '@/ai/prompts/output-contract'
 import { promptTemplateOptions } from '@/components/plugins/prompt-template-options'
 import { db, resetDb } from '@/db/db'
-import { getPluginSnapshot, installPluginPackage } from '@/services/plugins'
+import { getPluginRegistry, installPluginPackage } from '@/services/plugins'
 import { suggestExperiments } from '@/services/experiment-ai'
 
-const exampleText = readFileSync('examples/plugins/ux-research-pack.dcplugin', 'utf8')
+const exampleText = readFileSync('public/plugins/samples/ux-research-pack.dcplugin', 'utf8')
 
 function makeProvider(captured: { system?: string }): AIProvider {
   return {
@@ -50,7 +50,7 @@ describe('插件模板 → 服务 → 账本（P2）', () => {
   it('选插件模板后 systemPrompt 含模板与契约，账本记录 plugin:<id>:<tpl> 与模板版本', async () => {
     const installed = await installPluginPackage(exampleText, { source: 'paste' })
     expect(installed.ok).toBe(true)
-    const template = promptTemplateOptions(getPluginSnapshot(), 'design-experiments', 'zh-Hans')
+    const template = promptTemplateOptions(getPluginRegistry().getSnapshot(), 'design-experiments', 'zh-Hans')
       .find((option) => option.ref === 'plugin:ux-research-pack:cheapest-first')?.template
     expect(template).toBeTruthy()
     expect(template!.title).toBe('最便宜先验证')

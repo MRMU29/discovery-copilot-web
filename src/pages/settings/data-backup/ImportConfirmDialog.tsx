@@ -109,7 +109,7 @@ export function ImportConfirmDialog({
             <legend className="text-caption text-ink-muted">{t('settings.dataBackup.strategyLegend')}</legend>
             <div className="mt-1 space-y-1">
               {STRATEGY_OPTIONS.map((opt) => (
-                <label key={opt.value} className="flex min-h-9 items-start gap-2 text-body-sm text-ink">
+                <label key={opt.value} className="flex min-h-11 items-start gap-2 text-body-sm text-ink">
                   <input
                     type="radio"
                     name="conflict-strategy"
@@ -127,7 +127,7 @@ export function ImportConfirmDialog({
             </div>
           </fieldset>
 
-          <label className="flex min-h-9 items-center gap-2 text-body-sm text-ink">
+          <label className="flex min-h-11 items-center gap-2 text-body-sm text-ink">
             <input
               type="checkbox"
               checked={restoreSettings}

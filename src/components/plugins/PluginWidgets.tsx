@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { usePlugins } from '@/app/hooks/usePlugins'
 import { getLocale } from '@/lib/i18n'
-import type { PluginLocale, WidgetSlot } from '@/schemas/plugin'
+import type { WidgetSlot } from '@/schemas/plugin'
 import { DeclarativeWidget } from '@/components/plugins/DeclarativeWidget'
 import { resolveWidgetsForSlot } from '@/components/plugins/widget-options'
 import type { PluginMetricScope } from '@/services/plugin-metrics'
@@ -17,7 +17,7 @@ interface PluginWidgetsProps {
  */
 export function PluginWidgets({ slot, projectId }: PluginWidgetsProps) {
   const snapshot = usePlugins()
-  const locale = getLocale() as PluginLocale
+  const locale = getLocale()
   const widgets = useMemo(
     () => resolveWidgetsForSlot(snapshot, slot, locale),
     [snapshot, slot, locale],

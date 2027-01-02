@@ -17,6 +17,17 @@ describe('report-redact', () => {
     expect(redactReportText('[https://a.example/x]', tokens)).toBe('[[URL]]')
   })
 
+  it('句末 ASCII 标点不被 URL 吞掉，查询串里的 ? / : 仍属于 URL', () => {
+    expect(redactReportText('见 https://a.com/x, 下一项', tokens)).toBe('见 [URL], 下一项')
+    expect(redactReportText('见 https://a.com/x; 下一句', tokens)).toBe('见 [URL]; 下一句')
+    expect(redactReportText('见 https://a.com/x!', tokens)).toBe('见 [URL]!')
+    expect(redactReportText('见 https://a.com/x?', tokens)).toBe('见 [URL]?')
+    expect(redactReportText('见 "https://a.com/x" 结束', tokens)).toBe('见 "[URL]" 结束')
+    expect(redactReportText('https://a.com/x。.', tokens)).toBe('[URL]。.')
+    // 查询串内部的 ? 与 : 不能被误当句末标点
+    expect(redactReportText('见 https://a.com/x?q=a:b, 结束', tokens)).toBe('见 [URL], 结束')
+  })
+
   it('先替换 URL，URL 内的邮箱/数字不会被二次误伤', () => {
     expect(redactReportText('https://example.com/u/alice@example.com/13800138000', tokens)).toBe('[URL]')
   })

@@ -42,6 +42,15 @@ describe('dictionaries — key parity with zh-Hans', () => {
   })
 })
 
+describe('dictionaries — 排版约束', () => {
+  it('fr 值一律用排版撇号 U+2019，不含 ASCII 单引号', () => {
+    const offenders = Object.entries(fr)
+      .filter(([, value]) => value.includes("'"))
+      .map(([key]) => key)
+    expect(offenders).toEqual([])
+  })
+})
+
 describe('translate', () => {
   it('resolves keys in the active locale', async () => {
     await setLocale('en')
@@ -61,5 +70,13 @@ describe('translate', () => {
   it('falls back to the key for unknown keys and unknown params are untouched', () => {
     expect(translate('no.such.key')).toBe('no.such.key')
     expect(translate('common.cancel', { bogus: 'x' })).toBe(zhHans['common.cancel'])
+  })
+
+  it('does not re-interpolate placeholder text inside a param value', async () => {
+    await setLocale('zh-Hans')
+    // 旧实现逐个 replaceAll：count 先被换成 "{bogus}"，随后又被 bogus 的 "X" 二次插值。
+    expect(translate('dashboard.trash', { count: '{bogus}', bogus: 'X' })).toBe('回收站（{bogus}）')
+    // 未知占位符保留原样；已知占位符按值替换。
+    expect(translate('dashboard.trash', { count: 3 })).toBe('回收站（3）')
   })
 })

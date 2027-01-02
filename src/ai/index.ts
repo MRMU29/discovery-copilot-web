@@ -1,3 +1,4 @@
+import { translate } from '@/lib/i18n'
 import { AIError } from './errors'
 import { GeminiProvider } from './providers/gemini'
 import { OpenAICompatibleProvider, type AdapterDeps } from './providers/openai-compatible'
@@ -47,6 +48,9 @@ export function createProvider(config: ProviderConfig, deps: AdapterDeps): AIPro
     case 'gemini':
       return new GeminiProvider(config, deps)
     default:
-      throw new AIError('UNKNOWN', `未知的 Provider 类型: ${(config as ProviderConfig).kind}`)
+      throw new AIError(
+        'UNKNOWN',
+        translate('errors.ai.unknownProviderType', { kind: config.kind }),
+      )
   }
 }

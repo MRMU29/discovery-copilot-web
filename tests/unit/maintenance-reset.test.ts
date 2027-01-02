@@ -192,7 +192,7 @@ describe('resetApp（回到首次打开状态，不可恢复）', () => {
   })
 
   it('清空会话内的 API Key（内存态，不落盘）', async () => {
-    setSessionKey('prov-1', 'sk-probe-secret-value')
+    setSessionKey('prov-1', 'fake-probe-secret-value')
     expect(hasSessionKey('prov-1')).toBe(true)
 
     await resetApp()

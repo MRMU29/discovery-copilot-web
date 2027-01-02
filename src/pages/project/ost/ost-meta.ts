@@ -9,21 +9,9 @@ export const NODE_WIDTH = 220
 export const NODE_HEIGHT = 96
 
 /**
- * §5.3 链规则（与服务层 REQUIRED_PARENT 同构，供 UI 过滤合法父下拉）：
- * outcome 为根；opportunity ← outcome；solution ← opportunity；experiment ← solution。
+ * §5.3 链规则唯一权威是 `src/lib/ost-chain.ts` 的 `REQUIRED_PARENT`；
+ * UI 表单直接读那份常量，这里不再保留手写副本。
  */
-export function requiredParentType(type: OstNodeType): OstNodeType | null {
-  switch (type) {
-    case 'opportunity':
-      return 'outcome'
-    case 'solution':
-      return 'opportunity'
-    case 'experiment':
-      return 'solution'
-    case 'outcome':
-      return null
-  }
-}
 
 export const OST_TYPE_META: Record<OstNodeType, { labelKey: string; badgeClass: string }> = {
   outcome: { labelKey: 'ost.type.outcome', badgeClass: 'bg-tint-purple text-reading-ink' },
@@ -47,6 +35,26 @@ export const NODE_GAP = 40
 
 export const MIN_ZOOM = 0.4
 export const MAX_ZOOM = 2
+/**
+ * 低于这个缩放，节点卡的操作区就不再跟着画布缩（见 OstNodeCard）。
+ * 0.8 时按钮还有约 29px 高、字 9.6px；再小就点不准也读不清——那样不如
+ * 把操作区按 1:1 屏幕尺寸浮出来。0.4 下限仍保留（「适应视图」需要它）。
+ */
+export const OST_COMPACT_ACTIONS_BELOW = 0.8
+
+/** 当前缩放是否该启用「操作区不随画布缩小」的紧凑模式。 */
+export function isCompactOstZoom(zoom: number): boolean {
+  return zoom < OST_COMPACT_ACTIONS_BELOW
+}
+
+/**
+ * 紧凑模式下操作区的反向缩放系数：画布缩 z，操作区放大 1/z，屏幕上仍是 1:1。
+ * 非紧凑或非法缩放返回 1（不缩放）。
+ */
+export function ostActionsScale(zoom: number): number {
+  if (!Number.isFinite(zoom) || zoom <= 0) return 1
+  return isCompactOstZoom(zoom) ? 1 / zoom : 1
+}
 /** 缩放按 10% 量化：fit 算出的值必须落在同一把尺子上，否则 UI 显示与实际不一致。 */
 export function quantizeZoom(z: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(z * 10) / 10))
@@ -56,16 +64,19 @@ export function quantizeZoom(z: number): number {
 export const OST_GRID = 8
 
 /**
- * 把拖拽落点吸附到 8px 网格，并钳制在画布原点右下方（各轴 ≥ 0）。
- * 纯函数：OstCanvas 的 handleDragEnd 与单测共用同一把尺子，避免「拖完落点带小数」。
+ * 把拖拽/键盘落点吸附到 8px 网格，并钳制在画布内（各轴 ≥ 0 且节点盒不出右/下边界）。
+ * 上界取 `CANVAS_* - NODE_*` 后再向下对齐网格，保证结果既是网格倍数也不越界。
+ * 纯函数：OstCanvas 的 handleDragEnd、OstNodeCard 的方向键与单测共用同一把尺子。
  */
 export function snapPosition(x: number, y: number, grid = OST_GRID): { x: number; y: number } {
-  const step = grid > 0 ? grid : OST_GRID
-  const snap = (value: number) => {
+  const step = Number.isFinite(grid) && grid > 0 ? grid : OST_GRID
+  const snap = (value: number, max: number) => {
     if (!Number.isFinite(value)) return 0
-    return Math.max(0, Math.round(value / step) * step)
+    const maxAligned = Math.floor(Math.max(0, max) / step) * step
+    const snapped = Math.round(value / step) * step
+    return Math.min(maxAligned, Math.max(0, snapped))
   }
-  return { x: snap(x), y: snap(y) }
+  return { x: snap(x, CANVAS_WIDTH - NODE_WIDTH), y: snap(y, CANVAS_HEIGHT - NODE_HEIGHT) }
 }
 
 export interface BoundingBox {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { createInertCounter } from '@/lib/focus'
+import { pushEscapeLayer } from '@/lib/escape-layer'
 import { useT } from '@/lib/i18n'
 
 interface DialogProps {
@@ -100,11 +101,6 @@ export function Dialog({ open, title, onClose, size = 'md', initialFocus, childr
     ;(initialFocus?.current ?? items()[0])?.focus()
 
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation()
-        onCloseRef.current()
-        return
-      }
       if (event.key !== 'Tab') return
       const list = items()
       if (list.length === 0) {
@@ -138,10 +134,19 @@ export function Dialog({ open, title, onClose, size = 'md', initialFocus, childr
     // Callers must pass a stable ref (useRef), so this only re-runs with mounting.
   }, [mounted, initialFocus])
 
+  // Esc 交给浮层栈调度：只有最后打开的那层响应（移动抽屉与命令面板/
+  // 确认框同开时不再一次全关）。退场一开始就出栈，连按两次 Esc 时
+  // 第二下关的是下一层，而不是被正在淡出的面板吞掉。
+  const escapeActive = mounted && !exiting
+  useEffect(() => {
+    if (!escapeActive) return
+    return pushEscapeLayer(() => onCloseRef.current())
+  }, [escapeActive])
+
   if (!mounted) return null
   return createPortal(
     <div
-      className={`fixed inset-0 z-[var(--z-modal)] flex items-end justify-center bg-scrim/55 backdrop-blur-sm sm:items-center sm:p-6 ${
+      className={`dc-glass-scrim fixed inset-0 z-[var(--z-modal)] flex items-end justify-center sm:items-center sm:p-6 ${
         exiting ? 'dc-scrim-exit' : 'dc-scrim-enter'
       }`}
       onMouseDown={(event) => {

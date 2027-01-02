@@ -20,10 +20,6 @@ export function useExperiments(projectId: string) {
   return useLiveQuery(() => listExperimentsByProject(projectId), [projectId])
 }
 
-export function useDecisions(projectId: string) {
-  return useLiveQuery(() => listDecisionsByProject(projectId), [projectId])
-}
-
 export function useOstNodes(projectId: string) {
   return useLiveQuery(() => listOstNodesByProject(projectId), [projectId])
 }

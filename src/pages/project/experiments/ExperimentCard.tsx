@@ -1,9 +1,11 @@
+import { describeError } from '@/lib/errors'
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { EVIDENCE_STRENGTHS, EVIDENCE_TYPES, type Assumption, type Experiment } from '@/schemas/entities'
 import { deleteExperiment, updateExperiment } from '@/services/experiments'
 import { confirmAction } from '@/components/ui/confirm'
 import { useT } from '@/lib/i18n'
+import { truncate } from '@/lib/text'
 import {
   EVIDENCE_STRENGTH_META,
   EVIDENCE_TYPE_META,
@@ -17,6 +19,7 @@ import {
 import { ExperimentForm } from './ExperimentForm'
 import { RefutedForkDialog } from './RefutedForkDialog'
 import { ResearchPane } from './ResearchPane'
+import { experimentOwner } from '@/services/research'
 import { inputBare, selectBlockClass } from '@/components/ui/field'
 
 type Pane = 'none' | 'edit' | 'result' | 'sources'
@@ -59,7 +62,7 @@ export function ExperimentCard({
     try {
       await updateExperiment(experiment.id, { status })
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 
@@ -75,7 +78,7 @@ export function ExperimentCard({
       })
       setPane('none')
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 
@@ -86,7 +89,7 @@ export function ExperimentCard({
     try {
       await deleteExperiment(experiment.id)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setDeleting(false)
     }
@@ -135,10 +138,7 @@ export function ExperimentCard({
         )}
         {assumption ? (
           <span className="rounded-full bg-tint-blue px-2 py-0.5 text-caption text-reading-ink" title={assumption.statement}>
-            {t('experiment.assumptionBadge', {
-              statement:
-                assumption.statement.length > 24 ? `${assumption.statement.slice(0, 24)}…` : assumption.statement,
-            })}
+            {t('experiment.assumptionBadge', { statement: truncate(assumption.statement, 24) })}
           </span>
         ) : (
           <span className="rounded-full border border-hairline bg-surface-3 px-2 py-0.5 text-caption text-ink-faint">
@@ -231,7 +231,7 @@ export function ExperimentCard({
             {t('experiment.fork.open')}
           </Button>
         )}
-        <Button variant="dangerQuiet" onClick={handleDelete} disabled={deleting}>
+        <Button variant="dangerQuiet" onClick={() => { void handleDelete() }} disabled={deleting}>
           {t('common.delete')}
         </Button>
       </div>
@@ -254,7 +254,7 @@ export function ExperimentCard({
 
       {pane === 'sources' && (
         <div className="mt-4 border-t border-hairline pt-4">
-          <ResearchPane experiment={experiment} />
+          <ResearchPane owner={experimentOwner(experiment)} />
         </div>
       )}
 
@@ -335,7 +335,7 @@ export function ExperimentCard({
             </div>
           )}
           <div className="flex gap-2">
-            <Button onClick={handleSaveResult}>{t('experiment.saveResult')}</Button>
+            <Button onClick={() => { void handleSaveResult() }}>{t('experiment.saveResult')}</Button>
             <Button variant="ghost" onClick={() => setPane('none')}>
               {t('common.cancel')}
             </Button>

@@ -1,9 +1,11 @@
+import { describeError } from '@/lib/errors'
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { ASSUMPTION_TYPE_META } from '@/lib/assumption-meta'
 import type { Assumption, Experiment } from '@/schemas/entities'
 import { createExperiment, updateExperiment } from '@/services/experiments'
 import { useT } from '@/lib/i18n'
+import { truncate } from '@/lib/text'
 import { OUTCOME_META, type ExperimentOutcome } from './experiment-meta'
 import { inputClass } from '@/components/ui/field'
 
@@ -59,14 +61,19 @@ export function ExperimentForm({ projectId, initial, assumptions, onDone, onCanc
       }
       onDone()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form
+      onSubmit={(event) => {
+        void handleSubmit(event)
+      }}
+      className="space-y-4"
+    >
       <div>
         <label htmlFor="experiment-hypothesis" className="text-caption text-ink-muted">
           {t('experiment.hypothesisLabel')}
@@ -197,7 +204,7 @@ export function ExperimentForm({ projectId, initial, assumptions, onDone, onCanc
           <option value="">{t('experiment.linkNone')}</option>
           {assumptions.map((a) => (
             <option key={a.id} value={a.id}>
-              [{t(ASSUMPTION_TYPE_META[a.type].labelKey)}] {a.statement.length > 32 ? `${a.statement.slice(0, 32)}…` : a.statement}
+              [{t(ASSUMPTION_TYPE_META[a.type].labelKey)}] {truncate(a.statement, 32)}
             </option>
           ))}
         </select>

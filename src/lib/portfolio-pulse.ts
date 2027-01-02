@@ -2,8 +2,11 @@ import type { Assumption, Experiment, Project } from '@/schemas/entities'
 
 export const STALE_EXPERIMENT_MS = 14 * 24 * 60 * 60 * 1000
 
+/** 脉搏只读项目的 id 与 status，调用方可传完整 Project 或读数裁剪后的最小形状。 */
+export type PortfolioPulseProject = Pick<Project, 'id' | 'status'>
+
 export interface PortfolioPulseInput {
-  projects: Project[]
+  projects: readonly PortfolioPulseProject[]
   assumptions: Assumption[]
   experiments: Experiment[]
   nowMs: number

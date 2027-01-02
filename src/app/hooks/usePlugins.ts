@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { getLocale, useT } from '@/lib/i18n'
 import { resolvePluginText } from '@/plugins/text'
-import type { PluginLocale, PluginRegistrySnapshot } from '@/schemas/plugin'
+import type { PluginRegistrySnapshot } from '@/schemas/plugin'
 import {
   executePluginCommand,
   type PluginCommandEnv,
@@ -40,7 +40,7 @@ export interface PluginCommandRuntime {
 export function usePluginCommands(runtime: PluginCommandRuntime): PluginPaletteCommand[] {
   const snapshot = usePlugins()
   const t = useT()
-  const locale = getLocale() as PluginLocale
+  const locale = getLocale()
   const { projectId, projectName, projectDescription, today, navigate, runBuiltin, copy } = runtime
   return useMemo(() => {
     const out: PluginPaletteCommand[] = []

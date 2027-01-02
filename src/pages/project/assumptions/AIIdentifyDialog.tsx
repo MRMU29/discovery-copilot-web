@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useState } from 'react'
 import { useOnboarding } from '@/app/hooks/useOnboarding'
 import { DEFAULT_PROMPT_OPTIONS, type PromptOptions } from '@/services/ai-gateway'
@@ -124,7 +125,7 @@ export function AIIdentifyDialog({
       onApplied(result.created, result.skipped)
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setApplying(false)
     }
@@ -158,22 +159,7 @@ export function AIIdentifyDialog({
           />
 
           {route === 'byok' && (
-            <AiProviderPicker
-              idPrefix="identify"
-              providerLabel={t('settings.aiProvider.title')}
-              providers={provider.providers}
-              selectedId={provider.selectedId}
-              onSelect={provider.select}
-              apiKey={provider.apiKey}
-              onApiKeyChange={provider.updateApiKey}
-              testState={provider.testState}
-              testBusy={provider.testBusy}
-              running={running}
-              onTest={() => void provider.testConnection()}
-              onCreate={provider.addProvider}
-              showForm={provider.newProviderOpen}
-              onShowFormChange={provider.setNewProviderOpen}
-            />
+            <AiProviderPicker idPrefix="identify" setup={provider} running={running} />
           )}
 
           <div>
@@ -264,7 +250,7 @@ export function AIIdentifyDialog({
           <ul className="space-y-3">
             {picks.map((pick, i) => (
               <li key={i} className="rounded-lg border border-hairline bg-surface-2 p-3">
-                <label className="flex min-h-9 items-center gap-2 text-body-sm text-ink">
+                <label className="flex min-h-11 items-center gap-2 text-body-sm text-ink">
                   <input
                     type="checkbox"
                     checked={checked[i] ?? false}

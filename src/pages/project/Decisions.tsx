@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useDecisionBoard } from '@/app/hooks/useProjectWorkspace'
@@ -58,7 +59,7 @@ export default function Decisions({ projectId }: { projectId: string }) {
     try {
       await supersedeDecision(decision.id)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 
@@ -155,7 +156,9 @@ export default function Decisions({ projectId }: { projectId: string }) {
                       superseded ? 'opacity-70' : ''
                     }`}
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
+                    {/* 窄屏把「标记为已推翻」放到正文下方：并排时按钮会吃掉一半
+                        宽度，长文案（德/法/俄）里正文只剩 ~100px，一行 6 个字母。 */}
+                    <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-start sm:justify-between">
                       <p
                         className={`min-w-0 flex-1 text-card-title ${
                           superseded ? 'text-ink-muted line-through' : 'text-ink'

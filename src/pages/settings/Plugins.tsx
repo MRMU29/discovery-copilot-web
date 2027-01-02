@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useState } from 'react'
 import { usePlugins } from '@/app/hooks/usePlugins'
 import { EmptyState, PageSkeleton } from '@/components/common/states'
@@ -30,7 +31,7 @@ export default function Plugins() {
     try {
       await task()
     } catch (err) {
-      setError(t('plugins.operationFailed', { message: err instanceof Error ? err.message : String(err) }))
+      setError(t('plugins.operationFailed', { message: describeError(err, t) }))
     } finally {
       setBusyId(null)
     }

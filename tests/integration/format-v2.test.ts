@@ -15,7 +15,13 @@ import { createAssumption, deleteAssumption } from '@/services/assumptions'
 import { createExperiment } from '@/services/experiments'
 import { createProject, deleteProjectCascade } from '@/services/projects'
 import { createOstNode } from '@/services/ost'
-import { addResearchSource, applyResearchSummary } from '@/services/research'
+import {
+  addResearchSource,
+  applyResearchSummary,
+  assumptionOwner,
+  experimentOwner,
+  ostNodeOwner,
+} from '@/services/research'
 import { nowIso } from '@/lib/clock'
 
 /**
@@ -194,6 +200,7 @@ describe('悬空引用清理', () => {
           confidence: null,
           priorityScore: 9,
           status: 'open',
+          sources: [],
           createdAt: t,
           updatedAt: t,
         },
@@ -308,15 +315,23 @@ describe('v0.2.7 新字段 round-trip', () => {
       satisfaction: 2,
     })
 
-    // 参考资料也必须在备份里往返：它挂在实验上，漏了就是静默丢数据。
-    const withSource = await addResearchSource(experiment, {
+    // 参考资料也必须在备份里往返：它挂在实验 / 假设 / 机会节点上，漏了就是静默丢数据。
+    const withSource = await addResearchSource(experimentOwner(experiment), {
       title: '访谈 07',
       url: 'https://example.com/07',
       excerpt: '超过 330 我就不会续了。',
     })
-    await applyResearchSummary(withSource, withSource.sources[0].id, {
+    await applyResearchSummary(experimentOwner(withSource), withSource.sources[0].id, {
       summary: '价格敏感。',
       points: [{ text: '上限约 330 元', quote: '超过 330 我就不会续了' }],
+    })
+    await addResearchSource(assumptionOwner(assumption), {
+      title: '访谈 08：配料表',
+      excerpt: '配料表看不懂，不知道里面有没有诱食剂。',
+    })
+    await addResearchSource(ostNodeOwner(opportunity), {
+      title: '访谈 09：决策顾虑',
+      excerpt: '每次换粮都要翻半天配料表。',
     })
 
     const text = JSON.stringify(await buildDcopilotFile('all'))
@@ -338,5 +353,11 @@ describe('v0.2.7 新字段 round-trip', () => {
     const importedOpportunity = (await db.ost_nodes.toArray()).find((row) => row.id === opportunity.id)!
     expect(importedOpportunity.importance).toBe(5)
     expect(importedOpportunity.satisfaction).toBe(2)
+    expect(importedOpportunity.sources).toHaveLength(1)
+    expect(importedOpportunity.sources[0].title).toBe('访谈 09：决策顾虑')
+
+    const importedAssumption = (await db.assumptions.toArray()).find((row) => row.id === assumption.id)!
+    expect(importedAssumption.sources).toHaveLength(1)
+    expect(importedAssumption.sources[0].title).toBe('访谈 08：配料表')
   })
 })

@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/Button'
 import { formatWhen } from '@/lib/report-export'
+import { truncate } from '@/lib/text'
 import { useT } from '@/lib/i18n'
 import { issueKey, type HealthIssue, type HealthReport } from '@/services/health'
 
@@ -74,7 +75,7 @@ export function HealthSection({
           <ul className="mt-2 space-y-2">
             {report.issues.map((issue) => {
               const key = issueKey(issue)
-              const label = issue.label.length > 80 ? `${issue.label.slice(0, 80)}…` : issue.label
+              const label = truncate(issue.label, 80)
               return (
                 <li
                   key={key}

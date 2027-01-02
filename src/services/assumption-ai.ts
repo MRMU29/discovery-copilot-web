@@ -6,6 +6,7 @@ import { estimateCostUsd, estimateMessagesTokens } from '@/ai/tokens'
 import { runAiWithLedger, type AiRunEstimate } from '@/services/ai-gateway'
 import type { AIProvider, GenerateJSONResult } from '@/ai/types'
 import { db } from '@/db/db'
+import { DomainError } from '@/lib/errors'
 import { assumptionsRepo } from '@/db/repositories'
 import { CAPS } from '@/lib/limits'
 import { ASSUMPTION_TYPES } from '@/schemas/entities'
@@ -71,7 +72,9 @@ export async function identifyAssumptions(
 ): Promise<GenerateJSONResult<IdentifiedAssumption[]>> {
   const context = options.context.trim()
   if (context.length < 10) {
-    throw new Error('请先填写至少 10 个字的项目背景或想法描述。')
+    throw new DomainError('INVALID_INPUT', '请先填写至少 10 个字的项目背景或想法描述。', {
+      key: 'errors.assumptionAi.contextTooShort',
+    })
   }
 
   // Prompt Relay「模板三共享」：BYOK system=instruction、user=inputBlock，

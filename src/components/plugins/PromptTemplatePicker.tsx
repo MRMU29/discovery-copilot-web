@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { usePlugins } from '@/app/hooks/usePlugins'
 import { getLocale, useT } from '@/lib/i18n'
-import type { PluginLocale, PluginPromptTemplate, PromptTask } from '@/schemas/plugin'
+import type { PluginPromptTemplate, PromptTask } from '@/schemas/plugin'
 import { inputClass } from '@/components/ui/field'
 import { promptTemplateOptions, promptTemplateRef } from '@/components/plugins/prompt-template-options'
 
@@ -20,7 +20,7 @@ interface PromptTemplatePickerProps {
 export function PromptTemplatePicker({ task, idPrefix, value, onChange, disabled }: PromptTemplatePickerProps) {
   const t = useT()
   const snapshot = usePlugins()
-  const locale = getLocale() as PluginLocale
+  const locale = getLocale()
   const options = useMemo(() => promptTemplateOptions(snapshot, task, locale), [snapshot, task, locale])
   const selectedRef = value ? promptTemplateRef(value.pluginId, value.tplId) : ''
   const selected = options.find((option) => option.ref === selectedRef) ?? null

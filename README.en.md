@@ -6,7 +6,7 @@
 
 An account-free, local-first (IndexedDB), BYOK product discovery workspace that migrates across devices via `.dcopilot` files.
 
-[![Version](https://img.shields.io/badge/version-v0.3.0-2b4ea8?style=for-the-badge)](./package.json)
+[![Version](https://img.shields.io/badge/version-v0.3.1-2b4ea8?style=for-the-badge)](./package.json)
 [![License](https://img.shields.io/badge/license-MIT-227b70?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22%2B-43853d?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-12-227b70?style=for-the-badge&logo=pnpm&logoColor=white)](https://pnpm.io/)
@@ -27,7 +27,7 @@ Live: <https://discovery-copilot-web.pages.dev>
 
 | Getting started | Capabilities | Development & reference |
 | :--- | :--- | :--- |
-| [Quick start](#quick-start)<br />[Mobile](#mobile)<br />[Development](#development) | [Features](#features)<br />[Tech stack](#tech-stack)<br />[Security model](#security-model) | [Deployment](#deployment)<br />[Tests](#tests)<br />[Plugins](#plugins)<br />[Privacy & data retention](#privacy--data-retention)<br />[License & credits](#license--credits) |
+| [Quick start](#quick-start)<br />[Mobile](#mobile)<br />[Development](#development) | [Features](#features)<br />[Tech stack](#tech-stack)<br />[Security model](#security-model) | [Deployment](#deployment)<br />[Tests](#tests)<br />[Read-only CLI](#read-only-cli-dcopilot)<br />[Plugins](#plugins)<br />[Privacy & data retention](#privacy--data-retention)<br />[License & credits](#license--credits) |
 
 ## Quick start
 
@@ -49,10 +49,10 @@ To use AI, add a provider and enter your own API Key under Settings → AI Provi
 | Manage projects | Create / rename / archive (reversible, data kept) / delete (30-day recycle bin) / one-click sample project; the home page shows a cross-project discovery pulse (projects / active projects / open assumptions / running and stale experiments); a name/description search appears once you have more than three |
 | Command palette | ⌘/Ctrl+K to jump to a project, search assumptions across projects, create an assumption, export a full backup or toggle the theme; inside a project it jumps to any of the five sections and copies a plain-text project brief in one action; also in the desktop rail and mobile drawer, and `?` opens the shortcut sheet |
 | What to do next | The project overview ranks the five assumptions most worth testing from the priority score alongside recent decisions, and links straight to design / run / record result / record decision; the dashboard aggregates pending work across projects (one row per project, top five) and each project card shows its open count; `planned` / `running` experiments untouched for 14+ days are flagged |
-| Work through key assumptions | Eight risk categories, Impact × Risk × (1 − Confidence) prioritization, Recharts priority matrix (with an equivalent table view; overlapping dots merge with an ×N count, and the formula is shown on the chart); search by text, filter by status / type, bulk paste one per line, experiment outcomes shown on each assumption; refuted assumptions move to a Ruled out list instead of being deleted |
+| Work through key assumptions | Eight risk categories, Impact × Risk × (1 − Confidence) prioritization, Recharts priority matrix (with an equivalent table view; overlapping dots merge with an ×N count, and the formula is shown on the chart); search by text, filter by status / type, bulk paste one per line, experiment outcomes shown on each assumption; each assumption can carry **sources** (pasted excerpts plus an AI summary with verbatim quotes, the same channel as experiments); refuted assumptions move to a Ruled out list instead of being deleted |
 | Plan experiments | Generate from assumptions → review → save; four-column board (drag or keyboard to change status) plus outcome (supported / refuted / inconclusive), metric and actual value; evidence type and strength (exported with the project package), pre-commitment fields, a post-result fork to record the next step, and per-experiment **sources** — your own pasted text plus an AI summary where every point carries a verbatim quote (no online retrieval) |
 | Record decisions | Append-only decision log: what you chose, why, and which assumption or experiment it rests on; superseded decisions keep their original text; filter by status / risk category / time window, stored in the URL |
-| Draw an opportunity solution tree (OST) | Drag & drop + pinch zoom + keyboard equivalents + table view + viewport culling; the view auto-fits on node changes, Tidy layout reflows the tree by layer, and new nodes avoid overlapping; opportunities take importance / satisfaction and get an **opportunity score** (1–10), sortable in the table view |
+| Draw an opportunity solution tree (OST) | Drag & drop + pinch zoom + keyboard equivalents + table view + viewport culling; the view auto-fits on node changes, Tidy layout reflows the tree by layer, and new nodes avoid overlapping; opportunities take importance / satisfaction and get an **opportunity score** (1–10), sortable in the table view; opportunities can carry **sources**, which the project package and review copy cite |
 | Use AI assistance | Three modes: BYOK direct calls (OpenAI-compatible / Gemini), Prompt Relay (zero-setup copy & paste), and Hybrid; identify / experiment / report tasks; review-first workflow (preview / apply / reject / regenerate / cancel); output language follows the UI language, tone and detail have three levels each (identify / report Prompt 1.2.0, experiment Prompt 1.4.0 proposes the cheapest sufficient test first, names the evidence it will yield and pre-commits to both outcomes) |
 | Keep AI costs in check | Pre-request token & cost estimates, budget circuit breakers (per-request + monthly), 30-day chart and task mix, monthly budget progress, CSV export; models with unknown pricing are neither estimated nor gated |
 | Produce discovery reports | AI-generated or hand-written, AI vs. user-confirmed content distinguished; regeneration shows a line diff first (use new / keep old / merge by section); optional review watermark (source footer + rule on AI sections); optional **redaction** (emails / phone numbers / URLs; HTML / Markdown / JSON; the download filename is redacted too) and an **auto table of contents** (HTML / Markdown only); HTML (faithful, recommended) / Markdown (re-editable) / JSON (programmatic) / PNG (best-effort) export |
@@ -82,19 +82,21 @@ React 18 + TypeScript + Vite · Tailwind CSS 4 (single-source design tokens in `
 ```bash
 pnpm install
 pnpm dev              # dev server (add --host to test from a phone)
-pnpm build            # type check + production build
-pnpm test             # full Vitest suite (120 files / 807 tests)
-pnpm test:coverage    # coverage gate (schemas/db/ai/plugins >= 80%, services included, overall >= 70%)
+pnpm build            # type check + web output (dist/) + read-only CLI (dist-cli/dcopilot.mjs)
+pnpm build:cli        # build only the CLI companion
+pnpm size:check       # first-screen size gate: entry / modulepreload / CSS and CSS url() references from dist/index.html, gzip total <= 260 KB; icon / theme-init.js each <= 4 KB (run after build)
+pnpm test             # full Vitest suite (166 files / 1192 tests)
+pnpm test:coverage    # coverage gate (schemas/db/ai/plugins lines >= 80%, lib >= 93%, services >= 91%, app/hooks >= 70%, overall lines >= 70% and branches >= 83%)
 pnpm test:stress      # 20 MB import stress probe (excluded by default: slow, load-sensitive)
-pnpm test:e2e         # 11 Playwright smoke flows: project / assumption / ruled-out list / backup / rename+archive / decision / self-check / command palette / project package / review copy + plugin import & disable (local Edge)
+pnpm test:e2e         # 14 Playwright smoke flows: project / assumption / ruled-out list / backup / rename+archive / decision / self-check / command palette / project package / review copy / review feedback / portfolio review / source extraction + plugin import & disable (local Edge)
 pnpm lint && pnpm typecheck
-pnpm arch:check       # layered dependency gate (empty baseline, no new cross-layer violations)
+pnpm arch:check       # layered dependency gate (9-layer matrix, any violation fails, zero exemptions)
 pnpm plugin:check     # plugin contract / validation / runtime / registry / bundled plugin tests
 pnpm preview          # preview the production build locally
 pnpm probe:provider-cors   # provider direct-call CORS matrix (no key needed)
 ```
 
-- Token preview: `/dev/tokens`; PNG fidelity probe: `/dev/export-probe` (dev mode only)
+- PNG fidelity probe: `/dev/export-probe` (dev mode only)
 
 ## Deployment
 
@@ -102,7 +104,7 @@ The build output is fully static (`pnpm build` → `dist/`) and works on any sta
 
 1. Cloudflare dashboard → Workers & Pages → Create → Pages → connect `MRMU29/discovery-copilot-web`
 2. Build command `pnpm build`, output directory `dist`
-3. Recommended env vars: `NODE_VERSION=24`, `PNPM_VERSION=12.6` (the Cloudflare build image may ship older defaults)
+3. Recommended env vars: `NODE_VERSION=24`, `PNPM_VERSION=12.6` (the Cloudflare build image may ship older defaults); minimum requirements live in `package.json` `engines` (Node >= 22, pnpm >= 10), CI uses Node 22 pinned to pnpm 12.6.0, Cloudflare recommends Node 24 / pnpm 12.6
 4. `public/_redirects` (SPA deep-link fallback) and `public/_headers` (CSP and other security headers) take effect automatically with each build
 
 <details>
@@ -166,8 +168,6 @@ The script (`scripts/security-check.mjs`) fails on any of four checks:
 3. All text sources must not match real credential shapes (length-gated patterns for OpenAI/GitHub/AWS/Google/Anthropic keys, PEM private key headers, and assignment-style `apiKey` / `secret` / `token` keywords)
 4. The release repository must not include internal workspace docs (AGENTS/HANDOFF/acceptance records, etc.)
 
-A second gate runs before local release builds: `scripts/prepare-release.mjs` rebuilds the release tree and aborts if it contains any internal material, user data, or credential shapes.
-
 On the GitHub side: `.github/dependabot.yml` (weekly npm / GitHub Actions checks) is configured in this repo. **Secret Scanning, Push Protection and Dependabot alerts are repository settings that the public API cannot read (admin-only); verify them under GitHub → Settings → Code security** — this README makes no claim about their state. `.env.example` documents naming conventions only — the app needs no environment variables at runtime.
 
 ## Browser support baseline
@@ -194,17 +194,58 @@ On the GitHub side: `.github/dependabot.yml` (weekly npm / GitHub Actions checks
 
 ## Tests
 
-Unit + integration + component tests (Vitest; currently 120 files / 807 tests; fake-indexeddb covers IndexedDB transactions and migrations, `@testing-library/react` covers Dialog / FieldHint / command palette focus and state); dedicated tests for all six import scenarios (valid / invalid / corrupted / legacy / conflict / rollback). Coverage gate: `schemas`/`db`/`ai`/`plugins` lines >= 80%, with `services` counted (overall >= 70%, currently ~92%).
+Unit + integration + component tests (Vitest; currently 166 files / 1192 tests; fake-indexeddb covers IndexedDB transactions and migrations, `@testing-library/react` covers Dialog / FieldHint / command palette focus and state); dedicated tests for all six import scenarios (valid / invalid / corrupted / legacy / conflict / rollback); `tests/cli/` covers CLI argument parsing, the three commands and the exit-code contract, plus a smoke run that builds the real bundle inside the test and spawns `dcopilot` as a child process. Coverage gate: `schemas`/`db`/`ai`/`plugins` lines >= 80%, `lib` lines >= 93%, `services` lines >= 91%, `app/hooks` lines >= 70%, overall lines >= 70% and global branches >= 83%; the measured surface is the seven layers `src/schemas`, `src/lib`, `src/db`, `src/ai`, `src/services`, `src/plugins`, `src/app/hooks` and deliberately **excludes** UI layers (`components` / `pages`). Current measurement: 92.43% lines across the seven layers (statements 91.06% / branches 85.91% / functions 89.17%), with `lib` lines 94.71%, `services` lines 91.8% and `app/hooks` lines 71.22%. CI runs `pnpm test:coverage`, so a threshold breach fails the build.
 
 Three layers:
 
 | Layer | Command | Notes |
 | --- | --- | --- |
-| Static | `pnpm lint` / `pnpm typecheck` / `pnpm arch:check` | ESLint (incl. react-hooks) + `tsc --noEmit` + layered dependency gate (`scripts/arch-check.mjs`, empty baseline, zero exemptions) |
+| Static | `pnpm lint` / `pnpm ui:check` / `pnpm typecheck` / `pnpm arch:check` | ESLint (incl. react-hooks; type-aware recommended rules apply to `src/services/**` and `src/app/hooks/**`) + design-system gate (`scripts/ui-check.mjs`: token colours / type scale / z-index layers / reduced motion) + `tsc --noEmit` + layered dependency gate (`scripts/arch-check.mjs`, 9-layer matrix + hard rules, any violation fails, zero exemptions) |
 | Regression | `pnpm test` / `pnpm test:coverage` / `pnpm plugin:check` | The 20 MB import stress probe is excluded from the default run (slow and load-sensitive); use `pnpm test:stress`. Plugin tests can also run alone via `pnpm plugin:check` |
-| End-to-end | `pnpm test:e2e` | Playwright + local Edge, eleven smoke flows: create project / record assumption / ruled-out list / export `.dcopilot` / rename & archive / record decision / data self-check / command palette / project package / review copy + plugin import & disable |
+| End-to-end | `pnpm test:e2e` | Playwright + local Edge, fourteen smoke flows: create project / record assumption / ruled-out list / export `.dcopilot` / rename & archive / record decision / data self-check / command palette / project package / review copy / review feedback / portfolio review / source extraction + plugin import & disable |
 
-CI (`.github/workflows/ci.yml`) runs lint, `arch:check`, typecheck, test, `plugin:check`, build and `security:check` on push / PR (`permissions: contents: read`); the E2E suite needs a browser and runs locally.
+First-screen size gate: `pnpm size:check` (`scripts/size-check.mjs`, zero dependencies) reads the entry script, every `modulepreload`, the stylesheet and local `url(...)` references inside stylesheets / inline `<style>` blocks (including `@font-face` fonts) from `dist/index.html`, sums their `zlib.gzipSync` lengths (1 KB = 1024 bytes) and enforces a **260 KB budget (266240 bytes)**; it currently measures 257.5 KB across 22 assets and exits 1 when over budget (and tells you to run `pnpm build` when `dist/index.html` is missing). `<link rel="icon">` and classic first-paint scripts like `public/theme-init.js` each get a separate **4 KB** budget (currently `theme-init.js` 0.7 KB, `brand-icon.svg` 0.3 KB; the same file is never counted twice in the main table). Dependencies used only by lazy routes or click-triggered imports (`html-to-image`, `@dnd-kit/*`) must not enter first-screen chunks.
+
+CI (`.github/workflows/ci.yml`) runs lint, `ui:check`, `arch:check`, typecheck, `test:coverage` (with the coverage thresholds), `plugin:check`, build, `size:check` and `security:check` on push / PR (`permissions: contents: read`); a workflow-level `concurrency` group keeps only the latest run per branch / PR (`cancel-in-progress: true`); the `e2e` job depends on `verify` and runs `pnpm test:e2e` on `windows-latest`, whose hosted runner ships Microsoft Edge (the Playwright `webServer` builds and previews the app itself), uploading `playwright-report/` and `test-results/` artifacts on failure. CI uses Node 22 with pnpm pinned to 12.6.0.
+
+## Read-only CLI: dcopilot
+
+The repo ships a read-only command-line companion, `dcopilot`, so `.dcopilot` backups can be consumed by scripts and CI: **it never writes to the file, never reads API keys, never uses the network and never runs in the background** — and there are no write commands such as `init` / `new` / `apply`. It shares the web app's zod schemas, migration chain and health computation (`src/services/backup/**`, `src/lib/ost-chain.ts`, `src/lib/discovery-health.ts`); validation exists once (`src/services/backup/import/validate.ts`), so the app and the CLI cannot disagree about what a valid file is.
+
+```bash
+pnpm install
+pnpm build:cli                  # bundles a single-file CLI -> dist-cli/dcopilot.mjs (pnpm build does this too)
+node dist-cli/dcopilot.mjs --help
+# shortcut: pnpm cli inspect backup.dcopilot
+# want the bare `dcopilot` command? pnpm link --global inside the repo (bin points at dist-cli/dcopilot.mjs)
+```
+
+| Command | What it does |
+| --- | --- |
+| `dcopilot inspect <file.dcopilot> [--json]` | Projects (with per-table row counts) / assumptions / experiments / decisions / health digest; readable text without `--json` |
+| `dcopilot health <file.dcopilot> [--fail-under <metric>=<threshold> ...] [--project <id|name>] [--json]` | Discovery-health ratios; exits 1 when any `--fail-under` threshold is missed, ready for CI; `--project` scores that project only and applies the thresholds to it |
+| `dcopilot diff <a.dcopilot> <b.dcopilot> [--json]` | Changes from a to b: decisions added / superseded, experiment conclusions and status, assumption and project status |
+| `dcopilot --help` / `dcopilot --version` | Usage and version (version read from `package.json`) |
+
+**Health metrics** (ratios in [0, 1]; an empty denominator is `n/a`; a threshold of 0 treats it as "no requirement" (pass), any positive threshold still fails; definitions are printed by `--help` and come from the same computation as the app's health summary):
+
+- `assumptionsWithEvidence` — non-archived assumptions supported by at least one experiment that has a recorded outcome
+- `experimentsWithThreshold` — experiments whose success criteria state a number
+- `contestedOpportunities` — opportunities with two or more solutions competing under them
+- `decisionsWithEvidence` — decisions linked to at least one experiment that has a recorded outcome
+
+**`health --project <id|name>`**: computes the four health ratios for a single project and applies `--fail-under` to that project's metrics; both the text and the `--json` output contain only that project (the text gains a `Project: <id>  <name>` line, the JSON gains `project: { id, name }` and `projects` holds only that project). Matching tries the project **id** first, then an exact project **name**; no match or several projects sharing the name is a usage error (exit 2). Without `--project` the behaviour is unchanged (whole-file aggregate).
+
+```bash
+dcopilot health backup.dcopilot --project p1 --fail-under assumptionsWithEvidence=0.5
+dcopilot health backup.dcopilot --project "Checkout flow" --json
+```
+
+**Exit codes**: `0` success; `1` health threshold missed; `2` usage error (unknown command or option, wrong number of files, malformed `--fail-under`, `--project` matching no project or several same-named projects); `3` file missing or unreadable, invalid JSON, not a `.dcopilot` file, failed validation (schema / duplicate ids / broken references), or a `formatVersion` newer than this build supports (refused loudly, never downgraded).
+
+- `formatVersion` 1 and 2 are accepted: older files run through the same in-memory migration chain as the app before validation, and the file on disk is left untouched.
+- Size cap matches the app (20 MB); anything larger is a validation failure (exit 3).
+- CLI source lives in `cli/` (argument parsing and presentation only); `vite.cli.config.ts` reuses the existing Vite install, so no dependency was added, and the output is one self-contained `.mjs` with zod inlined.
 
 ## Plugins
 
@@ -212,9 +253,9 @@ Settings → Plugins (`/settings/plugins`) manages plugins: import, enable/disab
 
 - **What a `.dcplugin` is**: a declarative UTF-8 JSON plugin package (≤ 256 KB, manifest contract `dc-plugin/1`, `apiVersion: 1`). Declarative v1 plugins contribute five kinds of **pure data**: AI prompt templates, command-palette commands, report skeleton templates, read-only widgets and UI strings (with 8-language string references). No code execution, no network requests and no reading or writing project data; the host renders and executes them only through allow-lists (commands are limited to in-app navigation / three built-in actions / copying text; widgets are limited to 9 read-only aggregate queries and 9 presentational components).
 - **Built-in plugins (Tier A, 5, enabled by default)**: shipped with the app; toggle and configure only (cannot be uninstalled or exported). `export-watermark` (export footer / watermark text), `evidence-coverage-widget` (evidence coverage widget), `writing-style-rules` (prepends terminology and style rules to AI instructions; no effect when unconfigured), `report-template-pack` (three report skeletons: decision review / experiment retro / one-pager), `evidence-first-prompts` (five prompt templates: red-team review / behavioural signal / cheapest sufficient evidence / evidence ledger / verbatim-quote summary). The Tier A runtime provides `ai:before-run` and `report:before-export` event hooks, automatic effect disposal, config-change replay and private key-value storage (≤ 8 KB per value, ≤ 256 KB per plugin).
-- **Sample package**: `examples/plugins/ux-research-pack.dcplugin` (copy at `public/plugins/samples/ux-research-pack.dcplugin`; downloadable from the empty state on the Plugins page). Exports are canonical JSON without enable state, config or plugin KV; re-importing yields the same `integrity`.
+- **Sample package**: `public/plugins/samples/ux-research-pack.dcplugin` (downloadable from the empty state on the Plugins page). Exports are canonical JSON without enable state, config or plugin KV; re-importing yields the same `integrity`.
 - **Data boundary**: plugin install records, enable state / config and private KV are device-local state (three new IndexedDB tables `plugins` / `plugin_prefs` / `plugin_data`, database v6) and are **never exported or imported with `.dcopilot`**. "Clear project data" clears plugin KV only (installations and toggles stay); "Reset app" clears everything. Plugins change neither the CSP, older database versions nor the `.dcopilot` format.
-- **Out of scope for v1**: no Tier C (untrusted arbitrary JS execution), no auto-update, no telemetry. Code-capable extensions ship only as bundled Tier A plugins (`src/plugins/bundled/`). The static catalog (`public/plugins/catalog.json` + `pnpm plugin:catalog`) is a reserved facility that stays off by default with no UI entry point.
+- **Out of scope for v1**: no Tier C (untrusted arbitrary JS execution), no auto-update, no telemetry. Code-capable extensions ship only as bundled Tier A plugins (`src/plugins/bundled/`).
 - **Note**: built-in plugin report skeletons and prompt templates currently ship Simplified Chinese and English strings only; other UI languages fall back along the fallback chain (5 plugins are enabled by default and can be disabled on the Plugins page).
 
 ## License & credits

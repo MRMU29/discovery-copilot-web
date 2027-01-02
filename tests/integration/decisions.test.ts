@@ -125,6 +125,19 @@ describe('listDecisionsByProject', () => {
     const rows = await listDecisionsByProject(projectId)
     expect(rows.map((r) => r.id)).toEqual(['d-new', 'd-old', 'd-sup'])
   })
+
+  it('行损坏（缺必填字段）时抛 CORRUPT_ROW，文案带实体名与行 id', async () => {
+    const { projectId } = await seed()
+    // 绕过 service 直接写一条坏行，模拟历史脏数据 / 手工改库。
+    await db.decisions.put({ id: 'd-corrupt', projectId, statement: '' } as never)
+
+    await expect(listDecisionsByProject(projectId)).rejects.toMatchObject({
+      code: 'CORRUPT_ROW',
+      key: 'errors.rowCodec.corruptRow.decision',
+      params: { id: 'd-corrupt' },
+      message: '决策数据损坏且无法规范化: d-corrupt',
+    })
+  })
 })
 
 describe('级联', () => {

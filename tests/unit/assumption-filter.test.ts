@@ -20,6 +20,7 @@ function row(partial: Partial<Assumption> & { id: string; statement: string }): 
     confidence: partial.confidence ?? null,
     priorityScore: partial.priorityScore ?? 9,
     status: partial.status ?? 'open',
+    sources: partial.sources ?? [],
     createdAt: '2026-12-01T00:00:00.000Z',
     updatedAt: '2026-12-01T00:00:00.000Z',
   }

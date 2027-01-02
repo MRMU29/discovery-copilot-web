@@ -140,7 +140,7 @@ export function OstCanvas({
     if (!el) return
     const onTouchStart = (event: TouchEvent) => {
       if (event.touches.length === 2) {
-        const [a, b] = [event.touches[0]!, event.touches[1]!]
+        const [a, b] = [event.touches[0], event.touches[1]]
         pinchRef.current = {
           startDist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
           startZoom: zoom,
@@ -151,7 +151,7 @@ export function OstCanvas({
       const pinch = pinchRef.current
       if (event.touches.length === 2 && pinch) {
         event.preventDefault()
-        const [a, b] = [event.touches[0]!, event.touches[1]!]
+        const [a, b] = [event.touches[0], event.touches[1]]
         const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
         userAdjusted.current = true
         setZoom(clampZoom(pinch.startZoom * (dist / pinch.startDist)))
@@ -280,7 +280,7 @@ export function OstCanvas({
       </DndContext>
 
       <div
-        className="absolute bottom-3 right-3 flex items-center gap-1 rounded-btn border border-hairline bg-surface-1/95 p-1 shadow-card backdrop-blur"
+        className="dc-glass-surface absolute bottom-3 right-3 flex items-center gap-1 rounded-btn border border-hairline p-1 shadow-card"
         role="group"
         aria-label={t('ost.zoomAria')}
       >

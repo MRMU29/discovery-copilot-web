@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
@@ -30,9 +31,9 @@ export default function About() {
     setError(null)
     try {
       await resetOnboarding()
-      navigate('/')
+      void navigate('/')
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setResetting(false)
     }
@@ -44,7 +45,7 @@ export default function About() {
     try {
       setDiagPending(await buildDiagnosticReport())
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setDiagBusy(false)
     }
@@ -66,7 +67,7 @@ export default function About() {
       // 让浏览器归还存储配额、以全新状态重新挂载应用。
       window.location.reload()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
       setWiping(false)
     }
   }

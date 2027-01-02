@@ -8,9 +8,9 @@ import { resolveWidgetsForSlot } from '@/components/plugins/widget-options'
 import type { PromptTask } from '@/schemas/plugin'
 import type { Report } from '@/schemas/entities'
 import {
+  ensurePluginsReady,
   getPluginConfig,
-  getPluginSnapshot,
-  reloadPlugins,
+  getPluginRegistry,
   runPluginHook,
   setPluginConfig,
   setPluginEnabled,
@@ -73,8 +73,8 @@ beforeEach(async () => {
 
 describe('内置 Tier A 试点（P5）', () => {
   it('插件快照列出 5 个内置插件（builtin、不可导出/卸载）且贡献计数正确', async () => {
-    await reloadPlugins()
-    const plugins = getPluginSnapshot().plugins
+    await ensurePluginsReady()
+    const plugins = getPluginRegistry().getSnapshot().plugins
     expect(plugins.map((p) => p.id)).toEqual([
       'export-watermark',
       'evidence-coverage-widget',
@@ -118,8 +118,8 @@ describe('内置 Tier A 试点（P5）', () => {
     const disabled = await exportWithPlugins('md')
     expect(markdownBody(disabled.content)).toBe('# 标题\n正文\n')
     expect(disabled.content).toBe(empty.content)
-    await reloadPlugins()
-    expect(getPluginSnapshot().plugins.find((p) => p.id === 'export-watermark')?.status).toBe('disabled')
+    await ensurePluginsReady()
+    expect(getPluginRegistry().getSnapshot().plugins.find((p) => p.id === 'export-watermark')?.status).toBe('disabled')
 
     await setPluginEnabled('export-watermark', true)
     const enabled = await exportWithPlugins('md')
@@ -127,23 +127,23 @@ describe('内置 Tier A 试点（P5）', () => {
   })
 
   it('每次 hydrae 重复启停不累积监听：一次调用只追加一次页脚', async () => {
-    await reloadPlugins()
-    await reloadPlugins()
+    await ensurePluginsReady()
+    await ensurePluginsReady()
     const out = await exportWithPlugins('md')
     expect(out.content.match(/本地优先/g)).toHaveLength(1)
   })
 
   it('evidence-coverage-widget：project.overview 槽位对 UI 可见，停用后消失', async () => {
-    await reloadPlugins()
-    const widgets = resolveWidgetsForSlot(getPluginSnapshot(), 'project.overview', 'zh-Hans')
+    await ensurePluginsReady()
+    const widgets = resolveWidgetsForSlot(getPluginRegistry().getSnapshot(), 'project.overview', 'zh-Hans')
     expect(widgets.map((w) => w.ref)).toEqual(['plugin:evidence-coverage-widget:evidence-coverage'])
     expect(widgets[0]?.title).toBe('证据覆盖率')
     await setPluginEnabled('evidence-coverage-widget', false)
-    expect(resolveWidgetsForSlot(getPluginSnapshot(), 'project.overview', 'zh-Hans')).toEqual([])
+    expect(resolveWidgetsForSlot(getPluginRegistry().getSnapshot(), 'project.overview', 'zh-Hans')).toEqual([])
   })
 
   it('writing-style-rules：默认启用但空配置零影响；规则前置且不改 task/options；清空/停用恢复原样', async () => {
-    await reloadPlugins()
+    await ensurePluginsReady()
     const base = {
       task: 'identify-assumptions' as const,
       instruction: '原始指令 X',
@@ -181,8 +181,8 @@ describe('内置 Tier A 试点（P5）', () => {
   })
 
   it('report-template-pack：3 个模板、zh-Hans/en 标题与小节、骨架 4–5 个 ##、停用后消失', async () => {
-    await reloadPlugins()
-    const zhTemplates = reportTemplateOptions(getPluginSnapshot(), 'zh-Hans').filter((tpl) =>
+    await ensurePluginsReady()
+    const zhTemplates = reportTemplateOptions(getPluginRegistry().getSnapshot(), 'zh-Hans').filter((tpl) =>
       tpl.ref.startsWith('plugin:report-template-pack:'),
     )
     expect(zhTemplates.map((tpl) => tpl.ref)).toEqual([
@@ -222,7 +222,7 @@ describe('内置 Tier A 试点（P5）', () => {
       }
     }
 
-    const en = reportTemplateOptions(getPluginSnapshot(), 'en').filter((tpl) =>
+    const en = reportTemplateOptions(getPluginRegistry().getSnapshot(), 'en').filter((tpl) =>
       tpl.ref.startsWith('plugin:report-template-pack:'),
     )
     expect(en.map((tpl) => tpl.title)).toEqual(['Decision review', 'Experiment retro', 'One-page brief'])
@@ -239,23 +239,23 @@ describe('内置 Tier A 试点（P5）', () => {
     })
 
     await setPluginEnabled('report-template-pack', false)
-    const disabledTemplates = reportTemplateOptions(getPluginSnapshot(), 'zh-Hans').filter((tpl) =>
+    const disabledTemplates = reportTemplateOptions(getPluginRegistry().getSnapshot(), 'zh-Hans').filter((tpl) =>
       tpl.ref.includes('report-template-pack'),
     )
     expect(disabledTemplates).toEqual([])
 
     await setPluginEnabled('report-template-pack', true)
     expect(
-      reportTemplateOptions(getPluginSnapshot(), 'zh-Hans').filter((tpl) =>
+      reportTemplateOptions(getPluginRegistry().getSnapshot(), 'zh-Hans').filter((tpl) =>
         tpl.ref.includes('report-template-pack'),
       ),
     ).toHaveLength(3)
   })
 
   it('evidence-first-prompts：5 个模板映射 4 个任务，zh-Hans/en 标题可切换，停用后全部消失', async () => {
-    await reloadPlugins()
+    await ensurePluginsReady()
     const byTask = (task: PromptTask, locale: 'zh-Hans' | 'en' = 'zh-Hans') =>
-      promptTemplateOptions(getPluginSnapshot(), task, locale).filter(
+      promptTemplateOptions(getPluginRegistry().getSnapshot(), task, locale).filter(
         (prompt) => prompt.pluginId === 'evidence-first-prompts',
       )
 

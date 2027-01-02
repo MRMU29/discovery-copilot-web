@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { translate } from '@/lib/i18n'
 import { AIError } from '../errors'
 import { getPrompt } from '../prompts'
 import type {
@@ -29,7 +30,7 @@ export interface AdapterDeps {
 function requireKey(deps: AdapterDeps): string {
   const key = deps.getApiKey()
   if (!key) {
-    throw new AIError('NOT_CONFIGURED', '该 Provider 尚未在会话中提供 API Key（设置 → AI Provider）。')
+    throw new AIError('NOT_CONFIGURED', translate('errors.ai.missingApiKey'))
   }
   return key
 }
@@ -82,7 +83,7 @@ export class OpenAICompatibleProvider implements AIProvider {
       fetchImpl: this.deps.fetchImpl,
     })
     const text = data.choices?.[0]?.message?.content
-    if (typeof text !== 'string') throw new AIError('PARSE', '响应缺少 choices[0].message.content')
+    if (typeof text !== 'string') throw new AIError('PARSE', translate('errors.ai.badResponseChoices'))
     return {
       text,
       usage: {
@@ -114,7 +115,7 @@ export class OpenAICompatibleProvider implements AIProvider {
           fetchImpl: this.deps.fetchImpl,
         })
         const raw = data.choices?.[0]?.message?.content
-        if (typeof raw !== 'string') throw new AIError('PARSE', '响应缺少 choices[0].message.content')
+        if (typeof raw !== 'string') throw new AIError('PARSE', translate('errors.ai.badResponseChoices'))
         return {
           raw,
           usage: {

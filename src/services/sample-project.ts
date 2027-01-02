@@ -12,6 +12,7 @@ import {
   sampleContentFor,
   type SampleContent,
   type SampleOstTitles,
+  type SampleSource,
 } from './sample-content'
 import type { Project } from '@/schemas/entities'
 
@@ -28,8 +29,14 @@ import type { Project } from '@/schemas/entities'
 
 export { SAMPLE_PROJECT_NAMES }
 
-/** 兼容旧引用：默认（中文）名称。判断「是否已加载」请用 SAMPLE_PROJECT_NAMES。 */
-export const SAMPLE_PROJECT_NAME = SAMPLE_PROJECT_NAMES[0]
+/** 示例素材走与正式写路径相同的 buildSource，再补上预置的摘要与逐字引用。 */
+function seedSource(source: SampleSource) {
+  return {
+    ...buildSource(source),
+    summary: source.summary ?? null,
+    keyPoints: source.keyPoints ?? [],
+  }
+}
 
 export interface SampleProjectRefs {
   project: Project
@@ -49,7 +56,14 @@ export async function loadSampleProject(): Promise<SampleProjectRefs> {
   for (const a of content.assumptions) {
     const row = await createAssumption(
       project.id,
-      { statement: a.statement, type: a.type, impact: a.impact, risk: a.risk, confidence: a.confidence },
+      {
+        statement: a.statement,
+        type: a.type,
+        impact: a.impact,
+        risk: a.risk,
+        confidence: a.confidence,
+        ...(a.sources ? { sources: a.sources.map(seedSource) } : {}),
+      },
       { changedBy: 'user' satisfies ScoreChangeActor },
     )
     assumptionIds[a.key] = row.id
@@ -75,15 +89,7 @@ export async function loadSampleProject(): Promise<SampleProjectRefs> {
       ...(e.evidenceStrength ? { evidenceStrength: e.evidenceStrength } : {}),
       ...(e.ifSupported ? { ifSupported: e.ifSupported } : {}),
       ...(e.ifRefuted ? { ifRefuted: e.ifRefuted } : {}),
-      ...(e.sources
-        ? {
-            sources: e.sources.map((source) => ({
-              ...buildSource(source),
-              summary: source.summary ?? null,
-              keyPoints: source.keyPoints ?? [],
-            })),
-          }
-        : {}),
+      ...(e.sources ? { sources: e.sources.map(seedSource) } : {}),
     })
     experimentIds[e.key] = row.id
   }
@@ -138,6 +144,7 @@ async function createOstChain(
     title: ost.oppDemand,
     position: { x: 700, y: 240 },
     linkedAssumptionId: assumptionIds['value-convenience'],
+    sources: ost.oppDemandSources.map(seedSource),
   })
   const oppPrice = await createOstNode(projectId, {
     type: 'opportunity',

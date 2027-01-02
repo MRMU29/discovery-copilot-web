@@ -12,7 +12,7 @@ import type { PluginStorePort } from '@/plugins/ports'
 import { BUNDLED_PLUGINS } from '@/plugins/bundled'
 import { PluginRegistry } from '@/plugins/registry'
 import { definePlugin } from '@/plugins/runtime'
-import { getPluginSnapshot, reloadPlugins, setPluginEnabled } from '@/services/plugins'
+import { ensurePluginsReady, getPluginRegistry, setPluginEnabled } from '@/services/plugins'
 
 const emptyPorts: PluginStorePort = {
   install: {
@@ -45,8 +45,8 @@ beforeEach(async () => {
 
 describe('插件贡献解析走快照（生产 seam）', () => {
   it('真实内置插件 evidence-coverage-widget 在项目总览槽位对 UI 可见', async () => {
-    await reloadPlugins()
-    const widgets = resolveWidgetsForSlot(getPluginSnapshot(), 'project.overview', 'zh-Hans')
+    await ensurePluginsReady()
+    const widgets = resolveWidgetsForSlot(getPluginRegistry().getSnapshot(), 'project.overview', 'zh-Hans')
     expect(widgets.map((widget) => widget.ref)).toEqual([
       'plugin:evidence-coverage-widget:evidence-coverage',
     ])
@@ -55,12 +55,12 @@ describe('插件贡献解析走快照（生产 seam）', () => {
       pluginName: '证据覆盖率小组件',
       contribution: { id: 'evidence-coverage', slot: 'project.overview' },
     })
-    expect(resolveWidgetsForSlot(getPluginSnapshot(), 'dashboard', 'zh-Hans')).toEqual([])
+    expect(resolveWidgetsForSlot(getPluginRegistry().getSnapshot(), 'dashboard', 'zh-Hans')).toEqual([])
   })
 
   it('快照保留原始 $key，UI 按 locale 解析并支持 ref 往返', async () => {
-    await reloadPlugins()
-    const snapshot = getPluginSnapshot()
+    await ensurePluginsReady()
+    const snapshot = getPluginRegistry().getSnapshot()
     const promptsPlugin = snapshot.plugins.find((plugin) => plugin.id === 'evidence-first-prompts')
     expect(promptsPlugin?.contributions.prompts[0]?.title).toBe('$redTeam.title')
 
@@ -102,16 +102,16 @@ describe('插件贡献解析走快照（生产 seam）', () => {
   })
 
   it('禁用后 UI 解析立即隐藏，重新启用恢复', async () => {
-    await reloadPlugins()
+    await ensurePluginsReady()
     await setPluginEnabled('evidence-coverage-widget', false)
     expect(
-      getPluginSnapshot().plugins.find((plugin) => plugin.id === 'evidence-coverage-widget')?.status,
+      getPluginRegistry().getSnapshot().plugins.find((plugin) => plugin.id === 'evidence-coverage-widget')?.status,
     ).toBe('disabled')
-    expect(resolveWidgetsForSlot(getPluginSnapshot(), 'project.overview', 'zh-Hans')).toEqual([])
+    expect(resolveWidgetsForSlot(getPluginRegistry().getSnapshot(), 'project.overview', 'zh-Hans')).toEqual([])
 
     await setPluginEnabled('evidence-coverage-widget', true)
     expect(
-      resolveWidgetsForSlot(getPluginSnapshot(), 'project.overview', 'zh-Hans').map((widget) => widget.ref),
+      resolveWidgetsForSlot(getPluginRegistry().getSnapshot(), 'project.overview', 'zh-Hans').map((widget) => widget.ref),
     ).toEqual(['plugin:evidence-coverage-widget:evidence-coverage'])
   })
 

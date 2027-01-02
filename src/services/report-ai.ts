@@ -5,13 +5,17 @@ import { resolvePricing } from '@/ai/pricing'
 import { estimateCostUsd, estimateMessagesTokens } from '@/ai/tokens'
 import { runAiWithLedger, type AiRunEstimate } from '@/services/ai-gateway'
 import type { AIProvider, GenerateJSONResult } from '@/ai/types'
-import { assumptionsRepo, decisionsRepo, experimentsRepo, ostRepo, projectsRepo } from '@/db/repositories'
+import { projectsRepo } from '@/db/repositories'
 import { getBaseDictionary } from '@/lib/i18n'
 import { deriveSections } from '@/lib/report-review'
 import { nowIso } from '@/lib/clock'
 import { DomainError } from '@/lib/errors'
 import type { OstNode } from '@/schemas/entities'
 import type { PluginPromptTemplate } from '@/schemas/plugin'
+import { listAssumptionsByProject } from './assumptions'
+import { listDecisionsByProject } from './decisions'
+import { listExperimentsByProject } from './experiments'
+import { listOstNodesByProject } from './ost'
 import { createReport, getReport, updateReport } from './reports'
 import type { Report } from '@/schemas/entities'
 
@@ -71,13 +75,18 @@ const OST_TYPE_LABELS = {
 export async function buildReportContext(projectId: string): Promise<string> {
   const project = await projectsRepo.get(projectId)
   if (!project || project.deletedAt) {
-    throw new DomainError('NOT_FOUND', `项目不存在或已在回收站: ${projectId}`)
+    throw new DomainError('NOT_FOUND', `项目不存在或已在回收站: ${projectId}`, {
+      key: 'errors.project.notFoundOrTrashed',
+      params: { id: projectId },
+    })
   }
+  // Normalized reads (readRow + zod defaults): legacy rows lack priorityScore /
+  // confidence / status, and `a.priorityScore.toFixed(2)` below would throw.
   const [assumptions, experiments, decisions, nodes] = await Promise.all([
-    assumptionsRepo.byProject(projectId),
-    experimentsRepo.byProject(projectId),
-    decisionsRepo.byProject(projectId),
-    ostRepo.byProject(projectId),
+    listAssumptionsByProject(projectId),
+    listExperimentsByProject(projectId),
+    listDecisionsByProject(projectId),
+    listOstNodesByProject(projectId),
   ])
 
   const blocks: string[] = []
@@ -204,7 +213,9 @@ export async function generateReport(
 ): Promise<GenerateJSONResult<ReportDraft>> {
   const context = options.context.trim()
   if (context.length < CONTEXT_MIN_CHARS) {
-    throw new Error('项目数据还太少：先录入假设或实验，再生成报告。')
+    throw new DomainError('INVALID_INPUT', '项目数据还太少：先录入假设或实验，再生成报告。', {
+      key: 'errors.report.tooLittleData',
+    })
   }
 
   const bundle = buildReportPrompt(
@@ -257,7 +268,9 @@ export async function applyReportDraft(
   }
   const existing = await getReport(existingReportId)
   if (existing.projectId !== projectId) {
-    throw new DomainError('INTEGRITY', '目标报告不属于当前项目')
+    throw new DomainError('INTEGRITY', '目标报告不属于当前项目', {
+      key: 'errors.report.crossProjectTarget',
+    })
   }
   return updateReport(existingReportId, {
     title: draft.title,

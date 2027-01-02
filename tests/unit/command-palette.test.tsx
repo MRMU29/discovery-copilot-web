@@ -21,8 +21,10 @@ vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: (query: () => unknown) => query(),
 }))
 vi.mock('@/services/backup', () => ({
+  assertDcopilotExportFits: vi.fn(),
   buildDcopilotFile: vi.fn(),
   dcopilotFileName: () => 'backup.dcopilot',
+  serializeDcopilotFile: (file: unknown) => JSON.stringify(file, null, 2),
 }))
 const state = vi.hoisted(() => ({
   briefStats: {
@@ -39,6 +41,7 @@ vi.mock('@/services/settings', () => ({ updateSettings: vi.fn() }))
 vi.mock('@/lib/download', () => ({ downloadFile: vi.fn() }))
 
 const { CommandPalette } = await import('@/components/command/CommandPalette')
+const backup = await import('@/services/backup')
 
 afterEach(cleanup)
 
@@ -173,6 +176,16 @@ describe('CommandPalette', () => {
     expect(text).toContain('p1')
     expect(text).toMatch(/\d{4}-\d{2}-\d{2}/)
     expect(typeof today).toBe('string')
+  })
+
+  it('导出备份超过上限时留在面板里显示原因，不静默关闭', async () => {
+    vi.mocked(backup.assertDcopilotExportFits).mockImplementationOnce(() => {
+      throw new Error('导出内容超过 20 MB 导入上限，请删减参考资料原文/摘录后再导出。')
+    })
+    const onClose = renderPalette()
+    await userEvent.click(screen.getByRole('option', { name: /导出全部数据备份/ }).querySelector('button')!)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(await screen.findByRole('alert')).toHaveTextContent('导出内容超过 20 MB')
   })
 
   it('brief stats 未加载时不出现复制项目简报条目', () => {

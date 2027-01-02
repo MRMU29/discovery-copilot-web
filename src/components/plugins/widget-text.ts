@@ -43,7 +43,7 @@ export function interpolateWidgetRow(text: string, row: unknown): string {
 export function resolveWidgetRows(expr: string, data: Record<string, unknown>): unknown[] {
   const match = /^\{\{([a-zA-Z][a-zA-Z0-9_.]*)\}\}$/.exec(expr.trim())
   if (!match) return []
-  const value = resolveWidgetPath(data, match[1]!)
+  const value = resolveWidgetPath(data, match[1])
   return Array.isArray(value) ? value : []
 }
 
@@ -59,6 +59,6 @@ export function widgetRowFallbackText(row: unknown): string {
 
 export function resolveWidgetNumeric(expr: string, data: Record<string, unknown>): number | null {
   const match = /^\{\{([a-zA-Z][a-zA-Z0-9_.]*)\}\}$/.exec(expr.trim())
-  const raw = match ? resolveWidgetPath(data, match[1]!) : Number(expr)
+  const raw = match ? resolveWidgetPath(data, match[1]) : Number(expr)
   return typeof raw === 'number' && Number.isFinite(raw) ? raw : null
 }

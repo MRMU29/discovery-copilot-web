@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAllAssumptions, useActiveProjects } from '@/app/hooks/useProjects'
@@ -10,7 +11,7 @@ import { buildProjectBrief } from '@/lib/project-brief'
 import { downloadFile } from '@/lib/download'
 import { nowIso, todayLocalIso } from '@/lib/clock'
 import { useT } from '@/lib/i18n'
-import { buildDcopilotFile, dcopilotFileName } from '@/services/backup'
+import { assertDcopilotExportFits, buildDcopilotFile, dcopilotFileName, serializeDcopilotFile } from '@/services/backup'
 import { updateSettings } from '@/services/settings'
 import { inputBare } from '@/components/ui/field'
 
@@ -43,6 +44,8 @@ export function CommandPalette({
   const listRef = useRef<HTMLUListElement>(null)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
+  /** 动作失败（例如导出超过 20 MB 上限）时留在面板里显示原因，不静默关掉。 */
+  const [error, setError] = useState<string | null>(null)
   /**
    * 选中背景是一块会滑动的方块，而不是每行自己变色：
    * 位置与高度在这里量（只认像素），滑动交给 CSS 的 transform/height 过渡。
@@ -62,11 +65,12 @@ export function CommandPalette({
     async (name: CommandBuiltin): Promise<void> => {
       switch (name) {
         case 'new-assumption':
-          if (projectId) navigate(`${projectPath(projectId, 'assumptions')}?new=assumption`)
+          if (projectId) void navigate(`${projectPath(projectId, 'assumptions')}?new=assumption`)
           return
         case 'export-backup': {
           const file = await buildDcopilotFile('all')
-          downloadFile(dcopilotFileName(t('dashboard.title')), JSON.stringify(file, null, 2), 'application/json')
+          assertDcopilotExportFits(file)
+          downloadFile(dcopilotFileName(t('dashboard.title')), serializeDcopilotFile(file), 'application/json')
           await updateSettings({ lastBackupAt: nowIso() }).catch(() => undefined)
           return
         }
@@ -89,7 +93,9 @@ export function CommandPalette({
     projectName: currentProject?.name,
     projectDescription: currentProject?.description,
     today: nowIso().slice(0, 10),
-    navigate,
+    navigate: (to) => {
+      void navigate(to)
+    },
     runBuiltin: runBuiltinAction,
     copy: copyText,
   })
@@ -222,16 +228,21 @@ export function CommandPalette({
     if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' })
   }, [clamped, visibleItems.length])
 
-  function activate(item: PaletteItem | undefined) {
+  async function activate(item: PaletteItem | undefined) {
     if (!item || item.disabled) return
-    onClose()
-    void item.run()
+    setError(null)
+    try {
+      await item.run()
+      onClose()
+    } catch (err) {
+      setError(describeError(err, t))
+    }
   }
 
   /** Enter on a disabled row falls through to the first usable one (e.g. project results). */
   function activateAt(index: number) {
     const item = visibleItems[index]
-    activate(item && !item.disabled ? item : visibleItems.find((candidate) => !candidate.disabled))
+    void activate(item && !item.disabled ? item : visibleItems.find((candidate) => !candidate.disabled))
   }
 
   function moveActive(step: 1 | -1) {
@@ -309,7 +320,7 @@ export function CommandPalette({
                   type="button"
                   disabled={item.disabled}
                   onMouseEnter={() => setActive(index)}
-                  onClick={() => activate(item)}
+                  onClick={() => void activate(item)}
                   className={`flex min-h-11 w-full items-center gap-3 rounded-btn px-3 text-left text-body-sm transition-colors ${
                     index === clamped ? 'text-accent-ink' : 'text-ink hover:bg-surface-2'
                   } ${item.disabled ? 'cursor-not-allowed opacity-50' : ''}`}
@@ -320,6 +331,12 @@ export function CommandPalette({
               </li>
             ))}
           </ul>
+        )}
+
+        {error && (
+          <p role="alert" className="text-body-sm text-danger">
+            {error}
+          </p>
         )}
 
         <p className="text-caption text-ink-faint">{t('palette.footerHint')}</p>

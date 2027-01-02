@@ -5,8 +5,10 @@ import { validatePluginPackage, type ValidatePluginContext } from '@/plugins/val
 import { resolvePluginText } from '@/plugins/text'
 
 const packageJson = JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as { version: string }
-const examplesDir = resolve('examples/plugins')
-const files = readdirSync(examplesDir).filter((name) => name.endsWith('.dcplugin')).sort()
+// S8：示例包只在 `public/plugins/samples/` 保留唯一一份（UI 空态下载与测试都读它），
+// `examples/plugins/` 不再放字节级重复副本。
+const samplesDir = resolve('public/plugins/samples')
+const files = readdirSync(samplesDir).filter((name) => name.endsWith('.dcplugin')).sort()
 
 const ctx: ValidatePluginContext = {
   appVersion: packageJson.version,
@@ -15,14 +17,14 @@ const ctx: ValidatePluginContext = {
   source: 'examples',
 }
 
-describe('examples/plugins/*.dcplugin', () => {
-  it('has at least one example package', () => {
+describe('public/plugins/samples/*.dcplugin', () => {
+  it('has at least one sample package', () => {
     expect(files.length).toBeGreaterThan(0)
   })
 
-  it('every example validates cleanly', () => {
+  it('every sample validates cleanly', () => {
     for (const file of files) {
-      const text = readFileSync(resolve(examplesDir, file), 'utf8')
+      const text = readFileSync(resolve(samplesDir, file), 'utf8')
       const result = validatePluginPackage(text, ctx)
       const errors = result.problems.filter((problem) => problem.severity === 'error')
       const summary = result.manifest
@@ -39,17 +41,15 @@ describe('examples/plugins/*.dcplugin', () => {
     }
   })
 
-  it('public sample copy is byte-identical to examples/', () => {
-    for (const file of files) {
-      const exampleText = readFileSync(resolve(examplesDir, file), 'utf8')
-      const samplePath = resolve('public/plugins/samples', file)
-      expect(readFileSync(samplePath, 'utf8')).toBe(exampleText)
-    }
+  it('examples/plugins keeps no duplicate .dcplugin copies (single source: public/plugins/samples)', () => {
+    const examplesDir = resolve('examples/plugins')
+    const duplicates = readdirSync(examplesDir).filter((name) => name.endsWith('.dcplugin'))
+    expect(duplicates).toEqual([])
   })
 
   it('$key titles resolve in both zh-Hans and en', () => {
     for (const file of files) {
-      const result = validatePluginPackage(readFileSync(resolve(examplesDir, file), 'utf8'), ctx)
+      const result = validatePluginPackage(readFileSync(resolve(samplesDir, file), 'utf8'), ctx)
       const manifest = result.manifest!
       const dict = manifest.contributes.i18n
       const rawTitles = [

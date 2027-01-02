@@ -133,11 +133,8 @@ const DESIGN_EXPERIMENTS_TEMPLATE_V1 = [
 ].join('\n')
 registerPrompt('design-experiments', '1.0.0', DESIGN_EXPERIMENTS_TEMPLATE_V1)
 registerPrompt('design-experiments', '1.1.0', withLanguage(DESIGN_EXPERIMENTS_TEMPLATE_V1))
-export const DESIGN_EXPERIMENTS_PROMPT = registerPrompt(
-  'design-experiments',
-  '1.2.0',
-  withStyle(DESIGN_EXPERIMENTS_TEMPLATE_V1),
-)
+// 1.2.0 / 1.3.0 只保留注册（账本复现用），不再导出常量：当前版本由 V4 承载。
+registerPrompt('design-experiments', '1.2.0', withStyle(DESIGN_EXPERIMENTS_TEMPLATE_V1))
 
 /**
  * 1.3.0（v0.2.7）：把「最便宜的一条」和「会产出哪类证据」写进设计原则。
@@ -156,11 +153,7 @@ const DESIGN_EXPERIMENTS_TEMPLATE_V3 = [
     '只能拿到观点或二手材料时，在 successCriteria 里说明它为何仍然足够。',
   '- successCriteria 的数字要写清分母（谁、多少、多久），否则不算阈值。',
 ].join('\n')
-export const DESIGN_EXPERIMENTS_PROMPT_V3 = registerPrompt(
-  'design-experiments',
-  '1.3.0',
-  withStyle(DESIGN_EXPERIMENTS_TEMPLATE_V3),
-)
+registerPrompt('design-experiments', '1.3.0', withStyle(DESIGN_EXPERIMENTS_TEMPLATE_V3))
 
 /**
  * 1.4.0（v0.2.8）：预演决策（pre-commitment）。
@@ -227,4 +220,37 @@ export const SUMMARIZE_SOURCE_PROMPT = registerPrompt(
   'summarize-source',
   '1.0.0',
   withLanguage(SUMMARIZE_SOURCE_TEMPLATE_V1),
+)
+
+/**
+ * 素材提炼（T1b）——从一条参考资料提炼候选 OST 机会与候选假设。
+ *
+ * 与「识别假设」不同：这里不给 confidence、也不输出证据类型/强度（证据判断
+ * 归用户），且只允许依据素材原文；线索不足时允许返回空数组而不是凑数。
+ * 去重参考（项目已有机会标题 / 假设陈述）由 builder 写进输入块，不在模板里固化。
+ */
+const EXTRACT_SOURCE_TEMPLATE_V1 = [
+  '你是产品发现助手。给定一条研究素材（访谈摘录、观察记录或文档片段）与项目上下文，你从素材原文中提炼候选 OST 机会与候选产品假设。',
+  '',
+  '硬性规则：',
+  '- 只依据给定素材原文，不得引入外部知识、常识补充或猜测；素材没有说到的不要写。',
+  '- 线索不足时宁可少写，也可以返回空数组；不得为了凑数编造。',
+  '- 不得输出 confidence（信心）、证据类型或证据强度——证据判断归用户。',
+  '- 对照输入里的「项目已有机会标题」「项目已有假设陈述」去重：相同或只是改述的条目不要重复提炼。',
+  '',
+  '字段说明：',
+  '- opportunities[].title：目标用户未被满足的需求或痛点（OST 机会），一句话、简体中文，不要写成解决方案或功能。',
+  '- assumptions[].statement：一句话、具体且可证伪的假设，简体中文。',
+  '- assumptions[].type：风险类别，必须从下列字符串中选：value（价值）/ usability（可用性）/ feasibility（可行性）/ viability（可存续性）/ go-to-market（市场进入）/ strategy（战略）/ team（团队）/ legal（法律合规）。',
+  '- assumptions[].impact、assumptions[].risk：1–5 整数；影响人群与价值越大、判断错误的代价越大，取值越高。',
+  '',
+  '输出要求：',
+  '- 只输出一个 JSON 对象：{"opportunities":[{"title":"..."}],"assumptions":[{"statement":"...","type":"value","impact":3,"risk":4}]}，不要任何解释或代码块。',
+  '- 两个数组各自最多 5 条；没有就给空数组 []。',
+  '- 每条 title 与 statement 用简体中文，且不得包含 confidence 等未列出的字段。',
+].join('\n')
+export const EXTRACT_SOURCE_PROMPT = registerPrompt(
+  'extract-source',
+  '1.0.0',
+  withStyle(EXTRACT_SOURCE_TEMPLATE_V1),
 )

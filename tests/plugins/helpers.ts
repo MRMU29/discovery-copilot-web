@@ -1,7 +1,13 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { validatePluginPackage, type ValidatePluginContext, type ValidatePluginResult } from '@/plugins/validate'
 
+/** 当前应用版本：唯一来源是 package.json，抬版本无需改测试（插件清单里的 minAppVersion 才是夹具数据）。 */
+const packageJson = JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as { version: string }
+export const APP_VERSION = packageJson.version
+
 export const ctx: ValidatePluginContext = {
-  appVersion: '0.2.8',
+  appVersion: APP_VERSION,
   bundledIds: [],
   installed: [],
   source: 'file',

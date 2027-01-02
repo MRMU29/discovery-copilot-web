@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useRef, useState, type DragEvent } from 'react'
 import { useT } from '@/lib/i18n'
 import { getLocale } from '@/lib/i18n'
@@ -83,7 +84,7 @@ export function PluginImportDialog({ open, onClose, onDone }: PluginImportDialog
       setText(content)
       setFileName(file.name)
     } catch (err) {
-      setError(t('plugins.fileReadError', { message: err instanceof Error ? err.message : String(err) }))
+      setError(t('plugins.fileReadError', { message: describeError(err, t) }))
     }
   }
 
@@ -100,7 +101,7 @@ export function PluginImportDialog({ open, onClose, onDone }: PluginImportDialog
     try {
       setPreview(await previewPluginPackage(text, mode === 'file' ? 'file' : 'paste'))
     } catch (err) {
-      setError(t('plugins.operationFailed', { message: err instanceof Error ? err.message : String(err) }))
+      setError(t('plugins.operationFailed', { message: describeError(err, t) }))
     } finally {
       setBusy(false)
     }
@@ -127,7 +128,7 @@ export function PluginImportDialog({ open, onClose, onDone }: PluginImportDialog
         version: manifest.version,
       })
     } catch (err) {
-      setError(t('plugins.operationFailed', { message: err instanceof Error ? err.message : String(err) }))
+      setError(t('plugins.operationFailed', { message: describeError(err, t) }))
     } finally {
       setBusy(false)
     }

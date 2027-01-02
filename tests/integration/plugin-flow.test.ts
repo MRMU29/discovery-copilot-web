@@ -9,7 +9,7 @@ import {
 import {
   exportPluginPackage,
   getPluginConfig,
-  getPluginSnapshot,
+  getPluginRegistry,
   installPluginPackage,
   previewPluginPackage,
   setPluginConfig,
@@ -18,14 +18,14 @@ import {
   upgradePluginPackage,
 } from '@/services/plugins'
 
-const exampleText = readFileSync('examples/plugins/ux-research-pack.dcplugin', 'utf8')
+const exampleText = readFileSync('public/plugins/samples/ux-research-pack.dcplugin', 'utf8')
 
 function uxPlugin() {
-  return getPluginSnapshot().plugins.find((p) => p.id === 'ux-research-pack')
+  return getPluginRegistry().getSnapshot().plugins.find((p) => p.id === 'ux-research-pack')
 }
 
 function activeCommandCount(): number {
-  return getPluginSnapshot().plugins
+  return getPluginRegistry().getSnapshot().plugins
     .filter((plugin) => plugin.status === 'active')
     .reduce((total, plugin) => total + plugin.contributions.commands.length, 0)
 }

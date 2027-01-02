@@ -1,7 +1,10 @@
 import { renderMarkdown } from './markdown'
-import { DOCUMENT_CSS, escapeHtml, formatWhen } from './report-export'
-import { LOCALE_TAGS, getLocale, translate } from './i18n'
-import type { Assumption, Experiment, OstNode, Project, Report } from '@/schemas/entities'
+import { formatWhen } from './report-export'
+import { brandLogoHtml, escapeHtml, wrapExportDocument } from './export-document'
+import { safeCutIndex, truncate } from './text'
+import { translate } from './i18n'
+import { REVIEW_MANIFEST_ID, REVIEW_MANIFEST_VERSION } from './review-feedback'
+import type { Assumption, Experiment, OstNode, Project, Report, ResearchSource } from '@/schemas/entities'
 
 /**
  * Read-only project package (§v0.2.4): one self-contained HTML file with the
@@ -21,6 +24,8 @@ export type PackageMode = 'standard' | 'review'
 
 const OST_NODE_WIDTH = 220
 const OST_NODE_HEIGHT = 96
+/** 导出时每条素材最多带一句短引用/要点，避免把整段访谈原文塞进只读文档。 */
+const SOURCE_SNIPPET_MAX = 120
 
 export interface ProjectPackageInput {
   project: Project
@@ -42,6 +47,19 @@ export function packageFileName(name: string, mode: PackageMode = 'standard'): s
 /** 稳定短编号：A-01 / E-02。按导出时的顺序（假设按优先分、实验按原序），不跟数据库 id 走。 */
 function code(prefix: 'A' | 'E', index: number): string {
   return `${prefix}-${String(index + 1).padStart(2, '0')}`
+}
+
+/**
+ * 编号排序的唯一来源：表格行 `id="a-01"`、`code()`、评审模板示例与 manifest
+ * 必须用同一份顺序，否则输入未排序时模板编号会和表格行错位。
+ * 假设按优先分降序（与既有表格一致）；实验保持传入顺序。
+ */
+function orderedAssumptions(assumptions: Assumption[]): Assumption[] {
+  return [...assumptions].sort((a, b) => b.priorityScore - a.priorityScore)
+}
+
+function orderedExperiments(experiments: Experiment[]): Experiment[] {
+  return [...experiments]
 }
 
 function typeLabel(type: Assumption['type']): string {
@@ -72,11 +90,13 @@ function confidenceLabel(confidence: number | null): string {
   return confidence === null ? '—' : `${Math.round(confidence * 100)}%`
 }
 
-/** Wraps a title into at most two SVG lines of ~13 CJK characters. */
+/** Wraps a title into at most two SVG lines of ~13 CJK characters (切点不劈代理对). */
 function svgTitleLines(title: string): string[] {
   const clean = title.replace(/\s+/g, ' ').trim()
   if (clean.length <= 13) return [clean]
-  return [`${clean.slice(0, 13)}…`, clean.slice(13, 26) + (clean.length > 26 ? '…' : '')]
+  const firstCut = safeCutIndex(clean, 13)
+  const endCut = safeCutIndex(clean, 26)
+  return [`${clean.slice(0, firstCut)}…`, clean.slice(firstCut, endCut) + (clean.length > 26 ? '…' : '')]
 }
 
 const PACKAGE_CSS = `
@@ -106,7 +126,40 @@ const PACKAGE_CSS = `
 .pkg-review h2 { margin: 0 0 8px; font-size: 17px; }
 .pkg-review p { margin: 0 0 10px; font-size: 13px; color: #35394c; }
 .pkg-review pre { margin: 0; padding: 10px 12px; border: 1px solid #d3dee4; border-radius: 8px; background: #fff; font-size: 12.5px; line-height: 1.7; overflow-x: auto; }
+.pkg-sources { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.pkg-sources li { font-size: 12.5px; line-height: 1.5; }
+.pkg-source-title { display: block; font-weight: 600; color: #35394c; }
+.pkg-source-quote { display: block; color: #5c6479; }
+.pkg-ost-sources { margin-top: 14px; }
+.pkg-ost-sources > h3 { margin: 0 0 6px; font-size: 14px; color: #35394c; }
+.pkg-ost-sources > ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.pkg-source-node { border: 1px solid #d3dee4; border-radius: 8px; padding: 8px 10px; background: #fbfdfe; }
+.pkg-source-node-title { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: #222435; }
 `
+
+/**
+ * 每条素材只取一条短引用：优先逐字引用，其次要点，最后摘要/原文开头。
+ * 所有文本在渲染时统一 escapeHtml——素材标题与引用都来自用户输入或导入的备份。
+ */
+function sourceSnippet(source: ResearchSource): string {
+  const point = source.keyPoints.find((item) => item.quote.trim()) ?? source.keyPoints[0]
+  const raw = point ? point.quote.trim() || point.text.trim() : (source.summary ?? source.excerpt)
+  const flat = raw.replace(/\s+/g, ' ').trim()
+  return truncate(flat, SOURCE_SNIPPET_MAX)
+}
+
+function renderSourceCitations(sources: ResearchSource[]): string {
+  if (sources.length === 0) return '—'
+  const items = sources
+    .map((source) => {
+      const snippet = sourceSnippet(source)
+      return `<li><span class="pkg-source-title">${escapeHtml(source.title)}</span>${
+        snippet ? `<span class="pkg-source-quote">“${escapeHtml(snippet)}”</span>` : ''
+      }</li>`
+    })
+    .join('')
+  return `<ul class="pkg-sources">${items}</ul>`
+}
 
 function renderOst(nodes: OstNode[]): string {
   if (nodes.length === 0) return `<p class="pkg-empty">${escapeHtml(translate('ost.emptyTitle'))}</p>`
@@ -166,9 +219,23 @@ function renderOst(nodes: OstNode[]): string {
     ].join('')
   })
 
+  const citedNodes = nodes.filter((node) => node.sources.length > 0)
+  const citations = citedNodes
+    .map(
+      (node) => `<li class="pkg-source-node">
+<p class="pkg-source-node-title">${escapeHtml(node.title)}</p>
+${renderSourceCitations(node.sources)}
+</li>`,
+    )
+    .join('')
+  const citationBlock =
+    citedNodes.length > 0
+      ? `<div class="pkg-ost-sources"><h3>${escapeHtml(translate('package.colSources'))}</h3><ul>${citations}</ul></div>`
+      : ''
+
   return `<div class="pkg-ost"><svg role="img" aria-label="${escapeHtml(
     translate('ost.canvasAria'),
-  )}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${edges.join('')}${boxes.join('')}</svg></div>`
+  )}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${edges.join('')}${boxes.join('')}</svg></div>${citationBlock}`
 }
 
 /**
@@ -181,10 +248,12 @@ function longCell(text: string, threshold = 220): string {
   return `<td class="pkg-long"><details><summary><span class="pkg-clamp">${html}</span></summary>${html}</details></td>`
 }
 
+/** 传入的必须已按 orderedAssumptions 排好（编号只由这一处顺序决定）。 */
 function renderAssumptions(assumptions: Assumption[]): string {
   if (assumptions.length === 0) return `<p class="pkg-empty">${escapeHtml(translate('assumptions.emptyTitle'))}</p>`
-  const rows = [...assumptions]
-    .sort((a, b) => b.priorityScore - a.priorityScore)
+  // 没有任何素材时保持原表结构，不显示一列全是破折号的空列。
+  const hasSources = assumptions.some((row) => row.sources.length > 0)
+  const rows = assumptions
     .map((row, index) => {
       const id = code('A', index)
       // 已排除的假设不删（那是「为什么不做了」的档案），但必须看得出它不再有效。
@@ -193,7 +262,7 @@ function renderAssumptions(assumptions: Assumption[]): string {
         typeLabel(row.type),
       )}</td><td>${row.impact}</td><td>${row.risk}</td><td>${confidenceLabel(row.confidence)}</td><td>${
         row.priorityScore
-      }</td></tr>`
+      }</td>${hasSources ? `<td>${renderSourceCitations(row.sources)}</td>` : ''}</tr>`
     })
     .join('')
   return `<table class="pkg-table"><thead><tr><th>${escapeHtml(translate('package.colCode'))}</th><th>${escapeHtml(
@@ -204,7 +273,7 @@ function renderAssumptions(assumptions: Assumption[]): string {
     translate('package.colRisk'),
   )}</th><th>${escapeHtml(translate('package.colConfidence'))}</th><th>${escapeHtml(
     translate('package.colScore'),
-  )}</th></tr></thead><tbody>${rows}</tbody></table>`
+  )}</th>${hasSources ? `<th>${escapeHtml(translate('package.colSources'))}</th>` : ''}</tr></thead><tbody>${rows}</tbody></table>`
 }
 
 function renderExperiments(experiments: Experiment[]): string {
@@ -264,48 +333,63 @@ function renderReviewGuide(assumptions: Assumption[], experiments: Experiment[])
 </section>`
 }
 
+/**
+ * 评审回填锚点：把编号 → 项目条目 id 的映射作为 JSON 数据块嵌进评审包 HTML。
+ * 只在 review 模式输出；`<` `>` `&` 转成 Unicode 转义，防止内容提前闭合
+ * `</script>`（JSON.parse 仍还原为原文）。应用层内容，不改 CSP / 格式版本。
+ */
+function renderReviewManifest(assumptions: Assumption[], experiments: Experiment[]): string {
+  const manifest = {
+    version: REVIEW_MANIFEST_VERSION,
+    assumptions: assumptions.map((row, index) => ({ code: code('A', index), id: row.id })),
+    experiments: experiments.map((row, index) => ({ code: code('E', index), id: row.id })),
+  }
+  const json = JSON.stringify(manifest)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+  return `<script type="application/json" id="${REVIEW_MANIFEST_ID}">${json}</script>`
+}
+
 export function buildProjectPackageDocument(
   input: ProjectPackageInput,
   logoDataUrl?: string | null,
   mode: PackageMode = 'standard',
 ): string {
-  const { project, assumptions, experiments, ostNodes, reports } = input
-  const brand = logoDataUrl ? `<img src="${logoDataUrl}" alt="Discovery Copilot" />` : ''
+  const { project, experiments, ostNodes, reports } = input
+  // 同一份排序喂给评审模板、表格编号与 manifest，三处编号永远指向同一行。
+  const assumptions = orderedAssumptions(input.assumptions)
+  const orderedExps = orderedExperiments(experiments)
   const title = escapeHtml(project.name)
-  return `<!doctype html>
-<html lang="${LOCALE_TAGS[getLocale()]}">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'" />
-<title>${title}</title>
-<style>${DOCUMENT_CSS}${PACKAGE_CSS}</style>
-</head>
-<body>
-<div class="page">
-<article class="doc">
-<div class="brand">${brand}<span>DISCOVERY PACKAGE · ${escapeHtml(translate('package.readOnly'))}</span></div>
-<div class="pkg-head">
-<h1>${title}</h1>
-</div>
-<p class="meta">${escapeHtml(project.description || '—')}</p>
-<p class="meta">${escapeHtml(translate('package.generatedAt', { when: formatWhen(new Date().toISOString()) }))}</p>
-<ul class="pkg-counts">
-<li>${escapeHtml(translate('package.countAssumptions', { count: assumptions.length }))}</li>
-<li>${escapeHtml(translate('package.countExperiments', { count: experiments.length }))}</li>
-<li>${escapeHtml(translate('package.countNodes', { count: ostNodes.length }))}</li>
-<li>${escapeHtml(translate('package.countReports', { count: reports.length }))}</li>
-</ul>
-<hr class="rule" />
-${mode === 'review' ? renderReviewGuide(assumptions, experiments) : ''}
-<section class="pkg-section"><h2>${escapeHtml(translate('assumptions.title'))}</h2>${renderAssumptions(assumptions)}</section>
-<section class="pkg-section"><h2>${escapeHtml(translate('experiments.title'))}</h2>${renderExperiments(experiments)}</section>
-<section class="pkg-section"><h2>${escapeHtml(translate('ost.title'))}</h2>${renderOst(ostNodes)}</section>
-<section class="pkg-section"><h2>${escapeHtml(translate('report.title'))}</h2>${renderReports(reports)}</section>
-</article>
-<p class="footer">${escapeHtml(translate('report.export.footer'))}</p>
-</div>
-</body>
-</html>
-`
+  const counts = [
+    translate('package.countAssumptions', { count: assumptions.length }),
+    translate('package.countExperiments', { count: experiments.length }),
+    translate('package.countNodes', { count: ostNodes.length }),
+    translate('package.countReports', { count: reports.length }),
+  ]
+    .map((line) => `<li>${escapeHtml(line)}</li>`)
+    .join('\n')
+  const body = [
+    mode === 'review' ? renderReviewGuide(assumptions, orderedExps) : '',
+    `<section class="pkg-section"><h2>${escapeHtml(translate('assumptions.title'))}</h2>${renderAssumptions(assumptions)}</section>`,
+    `<section class="pkg-section"><h2>${escapeHtml(translate('experiments.title'))}</h2>${renderExperiments(orderedExps)}</section>`,
+    `<section class="pkg-section"><h2>${escapeHtml(translate('ost.title'))}</h2>${renderOst(ostNodes)}</section>`,
+    `<section class="pkg-section"><h2>${escapeHtml(translate('report.title'))}</h2>${renderReports(reports)}</section>`,
+  ].join('\n')
+  const trailingHtml = `${mode === 'review' ? renderReviewManifest(assumptions, orderedExps) : ''}\n`
+  return wrapExportDocument({
+    title,
+    brandLabel: `DISCOVERY PACKAGE · ${escapeHtml(translate('package.readOnly'))}`,
+    brand: brandLogoHtml(logoDataUrl),
+    heading: `<div class="pkg-head">\n<h1>${title}</h1>\n</div>`,
+    metaLines: [
+      escapeHtml(project.description || '—'),
+      escapeHtml(translate('package.generatedAt', { when: formatWhen(new Date().toISOString()) })),
+    ],
+    beforeRule: `<ul class="pkg-counts">\n${counts}\n</ul>`,
+    extraCss: PACKAGE_CSS,
+    body,
+    footer: escapeHtml(translate('report.export.footer')),
+    trailingHtml,
+  })
 }

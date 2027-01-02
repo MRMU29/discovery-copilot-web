@@ -1,8 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listAllAssumptions } from '@/services/assumptions'
-import { listAllDecisions } from '@/services/decisions'
-import { listAllExperiments } from '@/services/experiments'
-import { getProject, listActiveProjects, listDeletedProjects } from '@/services/projects'
+import { getProject, listActiveProjects, listProjectIndex } from '@/services/projects'
 
 /**
  * Project-level live queries (sidebar, command palette, project header).
@@ -10,22 +8,18 @@ import { getProject, listActiveProjects, listDeletedProjects } from '@/services/
  * rely on that as the loading state.
  */
 
-/** Active (non-deleted) projects. */
+/** Active (non-deleted) projects; archived rows stay included. */
 export function useActiveProjects() {
   return useLiveQuery(() => listActiveProjects(), [])
 }
 
-/** Recycle-bin projects (deletedAt set). */
-export function useDeletedProjects() {
-  return useLiveQuery(() => listDeletedProjects(), [])
-}
-
-/** Active + deleted project rows, split — backup and dashboard views need both. */
+/**
+ * Single-scan project index (`all` / `active` / `archived` / `deleted`):
+ * one `projects` table read shared by every consumer that needs more than the
+ * plain active list (e.g. the sidebar and the backup page).
+ */
 export function useProjects() {
-  return useLiveQuery(async () => {
-    const [active, deleted] = await Promise.all([listActiveProjects(), listDeletedProjects()])
-    return { active, deleted }
-  }, [])
+  return useLiveQuery(() => listProjectIndex(), [])
 }
 
 /** Single project for the workspace header; null when missing or corrupt. */
@@ -44,14 +38,4 @@ export function useProject(projectId?: string) {
 /** Cross-project assumption list (command palette search). */
 export function useAllAssumptions() {
   return useLiveQuery(() => listAllAssumptions(), [])
-}
-
-/** Cross-project experiment list. */
-export function useAllExperiments() {
-  return useLiveQuery(() => listAllExperiments(), [])
-}
-
-/** Cross-project decision list. */
-export function useAllDecisions() {
-  return useLiveQuery(() => listAllDecisions(), [])
 }

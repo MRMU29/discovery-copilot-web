@@ -9,8 +9,8 @@ import {
   reportFileName,
   type ReportJsonInput,
 } from '@/lib/report-export'
-import { enhanceReportExport } from '@/lib/report-export-enhancements'
-import type { ReportRedactTokens } from '@/lib/report-redact'
+import { buildReportToc } from '@/lib/report-toc'
+import { redactReport, type ReportRedactTokens } from '@/lib/report-redact'
 import { runPluginHook } from '@/services/plugins'
 
 /**
@@ -50,38 +50,10 @@ export const productionReportTextExportAdapters: ReportTextExportAdapters = {
   loadLogo: loadBrandLogoDataUrl,
 }
 
-export interface PrepareReportTextExportRequest {
-  format: ReportTextExportFormat
-  switches: ReportTextExportEnhanceSwitches
-  tokens: Pick<ReportTextExportTokens, 'redact' | 'tocHeading'>
-}
-
 function assertTextExportFormat(format: string): asserts format is ReportTextExportFormat {
   if (!(REPORT_TEXT_EXPORT_FORMATS as readonly string[]).includes(format)) {
     throw new Error(`Unsupported report text export format: ${format}`)
   }
-}
-
-/** 只执行文本导出前处理，供接口级顺序测试与 `exportReportText` 复用。 */
-export async function prepareReportTextExport(
-  input: { title: string; content: string },
-  request: PrepareReportTextExportRequest,
-  adapters: Pick<ReportTextExportAdapters, 'runHook'> = productionReportTextExportAdapters,
-): Promise<{ title: string; content: string }> {
-  assertTextExportFormat(request.format)
-  const hooked = await adapters.runHook({
-    content: input.content,
-    title: input.title,
-    format: request.format,
-  })
-  return enhanceReportExport(
-    { title: hooked.title, content: hooked.content },
-    {
-      format: request.format,
-      redact: { enabled: request.switches.redact, tokens: request.tokens.redact },
-      toc: { enabled: request.switches.toc, heading: request.tokens.tocHeading },
-    },
-  )
 }
 
 export interface ReportTextExportRequest {
@@ -105,19 +77,32 @@ export async function exportReportText(
     ...request.report,
     projectName: request.projectName ?? request.tokens.unnamedProject,
   }
-  const prepared = await prepareReportTextExport(
-    { title: base.title, content: base.content },
-    {
-      format: request.format,
-      switches: request.switches,
-      tokens: request.tokens,
-    },
-    adapters,
-  )
-  const input: ReportJsonInput = { ...base, ...prepared }
+  // 顺序固定：插件 hook → 脱敏（全格式）→ 目录（HTML/Markdown）→ 格式生成/下载。
+  const hooked = await adapters.runHook({
+    content: base.content,
+    title: base.title,
+    format: request.format,
+  })
+  let title = hooked.title
+  let content = hooked.content
+  if (request.switches.redact) {
+    const redacted = redactReport({ title, content }, request.tokens.redact)
+    title = redacted.title
+    content = redacted.content
+  }
+  if (request.switches.toc && request.format !== 'json') {
+    content = buildReportToc(content, request.tokens.tocHeading)
+  }
+  const input: ReportJsonInput = { ...base, title, content }
 
   if (request.format === 'html') {
-    const logo = await adapters.loadLogo()
+    let logo: string | null
+    try {
+      logo = await adapters.loadLogo()
+    } catch {
+      // Logo 是可选装饰：异步加载失败时降级为无 logo 的 HTML，导出本身不失败。
+      logo = null
+    }
     adapters.download(
       reportFileName(input.title, 'html'),
       buildReportHtmlDocument(input, logo, { watermark: request.switches.watermark }),

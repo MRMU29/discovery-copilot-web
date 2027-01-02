@@ -49,7 +49,7 @@ const config: ProviderConfig = {
 }
 
 function makeProvider(fetchImpl: typeof fetch) {
-  return new OpenAICompatibleProvider(config, { fetchImpl, getApiKey: () => 'sk-test' } satisfies AdapterDeps)
+  return new OpenAICompatibleProvider(config, { fetchImpl, getApiKey: () => 'fake-key-test' } satisfies AdapterDeps)
 }
 
 const okChat = (content: string) => ({

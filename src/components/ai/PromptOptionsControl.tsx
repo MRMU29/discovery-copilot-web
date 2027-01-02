@@ -37,7 +37,7 @@ export function PromptOptionsControl({
               disabled={disabled}
               aria-pressed={value.tone === tone}
               onClick={() => onChange({ ...value, tone })}
-              className={`flex min-h-9 flex-1 items-center justify-center rounded-btn px-2 text-caption transition-colors ${
+              className={`flex min-h-11 flex-1 items-center justify-center rounded-btn px-2 text-caption transition-colors ${
                 value.tone === tone ? 'bg-accent text-white' : 'text-ink-secondary hover:text-ink'
               }`}
             >
@@ -61,7 +61,7 @@ export function PromptOptionsControl({
               disabled={disabled}
               aria-pressed={value.detail === detail}
               onClick={() => onChange({ ...value, detail })}
-              className={`flex min-h-9 flex-1 items-center justify-center rounded-btn px-2 text-caption transition-colors ${
+              className={`flex min-h-11 flex-1 items-center justify-center rounded-btn px-2 text-caption transition-colors ${
                 value.detail === detail ? 'bg-accent text-white' : 'text-ink-secondary hover:text-ink'
               }`}
             >

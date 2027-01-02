@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useState } from 'react'
 import { useDataHealth } from '@/app/hooks/useDataHealth'
 import { useProjects } from '@/app/hooks/useProjects'
@@ -12,7 +13,9 @@ import {
   DCOPILT_MAX_BYTES,
   SNAPSHOT_KEEP,
   applyImport,
+  assertDcopilotExportFits,
   buildDcopilotFile,
+  serializeDcopilotFile,
   createSnapshot,
   dcopilotFileName,
   deleteSnapshot,
@@ -69,7 +72,7 @@ export default function DataBackup() {
   )
 
   if (projectData === undefined || snapshots === undefined) return <PageSkeleton />
-  const projectRows = [...projectData.active, ...projectData.deleted]
+  const projectRows = projectData.all
 
   async function handlePersist() {
     setPersist((await requestPersistent()) ? 'granted' : 'denied')
@@ -84,7 +87,7 @@ export default function DataBackup() {
       await clearProductData()
       setNotice(t('settings.dataBackup.clearDone'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setClearing(false)
     }
@@ -96,12 +99,13 @@ export default function DataBackup() {
     setNotice(null)
     try {
       const file = await buildDcopilotFile('all')
-      downloadFile(dcopilotFileName(t('dashboard.title')), JSON.stringify(file, null, 2), 'application/json')
+      assertDcopilotExportFits(file)
+      downloadFile(dcopilotFileName(t('dashboard.title')), serializeDcopilotFile(file), 'application/json')
       // Backup health (§7.3 gap): record that a full export just happened.
       await updateSettings({ lastBackupAt: nowIso() }).catch(() => undefined)
       setNotice(t('settings.dataBackup.exportAllDone', { count: file.projects.length }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setExportingAll(false)
     }
@@ -114,12 +118,13 @@ export default function DataBackup() {
     setNotice(null)
     try {
       const file = await buildDcopilotFile(selectedProjectId)
+      assertDcopilotExportFits(file)
       const name = file.projects[0]?.name ?? ''
-      downloadFile(dcopilotFileName(name), JSON.stringify(file, null, 2), 'application/json')
+      downloadFile(dcopilotFileName(name), serializeDcopilotFile(file), 'application/json')
       await updateSettings({ lastBackupAt: nowIso() }).catch(() => undefined)
       setNotice(t('settings.dataBackup.exportOneDone', { name }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setExportingOne(false)
     }
@@ -149,7 +154,7 @@ export default function DataBackup() {
           : t('settings.dataBackup.snapshotDone', { count: snapshot.projectCount }),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setSnapshotting(false)
     }
@@ -162,7 +167,7 @@ export default function DataBackup() {
       await deleteSnapshot(id)
       setNotice(t('settings.dataBackup.snapshotDeleted'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 
@@ -182,7 +187,7 @@ export default function DataBackup() {
       setStrategy('copy')
       setRestoreSettings(summary.hasSettings)
     } catch (err) {
-      setParseIssues([err instanceof Error ? err.message : String(err)])
+      setParseIssues([describeError(err, t)])
     }
   }
 
@@ -194,7 +199,7 @@ export default function DataBackup() {
       setParseIssues([t('settings.dataBackup.importTooLarge')])
       return
     }
-    openImport(await file.text())
+    await openImport(await file.text())
   }
 
   async function handleConfirmImport() {
@@ -213,10 +218,14 @@ export default function DataBackup() {
         }) +
           (result.settingsRestored ? t('settings.dataBackup.importDoneSettings') : '') +
           (result.snapshotId ? t('settings.dataBackup.importDoneSnapshot') : '') +
+          // 自动快照触发裁剪时明确说出永久删除了几份，别让旧快照悄无声息地消失。
+          (result.snapshotsPruned > 0
+            ? t('settings.dataBackup.importDonePruned', { pruned: result.snapshotsPruned })
+            : '') +
           '.',
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setImporting(false)
     }
@@ -236,7 +245,9 @@ export default function DataBackup() {
         exportingOne={exportingOne}
         onExportAll={() => void handleExportAll()}
         onExportOne={() => void handleExportOne()}
-        onImportFile={handleImportFile}
+        onImportFile={(event) => {
+          void handleImportFile(event)
+        }}
         parseIssues={parseIssues}
       />
 

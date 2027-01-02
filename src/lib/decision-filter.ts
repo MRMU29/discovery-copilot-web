@@ -18,8 +18,6 @@ export interface DecisionFilter {
   windowDays: number
 }
 
-export const EMPTY_DECISION_FILTER: DecisionFilter = { status: '', type: '', windowDays: 0 }
-
 export function hasActiveFilter(filter: DecisionFilter): boolean {
   return filter.status !== '' || filter.type !== '' || filter.windowDays > 0
 }

@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useMemo, useReducer, useState } from 'react'
 import { useReportDialogStats } from '@/app/hooks/useProjectWorkspace'
 import { DEFAULT_PROMPT_OPTIONS, type PromptOptions } from '@/services/ai-gateway'
@@ -93,7 +94,7 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
       setContext(ctx)
       return ctx
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
       return null
     }
   }
@@ -156,7 +157,7 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
       onApplied(report, targetReport ? 'updated' : 'created')
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setApplying(false)
     }
@@ -240,22 +241,7 @@ export function AIReportDialog({ projectId, projectName, targetReport, onClose, 
           />
 
           {route === 'byok' && (
-            <AiProviderPicker
-              idPrefix="report"
-              providerLabel={t('settings.aiProvider.title')}
-              providers={provider.providers}
-              selectedId={provider.selectedId}
-              onSelect={provider.select}
-              apiKey={provider.apiKey}
-              onApiKeyChange={provider.updateApiKey}
-              testState={provider.testState}
-              testBusy={provider.testBusy}
-              running={running}
-              onTest={() => void provider.testConnection()}
-              onCreate={provider.addProvider}
-              showForm={provider.newProviderOpen}
-              onShowFormChange={provider.setNewProviderOpen}
-            />
+            <AiProviderPicker idPrefix="report" setup={provider} running={running} />
           )}
 
           <BudgetNotice message={budgetError} onContinue={() => void handleGenerate(true)} />

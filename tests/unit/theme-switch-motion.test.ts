@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   BOX,
-  ICON_SIZES,
   bandAngle,
   burstParticles,
   createParticles,
   formations,
   moonFormation,
   normalizeFormation,
-  particleInk,
   retarget,
   settled,
   stepParticles,
@@ -89,24 +87,6 @@ describe('normalizeFormation', () => {
       return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))
     }
     expect(span(moon)).toBeCloseTo(span(sun), 5)
-  })
-})
-
-describe('静态图标与点阵的墨迹对齐', () => {
-  // 太阳射线铺满 19/24，月牙只有 18/24（还带凹口），同尺寸下太阳看着更大。
-  const inkOf = (size: number, sun: boolean) => (size * (sun ? 19 : 18)) / 24
-
-  it('胶囊（24px 滑块）', () => {
-    const ink = particleInk(CAPSULE_METRICS.knob)
-    expect(inkOf(ICON_SIZES.capsule.sun, true)).toBeCloseTo(ink, 0)
-    expect(inkOf(ICON_SIZES.capsule.moon, false)).toBeCloseTo(ink, 0)
-  })
-
-  it('紧凑（32px 图标框）：图标跟着放大，不是缩回去', () => {
-    const ink = particleInk(COMPACT_METRICS.knob)
-    expect(ink).toBeGreaterThan(particleInk(CAPSULE_METRICS.knob))
-    expect(inkOf(ICON_SIZES.compact.sun, true)).toBeCloseTo(ink, 0)
-    expect(inkOf(ICON_SIZES.compact.moon, false)).toBeCloseTo(ink, 0)
   })
 })
 

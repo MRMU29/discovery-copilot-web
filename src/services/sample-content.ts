@@ -12,6 +12,14 @@ import type { assumptionSchema, experimentSchema } from '@/schemas/entities'
  * 语言在**加载时**决定，之后就是普通数据：切界面语言不会改写已写入的项目。
  */
 
+export type SampleSource = {
+  title: string
+  url?: string
+  excerpt: string
+  summary?: string
+  keyPoints?: { text: string; quote: string }[]
+}
+
 export type SampleAssumption = {
   key: string
   statement: string
@@ -21,6 +29,8 @@ export type SampleAssumption = {
   confidence: number | null
   /** 示例里预置一条已证伪的假设，让「已排除的假设」一加载就有内容。 */
   status?: z.infer<typeof assumptionSchema>['status']
+  /** 证据溯源（v0.3.1）：示例里给一条假设挂带逐字引用的访谈素材。 */
+  sources?: SampleSource[]
 }
 
 export type SampleExperiment = {
@@ -38,13 +48,7 @@ export type SampleExperiment = {
   evidenceStrength?: z.infer<typeof experimentSchema>['evidenceStrength']
   ifSupported?: string
   ifRefuted?: string
-  sources?: {
-    title: string
-    url?: string
-    excerpt: string
-    summary?: string
-    keyPoints?: { text: string; quote: string }[]
-  }[]
+  sources?: SampleSource[]
 }
 
 export type SampleDecision = {
@@ -58,6 +62,8 @@ export type SampleDecision = {
 export type SampleOstTitles = {
   outcome: string
   oppDemand: string
+  /** 证据溯源（v0.3.1）：示例里给「需求痛点」机会节点挂一条访谈素材。 */
+  oppDemandSources: SampleSource[]
   oppPrice: string
   solGroup: string
   solSubscription: string
@@ -115,6 +121,18 @@ const ZH: SampleContent = {
       impact: 4,
       risk: 4,
       confidence: null,
+      sources: [
+        {
+          title: '用户访谈 01：为什么不自己做饭',
+          excerpt:
+            '我其实想给它做鲜食，但下班到家都八点了，切肉、配菜、分装再洗一堆碗，一周就放弃了。周末做一次又怕放坏。',
+          summary: '想喂鲜食，但工作日晚间没时间自制，也担心周末批量做好后存放变质。',
+          keyPoints: [
+            { text: '想喂鲜食，但工作日晚上没时间做', quote: '下班到家都八点了，切肉、配菜、分装再洗一堆碗' },
+            { text: '周末批量做又担心放坏', quote: '周末做一次又怕放坏' },
+          ],
+        },
+      ],
     },
     {
       key: 'usability-first-order',
@@ -287,6 +305,17 @@ const ZH: SampleContent = {
   ost: {
     outcome: '验证：试点小区的鲜食订阅需求真实存在',
     oppDemand: '养宠家庭想喂鲜食，但被制作时间劝退',
+    oppDemandSources: [
+      {
+        title: '用户访谈 02：愿意为什么付钱',
+        excerpt: '要是有人按周把配好的鲜食送到家，我肯定订。一个月多花两三百能省下每个周末，我觉得值。',
+        summary: '用户对「按周配送的鲜食订阅」有明确付费意向，看重省下周末时间。',
+        keyPoints: [
+          { text: '按周配送到家就愿意订阅', quote: '要是有人按周把配好的鲜食送到家，我肯定订' },
+          { text: '每月多花两三百换回周末时间值得', quote: '一个月多花两三百能省下每个周末，我觉得值' },
+        ],
+      },
+    ],
     oppPrice: '现有鲜食配送价格高、订阅门槛高',
     solGroup: '小区团购 + 自提点，砍掉末端配送成本',
     solSubscription: '每周订阅菜单 + 72 小时冷链包',
@@ -333,6 +362,18 @@ Willingness to pay is still the biggest gap: run the fake-door test first while 
       impact: 4,
       risk: 4,
       confidence: null,
+      sources: [
+        {
+          title: 'Interview 01: why not cook at home',
+          excerpt:
+            'I do want to feed her fresh food, but by the time I get home it is already eight. Chopping, portioning, washing up — I gave up after a week. And if I batch-cook on the weekend I worry it will spoil.',
+          summary: 'Wants to feed fresh food but has no weekday time to cook, and worries about spoilage after weekend batch cooking.',
+          keyPoints: [
+            { text: 'Wants to feed fresh food but has no weekday evening to cook', quote: 'by the time I get home it is already eight' },
+            { text: 'Weekend batch cooking raises spoilage worries', quote: 'if I batch-cook on the weekend I worry it will spoil' },
+          ],
+        },
+      ],
     },
     {
       key: 'usability-first-order',
@@ -506,6 +547,18 @@ Willingness to pay is still the biggest gap: run the fake-door test first while 
   ost: {
     outcome: 'Proof: real demand for fresh-food subscription in pilot communities',
     oppDemand: 'Pet owners want fresh food, but prep time puts them off',
+    oppDemandSources: [
+      {
+        title: 'Interview 02: what people would pay for',
+        excerpt:
+          'If someone delivered portioned fresh food every week, I would subscribe today. An extra two or three hundred a month to get my weekends back is worth it.',
+        summary: 'Clear willingness to pay for a weekly fresh-food subscription, mainly to win back weekend time.',
+        keyPoints: [
+          { text: 'Would subscribe immediately to a weekly portioned delivery', quote: 'If someone delivered portioned fresh food every week, I would subscribe today' },
+          { text: 'Two to three hundred a month is worth getting weekends back', quote: 'An extra two or three hundred a month to get my weekends back is worth it' },
+        ],
+      },
+    ],
     oppPrice: 'Current fresh-food delivery is expensive with high subscription barriers',
     solGroup: 'Group buying + pickup point to cut last-mile cost',
     solSubscription: 'Weekly subscription menu + 72-hour cold-chain pack',

@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useState } from 'react'
 import { getPluginConfig, setPluginConfig } from '@/services/plugins'
 import { useT } from '@/lib/i18n'
@@ -92,7 +93,7 @@ export function PluginConfigForm({ plugin, locale, disabled, onSaved }: PluginCo
       if (err instanceof PluginConfigError) {
         setError(t(CONFIG_ERROR_KEYS[err.code], err.params))
       } else {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(describeError(err, t))
       }
     } finally {
       setSaving(false)

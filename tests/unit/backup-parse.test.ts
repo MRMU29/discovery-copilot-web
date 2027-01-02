@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { canonicalJson } from '@/plugins/text'
 import {
   DCOPILT_FORMAT,
   parseDcopilotFile,
@@ -95,6 +96,17 @@ describe('stableStringify (§7.4 内容摘要)', () => {
     expect(stableStringify([1, 2])).not.toBe(stableStringify([2, 1]))
     expect(stableStringify(null)).toBe('null')
     expect(stableStringify(undefined as unknown as string)).toBe('null')
+  })
+
+  it('produces byte-identical output to plugins/text canonicalJson on the same nested value', () => {
+    const nested = {
+      b: 1,
+      a: { d: [3, { z: '末', y: undefined }], c: null },
+      u: undefined,
+    }
+    const expected = '{"a":{"c":null,"d":[3,{"z":"末"}]},"b":1}'
+    expect(stableStringify(nested)).toBe(expected)
+    expect(canonicalJson(nested)).toBe(expected)
   })
 })
 

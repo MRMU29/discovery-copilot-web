@@ -13,6 +13,9 @@ export interface ReportRedactInput {
 
 // URL ends at whitespace, ASCII closers, pipe, or common CJK punctuation.
 const URL_RE = /https?:\/\/[^\s)）|>\]，。；：！？、）】》」』”’]+/g
+// 句末 ASCII 标点不属于 URL；`?`/`:` 在查询串里合法，所以不能直接从 URL_RE 排除，
+// 而是在匹配后剥掉尾部标点再原样留下（`https://a.com/x,` → `[URL],`）。
+const TRAILING_URL_PUNCTUATION_RE = /[.,;:!?'"]+$/
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
 const PHONE_RE = /(?<!\d)1[3-9]\d{9}(?!\d)/g
 
@@ -25,7 +28,10 @@ const PHONE_RE = /(?<!\d)1[3-9]\d{9}(?!\d)/g
 export function redactReportText(text: string, tokens: ReportRedactTokens): string {
   if (!text) return text
   return text
-    .replace(URL_RE, tokens.url)
+    .replace(URL_RE, (url) => {
+      const stripped = url.replace(TRAILING_URL_PUNCTUATION_RE, '')
+      return tokens.url + url.slice(stripped.length)
+    })
     .replace(EMAIL_RE, tokens.email)
     .replace(PHONE_RE, tokens.phone)
 }

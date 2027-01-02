@@ -26,8 +26,8 @@ export interface UsageSummary {
   totalOutputTokens: number
 }
 
-/** 按日聚合（§6.4 用量视图）：纯函数，日期取 createdAt 前 10 位，倒序（最近在前）。 */
-export function summarizeUsage(rows: AiRequest[]): UsageSummary {
+/** 按 UTC 日（createdAt 前 10 位）分桶累加；summarizeUsage 与 usageWindow 共用同一口径。 */
+function bucketByDay(rows: AiRequest[]): Map<string, UsageDaySummary> {
   const byDay = new Map<string, UsageDaySummary>()
   for (const row of rows) {
     const date = row.createdAt.slice(0, 10)
@@ -38,6 +38,12 @@ export function summarizeUsage(rows: AiRequest[]): UsageSummary {
     day.estimatedUsd += row.estimatedUsd ?? 0
     byDay.set(date, day)
   }
+  return byDay
+}
+
+/** 按日聚合（§6.4 用量视图）：纯函数，日期取 createdAt 前 10 位，倒序（最近在前）。 */
+export function summarizeUsage(rows: AiRequest[]): UsageSummary {
+  const byDay = bucketByDay(rows)
   return {
     days: [...byDay.values()].sort((a, b) => b.date.localeCompare(a.date)).map((d) => ({ ...d, estimatedUsd: round6(d.estimatedUsd) })),
     totalUsd: round6(rows.reduce((sum, r) => sum + (r.estimatedUsd ?? 0), 0)),
@@ -60,16 +66,7 @@ export function usageSinceIso(now: Date = new Date(), days = 30): string {
  * ignored so a wide query cannot distort the chart.
  */
 export function usageWindow(rows: AiRequest[], now: Date = new Date(), days = 30): UsageDaySummary[] {
-  const byDay = new Map<string, UsageDaySummary>()
-  for (const row of rows) {
-    const date = row.createdAt.slice(0, 10)
-    const day = byDay.get(date) ?? { date, count: 0, inputTokens: 0, outputTokens: 0, estimatedUsd: 0 }
-    day.count += 1
-    day.inputTokens += row.inputTokens
-    day.outputTokens += row.outputTokens
-    day.estimatedUsd += row.estimatedUsd ?? 0
-    byDay.set(date, day)
-  }
+  const byDay = bucketByDay(rows)
   const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
   const out: UsageDaySummary[] = []
   for (let offset = days - 1; offset >= 0; offset -= 1) {

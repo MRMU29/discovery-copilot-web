@@ -1,8 +1,9 @@
+import { describeError } from '@/lib/errors'
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { inputClass } from '@/components/ui/field'
 import { useT } from '@/lib/i18n'
-import { RESEARCH_SOURCE_MAX, type Experiment, type ResearchSource } from '@/schemas/entities'
+import { RESEARCH_SOURCE_MAX, type ResearchSource } from '@/schemas/entities'
 import {
   createProviderForRow,
   hasProviderSessionKey,
@@ -14,16 +15,20 @@ import {
   canAddSource,
   removeResearchSource,
   summarizeResearchSource,
+  type ResearchOwner,
 } from '@/services/research'
 import { confirmAction } from '@/components/ui/confirm'
 import { safeExternalUrl } from '@/lib/url'
+import { SourceExtractDialog } from './SourceExtractDialog'
 
 /**
- * 参考资料面板（v0.2.8，方案 B）。
+ * 参考资料面板（v0.2.8，方案 B；v0.3.1 起 owner 无关）。
  *
  * 不做联网检索：素材是用户自己粘贴的原文，AI 只在给定文本里做摘要，
  * 每条要点必须带一段逐字引用。价值不在「AI 帮我搜」，而在
  * 「我没时间重读，但每条结论都能追到原话」。
+ *
+ * owner 决定素材挂在哪、写回哪：实验卡、假设卡与 OST 机会节点复用同一个面板。
  */
 /** 出处链接：能解析成 http/https 才渲染成可点的链接，否则当纯文本。 */
 function SourceUrl({ url }: { url: string }) {
@@ -43,7 +48,7 @@ function SourceUrl({ url }: { url: string }) {
   )
 }
 
-export function ResearchPane({ experiment }: { experiment: Experiment }) {
+export function ResearchPane({ owner }: { owner: ResearchOwner }) {
   const t = useT()
   const [title, setTitle] = useState('')
   const [url, setUrl] = useState('')
@@ -52,21 +57,23 @@ export function ResearchPane({ experiment }: { experiment: Experiment }) {
   const [saving, setSaving] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [extractSource, setExtractSource] = useState<ResearchSource | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
-  const sources = experiment.sources
+  const sources = owner.sources
 
   async function handleAdd() {
     if (!title.trim()) return
     setSaving(true)
     setError(null)
     try {
-      await addResearchSource(experiment, { title, url, excerpt })
+      await addResearchSource(owner, { title, url, excerpt })
       setTitle('')
       setUrl('')
       setExcerpt('')
       setAdding(false)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setSaving(false)
     }
@@ -78,9 +85,9 @@ export function ResearchPane({ experiment }: { experiment: Experiment }) {
     }
     setError(null)
     try {
-      await removeResearchSource(experiment, source.id)
+      await removeResearchSource(owner, source.id)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 
@@ -98,10 +105,10 @@ export function ResearchPane({ experiment }: { experiment: Experiment }) {
         return
       }
       const provider = createProviderForRow(row)
-      const result = await summarizeResearchSource(provider, source, { projectId: experiment.projectId })
-      await applyResearchSummary(experiment, source.id, result.data)
+      const result = await summarizeResearchSource(provider, source, { projectId: owner.projectId })
+      await applyResearchSummary(owner, source.id, result.data)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setBusyId(null)
     }
@@ -169,6 +176,23 @@ export function ResearchPane({ experiment }: { experiment: Experiment }) {
               )}
             </div>
           )}
+
+          {/* 素材提炼：只依据这段原文提炼候选 OST 机会与假设，审核后再入库。 */}
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setNotice(null)
+                setExtractSource(source)
+              }}
+              disabled={source.excerpt.trim().length === 0}
+            >
+              {t('research.extract')}
+            </Button>
+            {source.excerpt.trim().length === 0 && (
+              <span className="text-caption text-ink-faint">{t('research.extractNoExcerpt')}</span>
+            )}
+          </div>
         </div>
       ))}
 
@@ -216,20 +240,43 @@ export function ResearchPane({ experiment }: { experiment: Experiment }) {
           <Button
             variant="secondary"
             onClick={() => setAdding(true)}
-            disabled={!canAddSource(experiment)}
+            disabled={!canAddSource(owner.sources)}
           >
             {t('research.add')}
           </Button>
-          {!canAddSource(experiment) && (
+          {!canAddSource(owner.sources) && (
             <span className="text-caption text-ink-faint">{t('research.limit', { max: RESEARCH_SOURCE_MAX })}</span>
           )}
         </div>
+      )}
+
+      {notice && (
+        <p role="status" className="text-caption text-success">
+          {notice}
+        </p>
       )}
 
       {error && (
         <p role="alert" className="text-caption text-danger">
           {error}
         </p>
+      )}
+
+      {extractSource && (
+        <SourceExtractDialog
+          projectId={owner.projectId}
+          source={extractSource}
+          onClose={() => setExtractSource(null)}
+          onApplied={(result) => {
+            setExtractSource(null)
+            setNotice(
+              t('ai.extract.appliedNotice', {
+                opportunities: result.opportunities,
+                assumptions: result.assumptions,
+              }),
+            )
+          }}
+        />
       )}
     </div>
   )

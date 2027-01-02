@@ -1,5 +1,5 @@
+import { describeError as describeDomainError } from '@/lib/errors'
 import { useEffect, useRef, useState } from 'react'
-import { toPng } from 'html-to-image'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { downloadDataUrl } from '@/lib/download'
@@ -82,7 +82,7 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
       setEditing(false)
       setNotice(t('report.savedNotice'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeDomainError(err, t))
     } finally {
       setSaving(false)
     }
@@ -95,7 +95,7 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
       clearReportDraft(report.id)
       onBack()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeDomainError(err, t))
     }
   }
 
@@ -124,7 +124,7 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
       await task()
       setExportOpen(false)
     } catch (err) {
-      setError(describeError ? describeError(err) : err instanceof Error ? err.message : String(err))
+      setError(describeError ? describeError(err) : describeDomainError(err, t))
     } finally {
       setBusyExport(null)
     }
@@ -176,11 +176,13 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
     await runExport(
       'png',
       async () => {
+        // html-to-image 只服务于点按 PNG 导出，延迟到点击时再拉取，避免进入首屏包。
+        const { toPng } = await import('html-to-image')
         const dataUrl = await toPng(node, { pixelRatio: 2, cacheBust: true })
         downloadDataUrl(reportFileName(report.title, 'png'), dataUrl)
         setNotice(t('report.exportedPng'))
       },
-      (err) => t('report.exportPngFailed') + (err instanceof Error ? err.message : String(err)),
+      (err) => t('report.exportPngFailed') + (describeDomainError(err, t)),
     )
   }
 
@@ -353,10 +355,10 @@ export function ReportDetail({ report, projectName, onBack, onAiRewrite }: Repor
             <Button variant="secondary" onClick={() => void handleExportHtml()} disabled={busyExport !== null}>
               {busyExport === 'html' ? t('report.exporting') : t('report.exportHtml')}
             </Button>
-            <Button variant="secondary" onClick={handleExportMarkdown} disabled={busyExport !== null}>
+            <Button variant="secondary" onClick={() => void handleExportMarkdown()} disabled={busyExport !== null}>
               {busyExport === 'md' ? t('report.exporting') : t('report.exportMarkdown')}
             </Button>
-            <Button variant="secondary" onClick={handleExportJson} disabled={busyExport !== null}>
+            <Button variant="secondary" onClick={() => void handleExportJson()} disabled={busyExport !== null}>
               {busyExport === 'json' ? t('report.exporting') : t('report.exportJson')}
             </Button>
             <Button

@@ -21,6 +21,7 @@ export const PROMPT_TASKS = [
   'design-experiments',
   'generate-report',
   'summarize-source',
+  'extract-source',
 ] as const
 export type PromptTask = (typeof PROMPT_TASKS)[number]
 
@@ -32,7 +33,6 @@ export const PLUGIN_CAPABILITIES = [
   'i18n',
   'storage',
 ] as const
-export type PluginCapability = (typeof PLUGIN_CAPABILITIES)[number]
 
 export const WIDGET_QUERIES = [
   'project.counts',
@@ -49,18 +49,6 @@ export type WidgetQuery = (typeof WIDGET_QUERIES)[number]
 
 export const WIDGET_SLOTS = ['dashboard', 'project.overview'] as const
 export type WidgetSlot = (typeof WIDGET_SLOTS)[number]
-
-export const WIDGET_COMPONENTS = [
-  'stack',
-  'row',
-  'text',
-  'metric',
-  'badge',
-  'list',
-  'table',
-  'progress',
-  'divider',
-] as const
 
 export const COMMAND_BUILTINS = ['new-assumption', 'export-backup', 'toggle-theme'] as const
 export type CommandBuiltin = (typeof COMMAND_BUILTINS)[number]
@@ -260,7 +248,7 @@ export const widgetNodeSchema: z.ZodType<WidgetNode> = z.lazy(() =>
       type: z.literal('divider'),
     }),
   ]),
-) as z.ZodType<WidgetNode>
+)
 
 export const pluginWidgetDataSchema = z.strictObject({
   key: z.string().regex(PLUGIN_WIDGET_DATA_KEY_RE),
@@ -308,7 +296,6 @@ export const pluginI18nContributionSchema = z
     fr: localeEntriesSchema.optional(),
   })
   .strict()
-export type PluginI18nContribution = z.infer<typeof pluginI18nContributionSchema>
 
 // ---- 贡献汇总 ----
 
@@ -325,7 +312,6 @@ export const pluginContributesSchema = z.strictObject({
     .optional(),
   i18n: pluginI18nContributionSchema.optional(),
 })
-export type PluginContributes = z.infer<typeof pluginContributesSchema>
 
 // ---- Tier A configSchema（v1 仅内置代码插件可用）----
 
@@ -532,15 +518,6 @@ export interface PluginRegistrySnapshot {
   problems: PluginProblem[]
 }
 
-export interface ResolvedPluginCommand {
-  ref: string
-  pluginId: string
-  pluginName: string
-  contribution: PluginCommandContribution
-  title: string
-  description: string
-}
-
 export interface ResolvedReportTemplate {
   ref: string
   pluginId: string
@@ -558,11 +535,3 @@ export interface ResolvedWidget {
   title: string
   description: string
 }
-
-export const pluginProblemSchema = z.object({
-  pluginId: z.string(),
-  code: z.enum(PLUGIN_PROBLEM_CODES),
-  message: z.string(),
-  path: z.string().optional(),
-  severity: z.enum(['error', 'warning']),
-})

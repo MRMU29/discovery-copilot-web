@@ -1,7 +1,9 @@
+import { describeError } from '@/lib/errors'
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { ASSUMPTION_TYPE_META, type AssumptionType } from '@/lib/assumption-meta'
 import { ASSUMPTION_TYPES, type Assumption } from '@/schemas/entities'
+import { invalidatedSummaryByType, truncateSnippet } from '@/lib/graveyard'
 import { useT } from '@/lib/i18n'
 import { createAssumption, updateAssumption } from '@/services/assumptions'
 import { inputClass } from '@/components/ui/field'
@@ -14,6 +16,11 @@ interface AssumptionFormProps {
   /** Required when creating; editing passes `initial` instead. */
   projectId?: string
   initial?: Assumption
+  /**
+   * 新建模式的可选提示数据：本项目的已证伪（invalidated）假设列表。
+   * 由父级传入（表单不直接读库）；不传就不显示提示。编辑模式忽略。
+   */
+  invalidatedAssumptions?: Assumption[]
   onDone: () => void
   onCancel: () => void
 }
@@ -55,7 +62,13 @@ function ScaleField({
 }
 
 /** Create/edit form for one assumption. Score changes write a ScoreEvent (service layer). */
-export function AssumptionForm({ projectId, initial, onDone, onCancel }: AssumptionFormProps) {
+export function AssumptionForm({
+  projectId,
+  initial,
+  invalidatedAssumptions,
+  onDone,
+  onCancel,
+}: AssumptionFormProps) {
   const t = useT()
   const [statement, setStatement] = useState(initial?.statement ?? '')
   const [type, setType] = useState<AssumptionType>(initial?.type ?? 'value')
@@ -68,6 +81,10 @@ export function AssumptionForm({ projectId, initial, onDone, onCancel }: Assumpt
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const editing = initial !== undefined
+  // 「这类风险刚被推翻过」只在新建时提醒：编辑已有条目多半是在重分类，
+  // 不需要再被同一句话拦一下。温和提示：不阻断提交、不改任何字段。
+  const sameTypeInvalidated =
+    editing || !invalidatedAssumptions ? null : invalidatedSummaryByType(invalidatedAssumptions, type)
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
@@ -95,14 +112,19 @@ export function AssumptionForm({ projectId, initial, onDone, onCancel }: Assumpt
       }
       onDone()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form
+      onSubmit={(event) => {
+        void handleSubmit(event)
+      }}
+      className="space-y-4"
+    >
       <div>
         <label htmlFor="assumption-statement" className="text-caption text-ink-muted">
           {t('assumption.statementLabel')}
@@ -135,6 +157,19 @@ export function AssumptionForm({ projectId, initial, onDone, onCancel }: Assumpt
           ))}
         </select>
       </div>
+
+      {sameTypeInvalidated?.latest && (
+        <p
+          role="note"
+          className="rounded-lg border border-hairline bg-surface-2/40 px-3 py-2 text-caption text-ink-muted"
+        >
+          {t('assumption.sameTypeInvalidatedHint', {
+            count: sameTypeInvalidated.count,
+            type: t(ASSUMPTION_TYPE_META[type].labelKey),
+            statement: truncateSnippet(sameTypeInvalidated.latest.statement),
+          })}
+        </p>
+      )}
 
       <ScaleField label={t('assumption.impactField')} value={impact} onChange={setImpact} hint={t('assumption.impactHint')} />
       <ScaleField label={t('assumption.riskField')} value={risk} onChange={setRisk} hint={t('assumption.riskHint')} />

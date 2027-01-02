@@ -1,3 +1,4 @@
+import { describeError } from '@/lib/errors'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAssumptions, useExperiments, useOstNodes } from '@/app/hooks/useProjectWorkspace'
@@ -41,7 +42,7 @@ export default function Ost({ projectId }: { projectId: string }) {
     try {
       await moveOstNode(id, { position: { x, y } })
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 
@@ -64,7 +65,7 @@ export default function Ost({ projectId }: { projectId: string }) {
       setNotice(t('ost.pasted', { title: cutNode.title.slice(0, 16) }))
       setCuttingId(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 
@@ -79,7 +80,7 @@ export default function Ost({ projectId }: { projectId: string }) {
       setNotice(t('ost.deletedNotice', { count: deleted }))
       if (cuttingId && (cuttingId === node.id || doomed.has(cuttingId))) setCuttingId(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 
@@ -110,7 +111,7 @@ export default function Ost({ projectId }: { projectId: string }) {
       }
       setNotice(t('ost.tidyDone', { count: moved.length }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(describeError(err, t))
     }
   }
 

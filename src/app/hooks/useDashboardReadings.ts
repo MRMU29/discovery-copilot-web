@@ -1,12 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { RETENTION_MS } from '@/lib/limits'
-import { summarizePending, type PendingSummary } from '@/lib/next-actions'
-import { buildPortfolioPulse, type PortfolioPulse } from '@/lib/portfolio-pulse'
-import type { Assumption, Decision, Experiment, Project, Settings } from '@/schemas/entities'
-import { listAllAssumptions } from '@/services/assumptions'
-import { listAllDecisions } from '@/services/decisions'
-import { listAllExperiments } from '@/services/experiments'
+import type { PendingSummary } from '@/lib/next-actions'
+import type { PortfolioPulse } from '@/lib/portfolio-pulse'
+import type { Project, Settings } from '@/schemas/entities'
+import { readDiscoveryActivity } from '@/services/discovery-readings'
 import { listAllProjects } from '@/services/projects'
 import { getSettings } from '@/services/settings'
 
@@ -61,32 +59,6 @@ function deriveCore(projects: Project[], settings: Settings, now: number): Dashb
   }
 }
 
-function deriveActivity(
-  active: Project[],
-  archived: Project[],
-  assumptions: Assumption[],
-  experiments: Experiment[],
-  decisions: Decision[],
-  nowMs: number,
-): Pick<DashboardReadings, 'pending' | 'pulse'> {
-  return {
-    pending: summarizePending(
-      active.map((project) => ({ id: project.id, name: project.name })),
-      assumptions,
-      experiments,
-      decisions,
-    ),
-    // Same pure helper as plugin-metrics `dashboard.summary`, with the same
-    // non-deleted project set (archived included).
-    pulse: buildPortfolioPulse({
-      projects: [...active, ...archived],
-      assumptions,
-      experiments,
-      nowMs,
-    }),
-  }
-}
-
 /**
  * Dashboard home aggregate. Reads every table once across the sanctioned hooks
  * seam, derives the core project/backup readings first (so the page skeleton
@@ -119,19 +91,12 @@ export function useDashboardReadings(): DashboardReadings | undefined {
   const activity = useLiveQuery(async () => {
     const current = coreRef.current
     if (!current) return undefined
-    const [assumptions, experiments, decisions] = await Promise.all([
-      listAllAssumptions(),
-      listAllExperiments(),
-      listAllDecisions(),
-    ])
-    return deriveActivity(
-      current.active,
-      current.archived,
-      assumptions,
-      experiments,
-      decisions,
+    // 与 plugin-metrics `dashboard.summary` 共用同一条归一化读取入口。
+    const { pending, pulse } = await readDiscoveryActivity(
+      [...current.active, ...current.archived],
       Date.now(),
     )
+    return { pending, pulse }
   }, [activityKey])
 
   if (!core) return undefined

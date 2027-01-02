@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   buildExperimentPrompt,
+  buildExtractSourcePrompt,
   buildIdentifyPrompt,
   buildReportPrompt,
   buildSourceSummaryPrompt,
@@ -63,17 +64,19 @@ describe('prompt 模板与宿主输出契约', () => {
     expect(bundle.relayText).toContain(HOST_OUTPUT_CONTRACTS['design-experiments'])
   })
 
-  it('四个 task 的宿主契约都包含 JSON 形状与只输出 JSON 规则', () => {
+  it('五个 task 的宿主契约都包含 JSON 形状与只输出 JSON 规则', () => {
     expect(HOST_OUTPUT_CONTRACTS['identify-assumptions']).toContain('{"assumptions":[')
     expect(HOST_OUTPUT_CONTRACTS['design-experiments']).toContain('{"experiments":[')
     expect(HOST_OUTPUT_CONTRACTS['generate-report']).toContain('{"title":"...","sections":["..."],"content":"..."}')
     expect(HOST_OUTPUT_CONTRACTS['summarize-source']).toContain('{"summary":"...","points":[{"text":"...","quote":"..."}]}')
+    expect(HOST_OUTPUT_CONTRACTS['extract-source']).toContain('{"opportunities":[{"title":"..."}],"assumptions":[')
+    expect(HOST_OUTPUT_CONTRACTS['extract-source']).toContain('不得输出 confidence')
     for (const contract of Object.values(HOST_OUTPUT_CONTRACTS)) {
       expect(contract).toContain('只输出一个 JSON 对象')
     }
   })
 
-  it('identify / report / summarize 同样支持插件模板', () => {
+  it('identify / report / summarize / extract 同样支持插件模板', () => {
     const identify = buildIdentifyPrompt(
       { context: CONTEXT },
       undefined,
@@ -95,5 +98,13 @@ describe('prompt 模板与宿主输出契约', () => {
       template({ task: 'summarize-source', tplId: 'summary-x', instruction: '自定义摘要模板 {{detail}}' }),
     )
     expect(summary.instruction).toContain(HOST_OUTPUT_CONTRACTS['summarize-source'])
+
+    const extract = buildExtractSourcePrompt(
+      { source: { title: '资料', excerpt: '原文' } },
+      undefined,
+      template({ task: 'extract-source', tplId: 'extract-x', instruction: '自定义提炼模板 {{tone}}' }),
+    )
+    expect(extract.id).toBe('plugin:ux-research-pack:extract-x')
+    expect(extract.instruction).toContain(HOST_OUTPUT_CONTRACTS['extract-source'])
   })
 })
